@@ -19,6 +19,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local PropDetail = shared("PropDetail")
+local StreetLight = shared("StreetLight")
 local Vale = shared("Vale")
 
 type Piece = { [string]: any }
@@ -5623,7 +5624,7 @@ function Interiors.look(kind: string, seed: number): { [string]: any }
 end
 
 -- sign: the shop's name and its shopfront sign's lettering ({ name, font, tc }), for the board
--- over its back wall.
+-- over its back wall (none for the cities' shops: their signs outside are shared/ShopSigns').
 local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true, summitcafe = true, halfway = true }
 function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]: any }?): { Piece }
 	local info = Interiors.KINDS[kind]
@@ -5640,7 +5641,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	kit:box("Ceiling", 0, H - 0.3, D / 2, W - 0.2, 0.3, D - 0.6, "#fafafa")
 	-- One warm light to fill the room, shining down from the whole ceiling (client/Interiors: a
 	-- SurfaceLight under it, so none goes up through the roof).
-	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 0.9, colour = "#ffe7c2" }
+	kit.out[#kit.out].light = { range = math.min(36, math.max(W, D) * 0.9), brightness = 0.9, colour = StreetLight.shop(kind) }
 	-- And low lamps just inside the window, one about every 16 studs across: their warm glow lights
 	-- the shop's front, its glass and sign and the sidewalk outside after dark, but stops (FRONT_REACH)
 	-- well short of the roof over the street floor.

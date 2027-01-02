@@ -37,6 +37,22 @@ local Business = emu.require(client.Business)
 local Panel = emu.require(client.Panels.Business)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 
+-- (LETTERS=1, without the model build: the shop signs' letters as parts render.mjs finds in build/meshes.json.)
+if process.env.LETTERS then
+	local AM = emu.require(client.AnimalMeshes)
+	local old = AM.make
+	AM.make = function(p, at)
+		if string.sub(p.mesh, 1, 8) ~= "letters:" then
+			return old(p, at)
+		end
+		local q = Instance.new("MeshPart")
+		q.Name, q.Anchored, q.Size, q.CFrame = p.n, true, roblox.Vector3.new(p.w, p.h, p.d), at
+		q.Color, q.Material = Color3.fromHex(p.c), roblox.Enum.Material[p.m or "SmoothPlastic"]
+		q:SetAttribute("Mesh", p.mesh)
+		return q
+	end
+end
+
 local function shop(over)
 	local s = { name = "KBERGY'S DOGS", color = 1, named = true, kitchen = 2, menu = 1, decor = 3, manager = false, till = 0, stars = 4, served = 120, taken = 9000, spot = 1, stock = 24, fresh = 0 }
 	for k, v in over or {} do
@@ -90,6 +106,9 @@ local CASES = {
 	buy = { menu = true, level = 9, view = { owned = {} } },
 	manage = { menu = true, level = 9, arg = { kind = "cart" }, view = { owned = { cart = shop() } } },
 	manager = { menu = true, level = 9, arg = { kind = "cafe" }, view = { owned = { cafe = shop({ name = "Bean There", color = 6, manager = true, till = 4320, kitchen = 5, menu = 5, decor = 0 }) } } },
+	sign = { menu = true, level = 9, arg = { kind = "cafe", view = "name" }, view = { owned = { cafe = shop({ name = "Bean There", color = 6 }) } } },
+	signcolor = { menu = true, level = 9, arg = { kind = "cafe", view = "name", tab = "color" }, view = { owned = { cafe = shop({ name = "Night Owl Coffee", color = 2, design = "neon", symbol = "star", spot = 3 }) } } },
+	signsymbol = { menu = true, level = 9, arg = { kind = "diner", view = "name", tab = "symbol" }, view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 1, design = "marquee", named = false }) } } },
 	name = { menu = true, level = 9, arg = { kind = "cart", view = "name" }, view = { owned = { cart = shop({ named = false }) } } },
 }
 local only = process.env.CASES

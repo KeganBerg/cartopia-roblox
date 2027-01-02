@@ -25,6 +25,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local ShopSigns = require(Shared:WaitForChild("ShopSigns")) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift"))
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
 local Knocks = require(script.Parent:WaitForChild("Knocks"))
@@ -61,7 +64,7 @@ local FRONTAGE = 3.9 -- studs out from a shop's front that its table and chairs 
 local TABLES = 11.6 -- ... and along it from the door's middle
 
 -- A shop's door, on a block's side: where along the side, and the points out front and inside.
-type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, front: { number }, floor: number }
+type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, front: { number }, floor: number, shuts: boolean }
 
 type Walker = {
 	drawnAt: Vector3?, -- where they were last drawn (nil: not by draw)
@@ -157,6 +160,8 @@ local function loadDoors()
 	local lists = {
 		{ CityStreets.MERIDIAN, if Metro.units then Metro.units() else {} },
 		{ CityStreets.HIGHVALE, if Downtown.units then Downtown.units(Landscape) else {} },
+		{ CityStreets.MERIDIAN, if Metro.corners then Metro.corners() else {} },
+		{ CityStreets.HIGHVALE, if Downtown.corners then Downtown.corners(Landscape) else {} },
 	}
 	for _, pair in lists do
 		local d: District = pair[1]
@@ -184,6 +189,7 @@ local function loadDoors()
 				inward = { -fx, -fz },
 				front = { lx, lz },
 				floor = u.y,
+				shuts = ShopSigns.shuts(u.kind, u.seed),
 			})
 		end
 	end
@@ -220,8 +226,9 @@ local function nextLeg(w: Walker, rng: Random)
 		local there = if side == 1 or side == 3 then tx - cx else tz - cz
 		local lo, hi = math.min(here, there) + 6, math.max(here, there) - 6
 		local choices = {}
+		local late = ShopSigns.late(clock.dayPhase(ClockShift.now()))
 		for _, door in list do
-			if door.side == side and door.along > lo and door.along < hi then
+			if door.side == side and not (late and door.shuts) and door.along > lo and door.along < hi then
 				table.insert(choices, door)
 			end
 		end
@@ -761,6 +768,12 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 			p.CanQuery = false
 			p.CastShadow = false
 			p.Material = Enum.Material.Neon
+			-- (Which way it shines, where the road's middle is from its kerb, how high the road is: client/StreetShine colours the street with it.)
+			local ox, oz = CityStreets.toWorld(d, f[1], f[2])
+			p:SetAttribute("Out", Vector3.new(ox, 0, oz))
+			local mx, mz = CityStreets.toWorld(d, if f[1] ~= 0 then 0 else -px, if f[1] ~= 0 then -pz else 0)
+			p:SetAttribute("Mid", Vector3.new(mx, 0, mz))
+			p:SetAttribute("Road", d.y)
 			p.Parent = folder
 			if id then
 				Knocks.mark(p, id, false)

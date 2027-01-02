@@ -452,8 +452,9 @@ return function(test)
 	test("snowcrest: every village sign has its words, the arch reads both ways", function()
 		local words = {}
 		for _, q in allPieces() do
-			if q.p.text then
-				words[q.p.text] = true
+			local says = q.p.text or q.p.says -- (says: in raised letters, shared/ShopSigns)
+			if says then
+				words[says] = true
 			end
 		end
 		for _, w in { "SNOWCREST PEAKS", "BACK TO THE FARMS", "ALPENGLOW VILLAGE", "WHITEPINE PASS", "FONDUE & FIRESIDE", "POWDER HOUND", "TICKET HALL", "SUMMIT SUPPLY", "LITTLE STRUDEL", "SLEEPY MARMOT INN", "PEAK FUEL", "LAKE GLASSMERE", "HOT COCOA" } do

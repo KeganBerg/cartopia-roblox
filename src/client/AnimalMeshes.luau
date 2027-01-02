@@ -24,7 +24,7 @@ local InView = require(script.Parent.InView)
 
 local AnimalMeshes = {}
 
-local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass }
+local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass, Wood = Enum.Material.Wood, CorrodedMetal = Enum.Material.CorrodedMetal }
 -- What the land's own things are made of (shared/Nature).
 local NATURE: { [string]: Enum.Material } = { Slate = Enum.Material.Slate, Snow = Enum.Material.Snow, Grass = Enum.Material.Grass, Fabric = Enum.Material.Fabric }
 local HIDDEN = CFrame.new(0, -10000, 0)
@@ -58,8 +58,9 @@ local function sub(mesh: string): Sub?
 		return hit
 	end
 	-- (The Velora Motor Museum's cars and things, shared/MotorHalls, come the same way under their own
-	-- name, and so do the land's rocks, shrubs and grass, shared/Nature.)
-	local id = if string.sub(mesh, 1, 6) == "motor:" or string.sub(mesh, 1, 7) == "nature:" then mesh else `animals:{mesh}`
+	-- name, and so do the land's rocks, shrubs and grass, shared/Nature, and the shop signs' letters,
+	-- shared/ShopSigns.)
+	local id = if string.sub(mesh, 1, 6) == "motor:" or string.sub(mesh, 1, 7) == "nature:" or string.sub(mesh, 1, 8) == "letters:" then mesh else `animals:{mesh}`
 	if not Builder.has(id) or not Builder.complete(id) then
 		return nil
 	end

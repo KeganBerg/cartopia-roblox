@@ -17,6 +17,15 @@
 --
 -- Every number here was shown to Kegan first: ask him before changing any.
 
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local ShopSigns = shared("ShopSigns")
+
 local Business = {}
 
 Business.STORE = "Business_v1"
@@ -545,6 +554,8 @@ end
 export type Shop = {
 	name: string,
 	color: number,
+	design: string?, -- its sign's style and hanging symbol (shared/ShopSigns; nil: its front's own)
+	symbol: string?,
 	kitchen: number,
 	menu: number,
 	decor: number,
@@ -609,9 +620,12 @@ function Business.decode(raw: any, now: number): Record
 		for id, s in raw.owned do
 			local kind = Business.kind(id)
 			if kind and type(s) == "table" then
+				local design, symbol = ShopSigns.cleanLook(s.design, s.symbol)
 				r.owned[id] = {
 					name = Business.cleanName(s.name) or Business.defaultName(kind, ""),
 					color = num(s.color, 1, #Business.COLORS, 1),
+					design = design,
+					symbol = symbol,
 					kitchen = num(s.kitchen, 0, Business.LEVELS, 0),
 					menu = num(s.menu, 0, Business.LEVELS, 0),
 					decor = num(s.decor, 0, Business.LEVELS, 0),

@@ -26,6 +26,7 @@ return function(test)
 	local Sea = require("../src/shared/IslandSea")
 	local Animals = require("../src/shared/Animals")
 	local NatureShapes = require("../src/shared/NatureShapes")
+	local Letters = require("../src/shared/Letters")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true, Mesh = true, Car = true }
@@ -38,7 +39,8 @@ return function(test)
 			assert(SHAPES[p.s], `{where}: {p.n} is a {tostring(p.s)}`)
 			assert(p.s ~= "Car" or type(p.car) == "string", `{where}: {p.n} names no car`)
 			local kit, role = string.match(p.mesh or "", "^nature:(%w+):(%w+)$")
-			assert(p.s ~= "Mesh" or (kit and NatureShapes[kit] and NatureShapes[kit][role]) or Animals.SHAPES[string.match(p.mesh, "^%w+")], `{where}: {p.n} is no animal of shared/Animals, nor one of shared/Nature's shapes`)
+			local font, code = string.match(p.mesh or "", "^letters:(%w+):(%w+)$")
+			assert(p.s ~= "Mesh" or (font and Letters[font] and Letters[font][if font == "icon" or font == "board" then code else string.char(tonumber(code) :: number)]) or (kit and NatureShapes[kit] and NatureShapes[kit][role]) or Animals.SHAPES[string.match(p.mesh, "^%w+")], `{where}: {p.n} is no animal of shared/Animals, nor one of shared/Nature's shapes`)
 			assert(p.w > 0 and p.h > 0 and p.d > 0, `{where}: {p.n} has no size`)
 			assert(p.w < 2048 and p.h < 2048 and p.d < 2048, `{where}: {p.n} is too big for a part`)
 			assert(type(p.c) == "string" and string.match(p.c, "^#%x%x%x%x%x%x$"), `{where}: {p.n} colour {tostring(p.c)}`)

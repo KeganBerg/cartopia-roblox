@@ -12,6 +12,7 @@ for (const args of [
   ['tools/callcards/build.mjs', '--ids'],
   ['tools/icons/build.mjs'],
   ['tools/auratex/build.mjs'],
+  ['tools/citytex/build.mjs'],
   ['tools/avatarfaces/build.mjs'],
   ['tools/trophies/build.mjs'],
   ['tools/worldmap/build.mjs'],

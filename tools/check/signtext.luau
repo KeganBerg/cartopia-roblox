@@ -32,13 +32,13 @@ end
 
 -- Every lettered piece, once per (kind, text, font, size): where it's from, as Farmland pads it.
 -- Sign-shaped pieces with no words on them (named ...Sign, ...Plaque, ...Nameplate, ...Name):
--- a blank board reads as an unfinished, default sign (Kegan, 2026-12-24).
+-- a blank board reads as an unfinished, default sign (Kegan, 2026-12-24). (says: its words are raised letters, shared/ShopSigns.)
 local pieces, seen, blank = {}, {}, {}
 local function walk(v: any, where: string, depth: number)
 	if type(v) ~= "table" or depth > 8 then
 		return
 	end
-	if type(v.n) == "string" and type(v.w) == "number" and v.text == nil and (v.t or 0) < 1 then
+	if type(v.n) == "string" and type(v.w) == "number" and v.text == nil and v.says == nil and (v.t or 0) < 1 then
 		local n = v.n
 		if string.match(n, "Sign$") or string.match(n, "Plaque$") or string.match(n, "Nameplate$") or string.match(n, "Name$") then
 			local key = `{where}|{n}`

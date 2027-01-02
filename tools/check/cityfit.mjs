@@ -155,7 +155,7 @@ export function check(city) {
         if (p.t !== undefined && p.t >= 0.99) continue
         if (p.who) continue // (a vendor's or customer's spot: shared/Vendors)
         // A building's own parts (shopfronts, ledges, roof plant) all belong to it.
-        add(box(place(frame, p), p), { src, si, n: p.n, text: p.text, ground: s.y, family: s.tall > 0 ? `building ${src} ${si}` : family(p.n), isGround: GROUND.has(p.n) })
+        add(box(place(frame, p), p), { src, si, n: p.n, text: p.text, ground: s.y, family: s.lot ? `building ${src} lot ${s.lot}` : s.tall > 0 ? `building ${src} ${si}` : family(p.n), isGround: GROUND.has(p.n) })
       }
     })
   }

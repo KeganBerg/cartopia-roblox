@@ -107,7 +107,7 @@ function Places.units(): { { [string]: any } }
 	for _, key in { "lobby", "dining", "library", "bathhouse", "warmhut", "rescue" } do
 		local b = Places.BUILDINGS[key]
 		i += 1
-		table.insert(out, { x = b.at.x, y = b.at.y, z = b.at.z, yaw = b.at.yaw, w = b.shop.w - 2, lit = true, kind = b.shop.kind, seed = 96500 + i * 43, name = b.shop.name })
+		table.insert(out, { x = b.at.x, y = b.at.y, z = b.at.z, yaw = b.at.yaw, w = b.shop.w - 2, lit = true, kind = b.shop.kind, seed = 96500 + i * 43, name = b.shop.name, city = true })
 	end
 	return out
 end

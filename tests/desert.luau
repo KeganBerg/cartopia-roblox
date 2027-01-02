@@ -487,8 +487,9 @@ return function(test)
 	test("desert: every Cactus Junction sign has its words, the arch reads both ways", function()
 		local words = {}
 		for _, q in allPieces() do
-			if q.p.text then
-				words[q.p.text] = true
+			local says = q.p.text or q.p.says -- (says: in raised letters, shared/ShopSigns)
+			if says then
+				words[says] = true
 			end
 		end
 		for _, w in { "SUNDOWN BADLANDS", "BACK TO THE FARMS", "LAST CHANCE GAS", "MINI MART", "THE RUSTY SPUR", "PRICKLY PETE'S", "STARLITE", "VACANCY", "CACTUS JUNCTION" } do

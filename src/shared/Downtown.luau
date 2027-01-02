@@ -87,7 +87,7 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	-- The street floor: walk-in shops on its street sides (shared/Storefront), the shops' floor a
 	-- little over the street (its top is SINK up this frame).
 	-- (Highvale's a country town's main street: its shops lean to Old Town's fronts and trades.)
-	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT, nth = nth }
+	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT, nth = nth, walk = 0.6 - FLOOR }
 	Storefront.floor(out, lot, FLOOR, darker(wall, 0.86), darker(wall, 0.7))
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
@@ -98,8 +98,9 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	for k, tier in list do
 		local th = tier[2]
 		table.insert(out, { n = "Tower", s = "Block", u = 0, y = y + th / 2, v = 0, w = tw, h = th, d = td, c = wall, lod = "both", solid = true, win = true, shadow = true, seed = seed })
-		-- (Its top a little over the roof's: level with it, the whole roof would flicker.)
-		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th - 1.4, v = 0, w = tw + 3, h = 3, d = td + 3, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
+		-- (On top of the wall, over the real windows' skin up close, shared/Facades.PROUD: round it, it
+		-- ran through the top floor's rooms.)
+		table.insert(out, { n = "Cornice", s = "Block", u = 0, y = y + th + 1.35, v = 0, w = tw + 7.8, h = 2.8, d = td + 7.8, c = if winter then "#eef2f5" else darker(wall, 0.78), lod = "both" })
 		-- Corner piers and a ledge every few floors, so the walls read as stone and steel.
 		local trim = darker(wall, 0.84)
 		if k == 1 and h > 180 then
@@ -449,6 +450,19 @@ function Downtown.units(Landscape: any): { { [string]: any } }
 	for _, b in layout(Landscape) do
 		for _, l in b.lots do
 			for _, u in Storefront.world(l, l.x, l.z, 0, floor) do
+				table.insert(out, u)
+			end
+		end
+	end
+	return out
+end
+
+-- The shops on its blocks' corners, the same way (see Metro.corners).
+function Downtown.corners(Landscape: any): { { [string]: any } }
+	local out = {}
+	for _, b in layout(Landscape) do
+		for _, l in b.lots do
+			for _, u in Storefront.world(l, l.x, l.z, 0, Landscape.CITY_Y - 0.6 + FLOOR, Storefront.corners(l)) do
 				table.insert(out, u)
 			end
 		end

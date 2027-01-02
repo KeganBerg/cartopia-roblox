@@ -389,6 +389,9 @@ function zfight(parts, boxes, G) {
       if (P.ground != null && mid[1] < P.ground - 4 && n[1] > 0.9 && /Ceiling|Roof|Crown|Vault/.test(label(P) + label(Q))) continue
       // (Nor the top of any room's ceiling: the floor above or the roof covers it.)
       if (n[1] > 0.9 && /Ceiling/.test(label(P) + label(Q))) continue
+      // (Two undersides of one colour: nothing to see flicker. Nor that of a building's own body,
+      // which stands on its shops' roofs; only what hangs over the sidewalk shows from below.)
+      if (n[1] < -0.9 && (P.color === Q.color || /\.Upper$/.test(label(P)) || /\.Upper$/.test(label(Q)))) continue
       found.push({ what: [label(P), label(Q)].sort().join(' x '), area: +Math.abs(area(ov)).toFixed(2), at: mid.map((v) => +v.toFixed(1)), n: n.map((v) => +v.toFixed(2)), cols: [P.color, Q.color], src: (P.name || '').split('.')[0], ...(process.env.DETAIL ? { names: [P.name, Q.name], sizes: [P.size, Q.size] } : {}) })
     }
   }

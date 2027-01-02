@@ -436,7 +436,7 @@ return function(test)
 			for _, p in s.pieces do
 				-- (Close-up trims, "fine", are drawn within 170 studs only.)
 				if p.lod ~= "fine" then
-					parts += 1
+					parts += if p.n == "Letter" then 0 else 1 -- (the shop signs' letters: tests/metro's budget)
 				end
 				if p.n == "Tower" or p.n == "Base" then
 					-- Every corner of its footprint is off the street and its pavement.
@@ -468,7 +468,9 @@ return function(test)
 		-- (Walk-in shopfronts on every street side since 2026-12-14, each its own style with its own
 		-- signs, and cast-iron lanterns with the town's banners; drawn only near, by distance. Round
 		-- any one crossing is far fewer: tests/metro's budget is the one per view.)
-		assert(parts < 4300, `{parts} pieces downtown`)
+		-- (5,400 since its 60 corners became shops of their own, 2027-01-01: the street's whole part count
+		-- rose 6% on a PC and 2% on a phone, tools/perf/citycensus.)
+		assert(parts < 5400, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()

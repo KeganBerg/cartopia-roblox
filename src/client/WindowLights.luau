@@ -168,6 +168,18 @@ local function setCurtain(p: Instance)
 	end
 end
 
+-- A shop sign's neon tube coming on with the dusk, while you're there (client/SignLife has it stutter).
+WindowLights.tube = nil :: ((p: BasePart) -> ())?
+-- Is this one lit now?
+function WindowLights.lit(p: BasePart): boolean
+	return day[p] ~= nil
+end
+
+-- Has the dusk reached this sign or lamp (its Order)?
+function WindowLights.nightFor(p: BasePart): boolean
+	return FadeIn.lit((p:GetAttribute("Order") :: any) or hash(p), night, LAMPS_FROM, LAMPS_TO)
+end
+
 -- A street lamp's glass (tagged "Lantern" by client/Farmland, its colour lit in attribute Night):
 -- glowing at night, plain glass by day.
 -- (Warm yellow glows lemon green in Studio, 2027-01-02: a lit lamp takes a deeper amber of it. The
@@ -176,18 +188,25 @@ local function burning(c: Color3): Color3
 	local h, s, v = c:ToHSV()
 	return if h > 0.085 and h < 0.17 and s > 0.35 then Color3.fromHSV(0.083, math.max(s, 0.78), math.min(v, 0.86)) else c
 end
+WindowLights.burning = burning
 
-local function setLantern(p: Instance)
+-- (A shop sign's pieces share its Order: the whole name comes on together. passing: the dusk just
+-- reached it, it wasn't built lit.)
+local function setLantern(p: Instance, passing: boolean?)
 	if not p:IsA("BasePart") then
 		return
 	end
 	local hex = p:GetAttribute("Night")
-	if typeof(hex) == "string" and FadeIn.lit(hash(p), night, LAMPS_FROM, LAMPS_TO) then
-		if not day[p] then
+	if typeof(hex) == "string" and FadeIn.lit((p:GetAttribute("Order") :: any) or hash(p), night, LAMPS_FROM, LAMPS_TO) then
+		local fresh = not day[p]
+		if fresh then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
 		p.Color = burning(Color3.fromHex(hex))
 		p.Material = Enum.Material.Neon
+		if fresh and passing and WindowLights.tube and p:GetAttribute("Tube") then
+			WindowLights.tube(p)
+		end
 	else
 		local d = day[p]
 		if d then
@@ -211,7 +230,7 @@ local function all()
 		end
 	end
 	for i, p in CollectionService:GetTagged("Lantern") do
-		setLantern(p)
+		setLantern(p, true)
 		if i % 400 == 0 then
 			task.wait()
 		end

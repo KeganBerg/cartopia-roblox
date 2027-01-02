@@ -13,6 +13,15 @@
 
 local StreetKit = {}
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local StreetLight = shared("StreetLight")
+
 type Piece = { [string]: any }
 
 local HALF_PI = math.pi / 2
@@ -25,17 +34,22 @@ export type Look = {
 	bannerTc: string?,
 	text: string?, -- the banner's words
 	basket: boolean?, -- a hanging flower basket
+	light: string?, -- its lit glass (shared/StreetLight)
 }
 
 StreetKit.LOOKS = {
 	old = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#7a1f2b", bannerTc = "#f3e6c8", text = "OLD\nTOWN", basket = true },
-	market = { kind = "heritage", paint = "#1f4a3a", trim = "#c9a24a", banner = "#e0782a", bannerTc = "#fff8e8", text = "MARKET\nST", basket = false },
+	market = { kind = "heritage", paint = "#1f4a3a", trim = "#c9a24a", banner = "#b4561a", bannerTc = "#fff8e8", text = "MARKET\nST", basket = false },
 	downtown = { kind = "model", paint = "#2b3035", trim = "#2b3035", banner = "#163a63", bannerTc = "#ffffff", text = "DOWN\nTOWN" },
 	chinatown = { kind = "heritage", paint = "#9e1b16", trim = "#d4a53a", banner = "#b71c1c", bannerTc = "#f6cf5a", text = "CHINA\nTOWN", basket = false },
 	financial = { kind = "model", paint = "#2b3035", trim = "#c9a45c", banner = "#0b2545", bannerTc = "#f2d27a", text = "FINANCIAL\nDISTRICT" },
 	seaport = { kind = "heritage", paint = "#1d3346", trim = "#c9a24a", banner = "#1e6f8a", bannerTc = "#f4f1ea", text = "SEA\nPORT", basket = false },
 	highvale = { kind = "heritage", paint = "#1c1f22", trim = "#b8923a", banner = "#1e4d7a", bannerTc = "#f3e6c8", text = "HIGH\nVALE", basket = true },
 } :: { [string]: Look }
+
+for name, look in StreetKit.LOOKS do
+	look.light = StreetLight.LAMP[name]
+end
 
 -- The heights a festoon of lights hangs from (over the lamp's foot), for Market Street.
 StreetKit.HANG = 14.2
@@ -78,7 +92,7 @@ function StreetKit.lamp(out: { Piece }, look: Look, u: number, v: number, y: num
 		put({ n = "LanternRing", s = "Cylinder", y = y + 8.2, w = 0.4, h = 1.05, d = 1.05, rz = HALF_PI, c = trim, m = "Metal", lod = "fine" }, 0, 0)
 		-- The lantern: a collar, four panes of glass in a frame, a wide cap, a finial.
 		put({ n = "LanternBase", s = "Cylinder", y = y + H + 0.2, w = 0.5, h = 1.5, d = 1.5, rz = HALF_PI, c = paint, m = "Metal", lod = "fine" }, 0, 0)
-		put({ n = "LanternGlass", s = "Block", y = y + H + 1.7, w = 1.5, h = 2.5, d = 1.5, ry = turn + math.pi / 4, c = "#f4e3b0", m = "Glass", t = 0.15, lamp = "#ffd27a" }, 0, 0)
+		put({ n = "LanternGlass", s = "Block", y = y + H + 1.7, w = 1.5, h = 2.5, d = 1.5, ry = turn + math.pi / 4, c = "#f4e3b0", m = "Glass", t = 0.15, lamp = look.light or "#ffd27a" }, 0, 0)
 		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 			local r = 0.75
 			local ca, ct = (c[1] - c[2]) * r * 0.707, (c[1] + c[2]) * r * 0.707
@@ -377,7 +391,7 @@ function StreetKit.gate(out: { Piece }, u0: number, v0: number, u1: number, v1: 
 		local a = -span / 2 + k * span / nb
 		put({ n = "GateBracket", s = "Block", y = y + C + 6.6, w = 0.8, h = 1, d = 3.4, c = GOLD, m = "SmoothPlastic", lod = "fine" }, a, 0)
 	end
-	roof(C + 7.8, span + 3, 4.2, 0.42, 0)
+	roof(C + 7.8, span + 1.8, 4.2, 0.42, 0)
 	-- The upper roof over the plaque, shorter and higher.
 	put({ n = "GateUpperPost", s = "Block", y = y + C + 9.6, w = 1, h = 2.4, d = 1, c = RED, m = "SmoothPlastic" }, -6, 0)
 	put({ n = "GateUpperPost", s = "Block", y = y + C + 9.6, w = 1, h = 2.4, d = 1, c = RED, m = "SmoothPlastic" }, 6, 0)

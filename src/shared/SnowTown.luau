@@ -27,6 +27,7 @@ local Snow = shared("Snowcrest")
 local Landscape = shared("Landscape")
 local Kit = shared("IslandKit")
 local Interiors = shared("Interiors")
+local ShopSigns = shared("ShopSigns")
 
 local Town = {}
 
@@ -348,6 +349,9 @@ local function groundBack(out: { Piece }, shop: Shop)
 	end
 end
 
+-- The symbols on the signs of shops whose trade isn't one of shared/Letters' own.
+Town.SYMBOLS = { lodgelobby = "inn", lodgedine = "bistro", lodgelibrary = "books", bathhouse = "lotus", warmhut = "fondue", rescuehut = "heart", halfway = "skirent", summitcafe = "tea" } :: { [string]: string }
+
 function Town.groundFloor(out: { Piece }, shop: Shop)
 	local W, D = shop.w, DEPTH
 	local wall, timber, trim = shop.wall, shop.timber, shop.trim
@@ -398,7 +402,7 @@ function Town.groundFloor(out: { Piece }, shop: Shop)
 	local sw = signWidth(shop)
 	-- (Under a porch, shop.porch, the name stands on the porch's front instead: innExtras.)
 	if not shop.porch then
-		put("ShopSign", "Block", 0, 14.75, -1, sw, 2.7, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
+		ShopSigns.onto(out, ShopSigns.town("carved", { name = shop.name, icon = Town.SYMBOLS[shop.kind] or shop.kind, w = W - 5, h = 2.6, bg = shop.sign, tc = shop.tc }), 0, 14.95, -0.85)
 	end
 	-- A canopy over the door on two carved brackets, snow on it.
 	put("DoorCanopy", "Block", 0, 13.1, -2.1, 9.4, 0.4, 3.6, timber, "WoodPlanks", { lod = "near", rx = -0.18 })
@@ -559,7 +563,7 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 	local ha = W / 2 - 3
 	put("SignArm", "Block", ha, 12.2, -2.6, 0.3, 0.3, 4.4, "#22262b", "Metal", { lod = "near" })
 	span(out, "SignArmBrace", "Block", { ha, 10.6, -0.7 }, { ha, 12.1, -3.2 }, 0.2, 0.2, "#22262b", "Metal", { lod = "fine" })
-	put("HangSign", "Block", ha, 10.6, -3.6, 3.6, 2.6, 0.3, shop.sign, "Wood", { lod = "near", ry = HALF_PI, text = shop.sub, tc = shop.tc, font = "LuckiestGuy", both = true })
+	ShopSigns.carve(out, put("HangSign", "Block", ha, 10.6, -3.6, 3.6, 2.6, 0.3, shop.sign, "Wood", { lod = "near", ry = HALF_PI, text = shop.sub, tc = shop.tc, font = "LuckiestGuy", both = true }), 0)
 	for _, e in { -1.2, 1.2 } do
 		put("SignChain", "Block", ha, 11.65, -3.6 + e, 0.1, 0.9, 0.1, "#22262b", "Metal", { lod = "fine" })
 	end
@@ -582,9 +586,9 @@ local function innExtras(out: { Piece }, shop: Shop, words: string?)
 		span(out, "PorticoBrace", "Block", { sx * 7.2, H1 - 6, -8.8 }, { sx * 4.4, H1 - 3.7, -8.8 }, 0.4, 0.4, "#5a3a22", "Wood", { lod = "fine" })
 		Town.bench(out, sx * (W / 2 - 8), 0, -3.6, math.pi)
 	end
-	box(out, "PorticoName", "Block", 0, H1 - 1.55, -9.2, 23, 2.9, 0.35, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
+	ShopSigns.onto(out, ShopSigns.town("carved", { name = shop.name, icon = Town.SYMBOLS[shop.kind] or shop.kind, w = 23, h = 2.9, bg = shop.sign, tc = shop.tc }), 0, H1 - 1.55, -9.05)
 	box(out, "PorticoNameSnow", "Block", 0, H1 + 0.05, -9.2, 23.4, 0.3, 0.7, SNOW, "Snow", { lod = "fine" })
-	box(out, "PorticoSign", "Block", 0, H1 - 4.6, -9.45, 11, 1.8, 0.3, shop.sign, "Wood", { lod = "near", text = words or "RECEPTION", tc = shop.tc, font = "LuckiestGuy" })
+	ShopSigns.carve(out, box(out, "PorticoSign", "Block", 0, H1 - 4.6, -9.45, 11, 1.8, 0.3, shop.sign, "Wood", { lod = "near", text = words or "RECEPTION", tc = shop.tc, font = "LuckiestGuy" }), 0)
 	-- A brass luggage trolley with two cases on it.
 	local la, lb = -10, -5
 	box(out, "TrolleyBase", "Block", la, 0.9, lb, 3, 0.3, 4.6, "#c9a227", "Metal", { lod = "near" })
@@ -605,11 +609,11 @@ function Town.units(): { { [string]: any } }
 		local x, z, yaw = shopFrame(shop)
 		-- (No name board hung inside the glass: the chalets' carved sign outside says it, and inside the
 		-- board crowded the band over the windows, Studio 2026-12-26.)
-		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, lit = true, kind = shop.kind, seed = 96000 + i * 41, name = shop.name })
+		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, lit = true, kind = shop.kind, seed = 96000 + i * 41, name = shop.name, city = true })
 	end
 	local F = Town.FUEL
 	local fx, fz = at(F.martA, F.martB)
-	table.insert(out, { x = fx, y = FLOOR, z = fz, yaw = yawOf(0, -1), w = F.martW - 2, kind = "snowmart", seed = 96400, name = "PEAK FUEL", sign = { name = "PEAK FUEL", font = "LuckiestGuy", tc = "#d7263d" } })
+	table.insert(out, { x = fx, y = FLOOR, z = fz, yaw = yawOf(0, -1), w = F.martW - 2, kind = "snowmart", seed = 96400, name = "PEAK FUEL", city = true })
 	return out
 end
 
