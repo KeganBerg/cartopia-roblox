@@ -529,7 +529,7 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 			Ui.stroke(2.5, Color3.fromHex("#a9bfdd")),
 		})
 		scrap:SetAttribute("Flat", true)
-		Ui.text({ Text = `♻ +{data.RARITY[pick.rarity].scrapParts} ⚙️`, TextSize = 17, TextColor3 = Color3.fromHex("#6d4c41"), Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = scrap })
+		Ui.text({ Text = `♻ +{data.RARITY[pick.rarity].scrapParts} ⚙️`, TextSize = 17, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = z + 3, Parent = scrap })
 		scrap.Activated:Connect(function()
 			picked = nil
 			Remote.act("scrapCar", pick.uid)
@@ -1488,7 +1488,7 @@ local function haulCard(ctx: any, body: Instance, r: { items: { any }, piece: an
 	local xp = data.xpGain(s.level, 10 + #cars * 10)
 	local xpChip = Ui.new("Frame", { LayoutOrder = 99, Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Ui.WHITE, Visible = false, Parent = row }, {
 		Ui.corner(10),
-		Ui.stroke(2, Color3.fromHex("#ffca28")),
+		Ui.stroke(2, Ui.EDGE),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 	})
 	Ui.text({ Text = `⭐ +{xp} XP`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = xpChip })

@@ -321,7 +321,7 @@ function Art.board(parent: Instance, state: BoardState, onPhoto: ((k: number) ->
 	-- Top left the city's power meter while it's filling, and otherwise the newspaper.
 	local p = state.power
 	local power = if p and p.target > 0 and not LineZero.opened(now) then p else nil
-	local news = paper(42, 30, 330, 250, if power then -2 else -3, if power then "#ffffff" else "#efe6cf")
+	local news = paper(42, 30, 330, 250, if power then -2 else -3, if power then "#ffffff" else "#dfe9f6")
 	if power then
 		local k = math.clamp(power.n / power.target, 0, 1)
 		words(news, "CITY POWER", 14, 10, 302, 44, 38, OSWALD, INK)
@@ -499,7 +499,7 @@ function Art.map(parent: Instance, state: MapState): (t: number) -> ()
 	-- Line Zero: rubbed out, its dashes still showing through, and its last dot.
 	local G = Art.GHOST
 	local S6 = STOPS[6]
-	local smear = box(card, (S6.x + G.x) / 2, (S6.y + G.y) / 2, math.sqrt((G.x - S6.x) ^ 2 + (G.y - S6.y) ^ 2) + 100, 100, "#dcd9cd", { round = 50, Rotation = math.deg(math.atan2(G.y - S6.y, G.x - S6.x)) })
+	local smear = box(card, (S6.x + G.x) / 2, (S6.y + G.y) / 2, math.sqrt((G.x - S6.x) ^ 2 + (G.y - S6.y) ^ 2) + 100, 100, "#dfe6ef", { round = 50, Rotation = math.deg(math.atan2(G.y - S6.y, G.x - S6.x)) })
 	smear.AnchorPoint = Vector2.new(0.5, 0.5)
 	smear.BackgroundTransparency = 0.35
 	-- The two lines, corners rounded by their joints.
@@ -579,11 +579,11 @@ end
 function Art.ticket(parent: Instance, x: number, y: number): Frame
 	local W, H = 420, 210
 	local hold = box(parent, x, y, W, H, "#000000", { BackgroundTransparency = 1 })
-	local t = box(hold, 0, 0, W - 26, H, "#e8d3a0", { grad = { "#f3e2b8", "#dbc28a" } })
+	local t = box(hold, 0, 0, W - 26, H, "#ffffff", { grad = { "#ffffff", "#d3e2f5" } })
 	-- (The torn edge: little steps.)
 	local steps = { 20, 10, 24, 14, 6, 18, 26, 12, 20, 8, 16 }
 	for k, w in steps do
-		box(hold, W - 27, (k - 1) * H / #steps, w, H / #steps + 1, "#dfc892")
+		box(hold, W - 27, (k - 1) * H / #steps, w, H / #steps + 1, "#dfe9f6")
 	end
 	box(t, 12, 12, W - 60, H - 24, "#000000", { BackgroundTransparency = 1, stroke = { 3, "#8c1c1c" } })
 	words(t, "LINE ZERO", 24, 22, 250, 44, 38, OSWALD, hex("#8c1c1c"), { TextXAlignment = Enum.TextXAlignment.Left })
@@ -591,7 +591,7 @@ function Art.ticket(parent: Instance, x: number, y: number): Frame
 	words(t, "ASHGATE", 24, 98, 260, 60, 54, OSWALD, INK, { TextXAlignment = Enum.TextXAlignment.Left })
 	words(t, "1978", 24, 158, 200, 32, 26, OSWALD, INK, { TextXAlignment = Enum.TextXAlignment.Left })
 	-- (Punched, and stamped with the hour.)
-	disc(t, 344, 56, 30, "#5b4a2a")
+	disc(t, 344, 56, 30, "#3a4a63")
 	local s = box(t, 286, 100, 92, 74, "#000000", { BackgroundTransparency = 1, round = 37, stroke = { 4, "#8c1c1c" }, Rotation = -12 })
 	words(s, "12:00", 6, 14, 80, 46, 30, OSWALD, hex("#8c1c1c"))
 	return hold
@@ -601,11 +601,11 @@ end
 function Art.logbook(parent: Instance, x: number, y: number): Frame
 	local W, H = 420, 250
 	local hold = box(parent, x, y, W, H, "#4a2c1c", { round = 14 })
-	box(hold, 10, 10, W / 2 - 12, H - 20, "#f1e4c3", { round = 6, grad = { "#f6ecd2", "#e2d1a6" } })
-	local r = box(hold, W / 2 + 2, 10, W / 2 - 12, H - 20, "#f1e4c3", { round = 6, grad = { "#f6ecd2", "#e2d1a6" } })
-	box(hold, W / 2 - 4, 10, 8, H - 20, "#b79f6c")
+	box(hold, 10, 10, W / 2 - 12, H - 20, "#ffffff", { round = 6, grad = { "#ffffff", "#dfe9f6" } })
+	local r = box(hold, W / 2 + 2, 10, W / 2 - 12, H - 20, "#ffffff", { round = 6, grad = { "#ffffff", "#dfe9f6" } })
+	box(hold, W / 2 - 4, 10, 8, H - 20, "#a9bfdd")
 	for k = 0, 6 do
-		box(hold, 28, 40 + k * 28, 154, 3, "#b7a57c")
+		box(hold, 28, 40 + k * 28, 154, 3, "#b9cde8")
 	end
 	words(hold, "LINE ZERO", 24, 16, 162, 26, 22, OSWALD, hex("#8c1c1c"))
 	-- (Entries ticked off in ink.)
@@ -623,7 +623,7 @@ function Art.tape(parent: Instance, x: number, y: number): Frame
 	for _, s in { { 16, 16 }, { W - 16, 16 }, { 16, H - 16 }, { W - 16, H - 16 } } do
 		disc(hold, s[1], s[2], 12, "#8a929c")
 	end
-	local label = box(hold, 34, 24, W - 68, 158, "#f1e4c3", { round = 8, grad = { "#f8eed5", "#e4d3a9" } })
+	local label = box(hold, 34, 24, W - 68, 158, "#ffffff", { round = 8, grad = { "#ffffff", "#dfe9f6" } })
 	box(label, 0, 44, W - 68, 8, "#2f8f5b")
 	box(label, 0, 56, W - 68, 4, "#c62828")
 	words(label, "For whoever answers", 12, 4, W - 92, 38, 30, MARKER, hex("#2b2a48"))
@@ -632,12 +632,12 @@ function Art.tape(parent: Instance, x: number, y: number): Frame
 	for k, d in { 60, 44 } do
 		local cx = if k == 1 then 38 else W - 192 - 38
 		disc(win, cx, 34, d, "#5a3b28")
-		disc(win, cx, 34, 32, "#f4f1e8")
+		disc(win, cx, 34, 32, "#ffffff")
 		for a = 0, 2 do
 			local t = a * math.pi / 3
 			line(win, cx - math.cos(t) * 9, 34 - math.sin(t) * 9, cx + math.cos(t) * 9, 34 + math.sin(t) * 9, 4, hex("#30353d"))
 		end
-		disc(win, cx, 34, 12, "#f4f1e8")
+		disc(win, cx, 34, 12, "#ffffff")
 	end
 	words(label, "A", 14, 84, 38, 48, 42, OSWALD, hex("#8c1c1c"))
 	words(label, "1978", W - 124, 88, 50, 40, 24, OSWALD, INK)

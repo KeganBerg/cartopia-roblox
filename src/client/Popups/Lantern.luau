@@ -70,7 +70,7 @@ function LanternUi.diary(ctx: any, done: (() -> ())?, found: number?)
 			Parent = face,
 		}, { Ui.corner(10), Ui.stroke(2.5, Puzzle.INK), Ui.gradient(if got then "#ffffff" else "#d5dfec", if got then "#dfe9f6" else "#c3d0e1") })
 		if got then
-			Ui.text({ Text = `Page {page}`, TextSize = 24, TextColor3 = Color3.fromHex("#6b3f1f"), Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 28), Parent = sheet })
+			Ui.text({ Text = `Page {page}`, TextSize = 24, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 28), Parent = sheet })
 			local words = Ui.text({
 				Text = Lantern.PAGES[page],
 				Body = true,

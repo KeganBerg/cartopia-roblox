@@ -15,7 +15,7 @@ local RidePhoto = require(script.Parent.Parent.RidePhoto) :: any
 
 local MineCards = {}
 
-local INK = Color3.fromHex("#4a2f1b")
+local INK = Ui.INK
 local PAPER, LINE = Ui.WHITE, Color3.fromHex("#a9bfdd")
 local GOOD, BAD = Color3.fromHex("#3f9b4f"), Color3.fromHex("#c43f3a")
 local saved: any = nil
@@ -140,8 +140,8 @@ function MineCards.bookCard(ctx: any, pages: { [string]: boolean }, userId: numb
 			MineCards.sign(p, Mine.SIGN_OF[g], false, UDim2.fromOffset(176, 40), 116, 72)
 			Ui.text({ Name = "Note", Text = Mine.note(userId, g), Body = true, TextSize = 18, TextColor3 = Color3.fromHex("#8a3a5e"), TextWrapped = true, Position = UDim2.fromOffset(12, 118), Size = UDim2.new(1, -24, 0, 62), Parent = p })
 		else
-			Ui.text({ Name = "Missing", Text = "Page missing", TextSize = 24, TextColor3 = Color3.fromHex("#8d7747"), Stroke = 0, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 30), Parent = p })
-			Ui.text({ Name = "Where", Text = `Down a dead end in {Mine.ROOMS[g].name}`, Body = true, TextSize = 19, TextColor3 = Color3.fromHex("#8d7747"), TextWrapped = true, Position = UDim2.fromOffset(16, 90), Size = UDim2.new(1, -32, 0, 48), Parent = p })
+			Ui.text({ Name = "Missing", Text = "Page missing", TextSize = 24, TextColor3 = Ui.MUTED, Stroke = 0, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 30), Parent = p })
+			Ui.text({ Name = "Where", Text = `Down a dead end in {Mine.ROOMS[g].name}`, Body = true, TextSize = 19, TextColor3 = Ui.MUTED, TextWrapped = true, Position = UDim2.fromOffset(16, 90), Size = UDim2.new(1, -32, 0, 48), Parent = p })
 		end
 	end
 	local close = shut(overlay, after)
@@ -184,7 +184,7 @@ function MineCards.mapCard(ctx: any, s: any, ride: (string) -> (), book: () -> (
 		local open = Mine.can(s, id)
 		local row = Ui.new("Frame", { Name = id, Position = UDim2.fromOffset(24, 58 + (i - 1) * ROW), Size = UDim2.new(1, -48, 0, ROW - 8), BackgroundColor3 = if open then PAPER else Color3.fromHex("#cbd7e6"), Parent = face }, { Ui.corner(12), Ui.stroke(2.5, if id == nextOne and open then Color3.fromHex("#e8902c") else LINE) })
 		Ui.emojiIcon({ Name = "Icon", Text = if open then R.icon else "🔒", TextSize = 26, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 42, 1, 0), Parent = row })
-		Ui.text({ Name = "Name", Text = R.name, TextSize = 24, TextColor3 = if open then INK else Color3.fromHex("#8d7747"), Stroke = 0, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(0, 230, 1, 0), Parent = row })
+		Ui.text({ Name = "Name", Text = R.name, TextSize = 24, TextColor3 = if open then INK else Ui.MUTED, Stroke = 0, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(0, 230, 1, 0), Parent = row })
 		if HUE[id] then
 			local n = 0
 			for _, q in Mine.VEINS do

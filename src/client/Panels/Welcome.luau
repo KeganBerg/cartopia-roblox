@@ -229,7 +229,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 		local priceW = if row.price then Ui.textWidth(row.price, 22) + 16 else 0
 		Ui.text({ Text = row.name, Body = true, Weight = "heavy", TextSize = Ui.fitSize(row.name, 20, Ui.panelWidth(ctx.gui, 460) - 28 - 4 - 90 - priceW - 10, 14, Ui.HEAVY_ENUM), TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 0), Size = UDim2.new(1, -90 - priceW, 1, -2), Parent = card })
 		if row.price then
-			Ui.text({ Text = row.price, TextSize = 22, TextColor3 = Color3.fromHex("#8d5a00"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(priceW, 26), Parent = card })
+			Ui.text({ Text = row.price, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 1), Size = UDim2.fromOffset(priceW, 26), Parent = card })
 		end
 	end
 	local label = if some then "Collect all" else "Go to Rusty's"
