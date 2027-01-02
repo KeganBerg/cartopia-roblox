@@ -168,6 +168,9 @@ step("Museum")
 -- shared/MotorMuseum, shared/MotorHalls).
 require(script.MotorMuseum).start()
 step("MotorMuseum")
+-- Crew Row, the crews' headquarters beside the Seaport (client/CrewRow, shared/CrewRow).
+require(script.CrewRow).start()
+step("CrewRow")
 -- The Velora Reserve bank and The Hideout garage behind it, where heists are planned (client/Reserve,
 -- shared/Reserve; the heists themselves: client/Heist, Popups/Heist, server/Heists).
 require(script.Reserve).start()

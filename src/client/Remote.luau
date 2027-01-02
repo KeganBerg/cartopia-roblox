@@ -102,7 +102,37 @@ local WHY = {
 	["invite limit"] = "You've sent 20 invites today. More tomorrow!",
 	["invite gone"] = "That invite has run out",
 	["rank"] = "Only the Leader or a Co-Leader can do that",
+	["hq liked"] = "You've liked this HQ this week",
+	["hq not in"] = "Go inside an HQ to like it",
+	-- Squads and crew showdowns (server/TeamUp).
+	["squad already"] = "They're in your squad already",
+	["squad full"] = "A squad is six drivers at most",
+	["squad taken"] = "They're in another squad",
+	["squad no"] = "They said no just now. Ask again in a minute",
+	["squad gone"] = "That invite has run out",
+	["squad none"] = "You're not in a squad",
+	["squad lead"] = "Only the squad's leader can do that",
+	["squad busy"] = "Finish what you're doing first",
+	["squad depths"] = "Beat the Catacombs first to open the Endless Depths",
+	["showdown gone"] = "That showdown has closed",
+	["showdown on"] = "Another race has the Raceway. Try again when it's over",
+	["showdown no"] = "They said no just now. Ask again in a minute",
+	["showdown gp"] = "The Grand Prix has the Raceway. Try again when it's over",
+	["showdown full"] = "Your crew's side is full: six cars at most",
+	["crew level"] = "Your crew's level hasn't opened that yet",
 	["no crew"] = "You're not in a crew",
+	["hq full up"] = "That's all the furniture your HQ has room for. Open the next level for more",
+	["hq gift"] = "A gem piece: GIVE it to the crew first",
+	["hq broke"] = "Not enough in the crew fund. CHIP IN for more",
+	["hq present"] = "That one was a present: it can't be sold",
+	["hq fund"] = "The crew fund isn't full yet",
+	["hq top"] = "Your headquarters is as big as it gets",
+	["hq opened"] = "That level's open already",
+	["hq closed"] = "Open your headquarters first",
+	["hq spaces"] = "Every show car space is taken",
+	["hq shut"] = "That crew keeps its headquarters to itself",
+	["hq full"] = "Crew Row is full right now. Try again in a minute.",
+	["no car"] = "That car isn't in your garage",
 	["asked today"] = "You already asked today",
 	["no parts"] = "You have no parts to give",
 	["part full"] = "That request is already filled",
@@ -237,6 +267,11 @@ function Remote.social(op: string, arg: any?, quiet: boolean?): (boolean, any)
 		failed:Fire(WHY[result] or NameWait.words(result) or "That didn't work. Try again.")
 	end
 	return ok, result
+end
+
+-- What a refusal from Remote.social means, in words (for a screen that says it itself: ask with quiet).
+function Remote.words(result: any): string
+	return WHY[result] or NameWait.words(result) or (if type(result) == "string" and string.match(result, "^%u") then result else "Try again")
 end
 
 -- Brings the player's web town over with a code from the web game's Settings (server/WebLink).

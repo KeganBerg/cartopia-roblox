@@ -104,7 +104,7 @@ end
 -- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
 	-- (Velora Arena, Sal's Cabs Velora Parcel Co. and The Hideout open with Velora.)
-	if id == "arena" or id == "taxi" or id == "parcel" or id == "hideout" then
+	if id == "arena" or id == "taxi" or id == "parcel" or id == "hideout" or id == "crewrow" then
 		id = "meridian"
 	elseif id == "seaportfish" then
 		id = "seaport"
@@ -548,6 +548,8 @@ function Warp.start(ctx: any)
 		end
 		busy = false
 	end
+	-- (A squad's leader bringing everyone along: client/Squads.)
+	Warp.go = go
 
 	local function row(list: Instance, order: number, o: { name: string, line: string, userId: number?, icon: string?, onGo: () -> (), kind: string?, button: string?, here: boolean? })
 		local r = Ui.new("Frame", { Name = o.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
@@ -2056,12 +2058,19 @@ function Warp.start(ctx: any)
 		-- players aren't streamed in). Kept up to date while the map is open.
 		local others: { [Player]: GuiObject } = {}
 		local friendOf: { [number]: boolean } = {}
+		-- The squad (server/Squads) shows as friends do, and can be tapped the same.
+		local mates: { [number]: boolean } = {}
+		for _, m in (require(script.Parent.Parent.Squads) :: any).now().list or {} do
+			mates[m.id], friendOf[m.id] = true, true
+		end
 		local function pingFor(p: Player): GuiObject
 			local f = others[p]
 			if f then
 				return f
 			end
 			local friend = friendOf[p.UserId] == true
+			-- (Someone in your squad has a blue ring, a friend a green one.)
+			local mate = mates[p.UserId] == true
 			if friend then
 				local okName, shown = pcall(function()
 					return p.DisplayName
@@ -2072,7 +2081,7 @@ function Warp.start(ctx: any)
 				local hit = Ui.new("TextButton", { Name = `Friend{p.UserId}`, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1, ZIndex = 7, Parent = area }) :: TextButton
 				local face = Ui.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = hit }, {
 					Ui.round(),
-					Ui.stroke(3, Color3.fromHex("#2e9d4f")),
+					Ui.stroke(if mate then 4 else 3, Color3.fromHex(if mate then "#1e88e5" else "#2e9d4f")),
 				})
 				Ui.new("ImageLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={p.UserId}&w=60&h=60`, ZIndex = 7, Parent = face }, { Ui.round() })
 				Ui.text({ Name = "Name", Text = who, TextSize = 14, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.fromOffset(120, 16), ZIndex = 7, Parent = hit })

@@ -428,6 +428,42 @@ function HomePics.flat(parent: GuiObject, tier: string, zoom: number?): Viewport
 	return vp
 end
 
+-- A crew's headquarters as it stands, in its colour (the HEADQUARTERS page's picture): from just inside
+-- the door, its own rooms, without the small trimmings nobody would see.
+-- parked: the show cars' looks, in their spaces' order.
+function HomePics.headquarters(parent: GuiObject, look: any, parked: { any }?): ViewportFrame
+	local Row = require(Shared:WaitForChild("CrewRow")) :: any
+	local vp = viewport(parent, "#2a2530")
+	vp.Ambient = Color3.fromHex("#a9a3ad")
+	vp.LightColor = Color3.fromHex("#ffe9c8")
+	vp.LightDirection = Vector3.new(-0.3, -1, 0.5)
+	local list = {}
+	for _, p in Row.room(look) do
+		if p.tier ~= "fine" and not p.face then
+			table.insert(list, p)
+		end
+	end
+	-- (Further in once there's more at the back to see.)
+	local z = if look.level >= 2 then 24 else 5
+	put(vp, list, Vector3.new(0, 13, z), Vector3.new(0, 9.5, z + 55), 48)
+	local Thumb = require(script.Parent:WaitForChild("Thumb")) :: any
+	for n, c in parked or {} do
+		local s = Row.space(n)
+		if type(c) ~= "table" or n > 10 then
+			continue
+		end
+		local ok, car = pcall(Thumb.carModel, c.model, { color = c.color, finish = c.finish, stripe = c.stripe }, c.hat, c.mods, c.skin, c.modSkin)
+		if ok and car then
+			car:PivotTo(CFrame.identity)
+			car:ScaleTo(0.8)
+			local box, size = car:GetBoundingBox()
+			car:PivotTo(CFrame.new(s.x, Row.G + size.Y / 2, s.z) * CFrame.Angles(0, -s.side * math.pi / 2, 0) * CFrame.new(box.Position):Inverse())
+			car.Parent = vp
+		end
+	end
+	return vp
+end
+
 -- A piece off the wall, by itself and square on, filling its box: a prize card's.
 function HomePics.hung(parent: GuiObject, id: string): ViewportFrame?
 	local it = Homes.item(id)
@@ -448,6 +484,21 @@ function HomePics.hung(parent: GuiObject, id: string): ViewportFrame?
 	return vp
 end
 
+-- A piece of furniture by itself, from a little over its front.
+local function still(parent: GuiObject, it: any, sketch: (k: any) -> ()): ViewportFrame
+	local vp = viewport(parent, "#e3ecf7")
+	vp.BackgroundTransparency = 1
+	local list = {}
+	sketch(HomeRooms.kit(list, 0, 0, 0, 1))
+	local top = 1
+	for _, p in list do
+		top = math.max(top, p.y + p.h / 2)
+	end
+	local size = math.max(it.w, it.d, top)
+	put(vp, list, Vector3.new(size * 0.9, top * 0.6 + size * 0.75, -size * 1.35), Vector3.new(0, top * 0.4, 0), 40)
+	return vp
+end
+
 -- One piece of furniture, turned a little towards you. colour: its paint (nil: its own).
 function HomePics.item(parent: GuiObject, id: string, colour: string?): ViewportFrame?
 	local it = Homes.item(id)
@@ -457,18 +508,20 @@ function HomePics.item(parent: GuiObject, id: string, colour: string?): Viewport
 	if it.wall then
 		return HomePics.hung(parent, id)
 	end
-	local vp = viewport(parent, "#e3ecf7")
-	vp.BackgroundTransparency = 1
-	local list = {}
-	local k = HomeRooms.kit(list, 0, 0, 0, 1)
-	HomeFurniture.draw(k, it, colour or (if it.tint then Homes.PAINT[11] else nil))
-	local top = 1
-	for _, p in list do
-		top = math.max(top, p.y + p.h / 2)
-	end
-	local size = math.max(it.w, it.d, top)
-	put(vp, list, Vector3.new(size * 0.9, top * 0.6 + size * 0.75, -size * 1.35), Vector3.new(0, top * 0.4, 0), 40)
-	return vp
+	return still(parent, it, function(k: any)
+		HomeFurniture.draw(k, it, colour or (if it.tint then Homes.PAINT[11] else nil))
+	end)
+end
+
+-- A piece for a crew's headquarters (shared/CrewDecor): the crew's own ones in its colours.
+function HomePics.crewItem(parent: GuiObject, id: string, look: any): ViewportFrame?
+	local Decor = require(Shared:WaitForChild("CrewDecor")) :: any
+	local it = Decor.item(id)
+	return if it
+		then still(parent, it, function(k: any)
+			Decor.sketch(k, it, if it.tint then Homes.PAINT[11] else nil, look)
+		end)
+		else nil
 end
 
 return HomePics

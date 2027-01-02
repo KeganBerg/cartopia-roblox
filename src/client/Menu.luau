@@ -596,7 +596,8 @@ local function myTitles(): { { name: string, label: TextLabel } }
 	for _, n in HeadTitles.ORDER do
 		local g = head:FindFirstChild(n)
 		local l = g and g:FindFirstChildWhichIsA("TextLabel", true)
-		if l and l.Text ~= "" then
+		-- (The crew's tag goes with the crew, not a title to pick.)
+		if l and l.Text ~= "" and n ~= "CrewTag" then
 			table.insert(out, { name = n, label = l })
 		end
 	end

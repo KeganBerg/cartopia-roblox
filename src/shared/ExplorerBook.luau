@@ -122,6 +122,7 @@ ExplorerBook.PAGES = {
 	place("streetrace", "Downtown Half Mile", "⏱️", "A street race down Park Street, Velora"),
 	place("taxi", "Sal's Cabs", "🚕", "A taxi rank by the Lollipop Lodge in Velora"),
 	place("parcel", "Velora Parcel Co.", "📦", "The post office's parcel depot in Velora"),
+	place("crewrow", "Crew Row", "🏭", "Six brick warehouses beside the Seaport"),
 	place("hideout", "The Hideout", "💰", "A garage behind the Velora Reserve bank"),
 	place("meridian", "Velora City", "🏙️", "The big city at the end of the highway"),
 	place("chinatown", "Chinatown", "🏮", "Through the gates on Velora's west side"),

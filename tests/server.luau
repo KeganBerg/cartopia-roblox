@@ -614,7 +614,8 @@ return function(test)
 		expectEq(Prefs.cleanUi({ title = "SideQuestTitle" }).title, "SideQuestTitle", "one title can be picked")
 		expectEq(Prefs.cleanUi({ title = "Hacker" }).title, "all", "unknown title is all")
 		for _, n in require("../src/shared/HeadTitles").ORDER do
-			expectEq(Prefs.cleanTitle(n), n, "every head title can be picked: " .. n)
+			-- (The crew's tag is no title: it shows with whichever one is picked, so it's never a pick.)
+			expectEq(Prefs.cleanTitle(n), if n == "CrewTag" then "all" else n, "every head title can be picked: " .. n)
 		end
 		expectEq(Prefs.merge(Prefs.clean(nil), { ui = { title = "none" } }).ui.title, "none", "a pick from the client is kept")
 		local a = Prefs.merge(p, { ui = { graphics = "saver", tips = { "gems" } } })

@@ -3456,6 +3456,17 @@ do
 			return 1796824800
 		end
 		player:SetAttribute("Advent", "1,2,4")
+		-- In a crew, for the garage's Crew colours card (MENU_LIST="garage@Paint"); CREW_COLOURS=1: on their cars.
+		player:SetAttribute("CrewLook", "🔥|#e53935|FIRE")
+		if process.env.CREW_COLOURS then
+			towns:_with(1, function(st)
+				local cars = {}
+				for i, c in st.cars do
+					cars[i] = emu.require(RS.Shared.CrewPaint).put(c, { id = "f", emblem = "🔥", color = "#e53935" })
+				end
+				store.useGame.setState({ cars = cars })
+			end)
+		end
 		-- Daily Rewards the same day: Days 1-3 taken in a row, Day 4 waiting.
 		emu.require(client.Panels.Login).now = function()
 			return 1796824800

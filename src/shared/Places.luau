@@ -34,6 +34,7 @@ local Derby = shared("Derby")
 local Sparkplug = shared("Sparkplug")
 local Reserve = shared("Reserve")
 local MotorMuseum = shared("MotorMuseum")
+local CrewRow = shared("CrewRow")
 local HubCircuit = shared("HubCircuit")
 local TrackLab = shared("TrackLab")
 local Harbour = shared("Harbour")
@@ -150,6 +151,7 @@ Places.TAXI_NEAR = 45
 Places.PARCEL_X, Places.PARCEL_Z = -7370, -7418 -- Velora Parcel Co. (shared/Courier.depots' Velora one)
 Places.PARCEL_NEAR = 45
 local motorX, motorZ = MotorMuseum.toWorld(0, 0)
+local rowX, rowZ = CrewRow.toWorld(0, 0)
 local hideX, hideZ = Reserve.toWorld(Reserve.TABLE.a, Reserve.TABLE.l)
 -- Lakeside Fishing: the deck off the lake bridge (shared/Fishing.DECK), its pin out on the boards.
 local FD_ = Fishing.DECK
@@ -199,6 +201,8 @@ Places.LIST = {
 	-- The Velora Motor Museum on the old town's front street (shared/MotorMuseum): a banner as you walk
 	-- in, its own pin and a Warp row once Velora's found.
 	{ id = "motormuseum", name = MotorMuseum.NAME, sub = "Sixteen great cars, and free to see", icon = "🚘", x = motorX, z = motorZ, warp = true, pin = true },
+	-- Crew Row, beside the Seaport (shared/CrewRow): where the crews' headquarters are.
+	{ id = "crewrow", name = CrewRow.NAME, sub = "Crew headquarters, and the cars they show off", icon = "🏭", x = rowX, z = rowZ, warp = true, pin = true },
 	-- Seaport Fishing, on the harbour's west quay by the fish market (shared/Fishing): its own banner
 	-- as you walk up (ahead of the Seaport's), a Warp row once the Seaport's found, no pin.
 	{ id = "seaportfish", name = "Seaport Fishing", sub = "Cast off the quay by the fish market", icon = "🎣", x = Fishing.SEAPORT_SIGN.x, z = Fishing.SEAPORT_SIGN.z, warp = true, pin = false },
@@ -420,6 +424,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	motormuseum = function(x, z, m)
 		return MotorMuseum.inside(x, z, m)
+	end,
+	crewrow = function(x, z, m)
+		return CrewRow.onBlock(x, z, 20 + m)
 	end,
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
@@ -794,6 +801,11 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Reserve.toWorld(a, l)
 		local x2, z2 = Reserve.toWorld(a - 10, l)
 		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "crewrow" then
+		-- On the street before its first three doors, in the lane beside them, heading along them.
+		local x, z = CrewRow.toWorld(100, 182)
+		local x2, z2 = CrewRow.toWorld(90, 182)
+		return { x = x, y = CrewRow.STREET_Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
 	elseif id == "motormuseum" then
 		-- On the front street, in the lane by the forecourt, 70 studs short of the red carpet, heading
 		-- for it (the museum on the right).

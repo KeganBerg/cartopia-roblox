@@ -367,8 +367,9 @@ end
 Metro.CIVIC = { ["-380,1"] = true, ["-380,2"] = true, ["-380,3"] = true }
 -- Driveways across a block's sidewalk kept clear (no lamp, tree, meter or parking bay in them): a
 -- block's { side (1 -v, 2 +v, 3 -u, 4 +u), from, to (along the side, from the block's middle) }.
--- The fire station's two bays (shared/CityServices; tests/cityservices.luau checks they match).
-Metro.DRIVES = { ["-380,3"] = { { 4, -110, -46 } } } :: { [string]: { { number } } }
+-- The fire station's two bays (shared/CityServices; tests/cityservices.luau checks they match), and
+-- Crew Row's six doors (shared/CrewRow).
+Metro.DRIVES = { ["-380,3"] = { { 4, -110, -46 } }, ["2660,6"] = { { 1, -124, -92 }, { 1, -16, 16 }, { 1, 92, 124 }, { 2, -124, -92 }, { 2, -16, 16 }, { 2, 92, 124 } } } :: { [string]: { { number } } }
 local function inDrive(i: number, j: number, side: number, a: number, b: number): boolean
 	local list = Metro.DRIVES[`{Metro.U_LINES[i]},{j}`]
 	if not list then
@@ -391,10 +392,11 @@ Metro.inDrive = inDrive
 -- the old town, the Midnight Museum secret. "380,6": the Diamond Exchange (shared/Exchange), across
 -- Park Street from "380,7": the Velora Reserve (shared/Reserve), the
 -- Financial District's landmark bank and the Hideout behind it, where heists start (shared/Heists).
--- "1900,1": the Velora Motor Museum (shared/MotorMuseum) on the old town's front street.
-Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe", ["-1520,1"] = "museum", ["380,7"] = "reserve", ["380,6"] = "exchange", ["1900,1"] = "motormuseum" } :: { [string]: string }
+-- "1900,1": the Velora Motor Museum (shared/MotorMuseum) on the old town's front street. "2660,6":
+-- Crew Row (shared/CrewRow), the crews' warehouses, beside the Seaport.
+Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe", ["-1520,1"] = "museum", ["380,7"] = "reserve", ["380,6"] = "exchange", ["1900,1"] = "motormuseum", ["2660,6"] = "crewrow" } :: { [string]: string }
 -- (Those that lay their own plaza over the whole lot.)
-local OWN_PLAZA: { [string]: boolean } = { museum = true, reserve = true, exchange = true, motormuseum = true }
+local OWN_PLAZA: { [string]: boolean } = { museum = true, reserve = true, exchange = true, motormuseum = true, crewrow = true }
 -- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
 function Metro.harbourBlock(): (number, number)
 	local U, V = Metro.U_LINES, Metro.V_LINES

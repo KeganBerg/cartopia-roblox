@@ -1,3 +1,23 @@
 [
- { "key": "cata_boneends", "file": "boneends.png", "studs": 6 }
+ { "key": "cata_boneends", "file": "boneends.png", "studs": 6 },
+ { "key": "emblem_1", "file": "emblem_1.png", "studs": 2 },
+ { "key": "emblem_2", "file": "emblem_2.png", "studs": 2 },
+ { "key": "emblem_3", "file": "emblem_3.png", "studs": 2 },
+ { "key": "emblem_4", "file": "emblem_4.png", "studs": 2 },
+ { "key": "emblem_5", "file": "emblem_5.png", "studs": 2 },
+ { "key": "emblem_6", "file": "emblem_6.png", "studs": 2 },
+ { "key": "emblem_7", "file": "emblem_7.png", "studs": 2 },
+ { "key": "emblem_8", "file": "emblem_8.png", "studs": 2 },
+ { "key": "emblem_9", "file": "emblem_9.png", "studs": 2 },
+ { "key": "emblem_10", "file": "emblem_10.png", "studs": 2 },
+ { "key": "emblem_11", "file": "emblem_11.png", "studs": 2 },
+ { "key": "emblem_12", "file": "emblem_12.png", "studs": 2 },
+ { "key": "emblem_13", "file": "emblem_13.png", "studs": 2 },
+ { "key": "emblem_14", "file": "emblem_14.png", "studs": 2 },
+ { "key": "emblem_15", "file": "emblem_15.png", "studs": 2 },
+ { "key": "emblem_16", "file": "emblem_16.png", "studs": 2 },
+ { "key": "emblem_17", "file": "emblem_17.png", "studs": 2 },
+ { "key": "emblem_18", "file": "emblem_18.png", "studs": 2 },
+ { "key": "emblem_19", "file": "emblem_19.png", "studs": 2 },
+ { "key": "emblem_20", "file": "emblem_20.png", "studs": 2 }
 ]

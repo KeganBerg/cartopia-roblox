@@ -59,6 +59,8 @@ export type Mods = {
 	-- Something the player sees changed (their record, a new title): refresh them.
 	changed: ((userId: number) -> ())?,
 	toast: ((userId: number, text: string) -> ())?,
+	-- Anything counted (the crews' missions count the same things: server/CrewMissions).
+	counted: ((userId: number, stat: string, n: number) -> ())?,
 }
 
 export type Events = typeof(setmetatable(
@@ -268,6 +270,9 @@ function Events.count(self: Events, userId: number, stat: string, n: number?, ca
 	local cap = Events.MAX_STEP[stat]
 	if cap then
 		by = math.min(by, cap)
+	end
+	if by > 0 and self.mods.counted then
+		self.mods.counted(userId, stat, by)
 	end
 	if stat == "winCar" then
 		if type(car) ~= "string" or #car > 64 or rec.w.cars[car] then
@@ -636,7 +641,7 @@ function Events.state(self: Events, userId: number): any
 end
 
 -- Roblox: DataStores, the player's attributes ("EventTrophy", "EventTitle") and the head title.
-function Events.roblox(mods: { pay: any, aura: any, car: any?, toast: any? }): Events
+function Events.roblox(mods: { pay: any, aura: any, car: any?, toast: any?, counted: any? }): Events
 	local DataStoreService = game:GetService("DataStoreService")
 	local Players = game:GetService("Players")
 	local store, info = nil, nil
@@ -726,6 +731,7 @@ function Events.roblox(mods: { pay: any, aura: any, car: any?, toast: any? }): E
 		aura = mods.aura,
 		car = mods.car,
 		toast = mods.toast,
+		counted = mods.counted,
 		changed = function(userId: number)
 			local p = Players:GetPlayerByUserId(userId)
 			if p then

@@ -32,6 +32,7 @@ local WHY = {
 	warp = "Time trial stopped.",
 	quit = "Time trial stopped.",
 	time = "Race over: out of time.",
+	alone = "Nobody from the other side made the grid. Race called off.",
 }
 -- The street race and the Hub Grand Prix (server/HubRace), with their own words.
 local RACE_WHY = {

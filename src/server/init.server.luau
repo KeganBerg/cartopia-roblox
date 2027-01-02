@@ -880,9 +880,21 @@ do
 	end, function(userId: number): boolean
 		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId)) or inLapRace(userId)
 	end)
-	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
-		return trials:running(userId) ~= nil or inLapRace(userId)
+	-- (Crew showdowns and squad races are on the raceway too, server/TeamUp: whoever's in one is in
+	-- a race as if it were the Grand Prix, and never in both.)
+	local function teamRace(userId: number): boolean
+		local t = (QuestHooks :: any).teamUp
+		return t ~= nil and t.running(userId)
+	end
+	local gp = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
+		return trials:running(userId) ~= nil or inLapRace(userId) or teamRace(userId)
 	end, raceway, circuit)
+	grandPrix = {
+		running = function(userId: number): boolean
+			return gp.running(userId) or teamRace(userId)
+		end,
+	} :: any
+	;(QuestHooks :: any).raceGrid = raceway.grid
 end
 -- The racing licence tests (Kegan's pick, 2026-12-15): each opens a campaign chapter.
 licences = (require(script.Licences) :: any).start(remotes, {
@@ -1271,7 +1283,7 @@ local crews = Crews.new({
 	newId = function(): string
 		return HttpService:GenerateGUID(false)
 	end,
-	emblems = (require(Game.data) :: any).CLAN_EMBLEMS,
+	emblems = (require(ReplicatedStorage.Shared.CrewEmblems) :: any).ALL,
 	colors = (require(Game.data) :: any).CLAN_COLORS,
 	week = leaders.week,
 })
@@ -1461,7 +1473,18 @@ local function syncCrewChat(player: Player)
 	-- (The store didn't answer: they stay in the channel they're in.)
 	if player.Parent and okId and okCrew then
 		crewChat:set(player.UserId, if c then c.id else nil, if c then c.tag else nil)
+		;(QuestHooks :: any).crewTags:show(player, c, (QuestHooks :: any).hq:title(player.UserId))
+		;(QuestHooks :: any).crewTags:sync(player.UserId, c)
 		tellInvites(player, c ~= nil)
+		-- (Crew Row: their headquarters takes a warehouse while one of them is here.)
+		local row = (QuestHooks :: any).crewRow
+		if row then
+			local had = row.crewOf[player.UserId]
+			row:seen(player.UserId, c)
+			if (had and had.id) ~= (c and c.id) then
+				task.spawn(row.update)
+			end
+		end
 	end
 end
 
@@ -1518,6 +1541,7 @@ local function saveId(userId: number, release: boolean?): boolean
 		local boostSave = boosts:toSave(userId)
 		if boostSave and homes then
 			boostSave.home = homes:toSave(userId)
+			boostSave.hq = (QuestHooks :: any).hq:toSave(userId)
 		end
 		local okWrite, wroteOrErr = pcall(saves.write, saves, userId, towns:save(userId), release, receipts, boostSave)
 		writing -= 1
@@ -1636,6 +1660,305 @@ homes = (require(script.Homes) :: any).new({
 })
 Boosts.KNOWS.home = (require(script.Homes) :: any).KNOWS
 homes:start()
+-- Crew headquarters (server/CrewHQ keeps them, server/HQDesk takes what players ask for). On
+-- QuestHooks: this script is at Luau's limit of 200 locals.
+;(QuestHooks :: any).hq = (require(script.HQDesk) :: any).new({
+	hq = (require(script.CrewHQ) :: any).new({
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+		clock = os.time,
+		wait = task.wait,
+		grew = function(crewId: string, level: number)
+			(QuestHooks :: any).crewHear(crewId, "⭐", `⭐ Your crew is level {level}! New looks are open in its settings.`, `took the crew to level {level}`)
+		end,
+	}),
+	mine = function(userId: number): (any?, string?)
+		return crews:mine(userId)
+	end,
+	towns = towns,
+	store = require(Game.store),
+	save = function(userId: number)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			push(player)
+		end
+		task.spawn(saveId, userId)
+	end,
+	newId = function(): string
+		return HttpService:GenerateGUID(false)
+	end,
+	weeks = function(): (string, string)
+		return CrewGoals.weeks(os.time())
+	end,
+	earned = function(userId: number, crewId: string): any
+		local out = { goal = {}, war = {} }
+		for _, week in { CrewGoals.weeks(os.time()) } do
+			if crewGoals:view(crewId, week, userId, 0, {}).reached then
+				out.goal[week] = true
+			end
+		end
+		for _, w in crewBattles:history(crewId) do
+			if w.result == "win" then
+				out.war[w.week] = true
+			end
+		end
+		return out
+	end,
+	-- A new level: in the crew's news, and everyone in the crew who's here hears it.
+	opened = function(userId: number, c: any, level: any)
+		pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🏠", `opened the {level.name} at your HQ`)
+		for uid in c.members do
+			local other = Players:GetPlayerByUserId(tonumber(uid) or 0)
+			if other and towns:isOpen(other.UserId) then
+				towns:_with(other.UserId, function(st: any)
+					st.toast(`🏠 Your crew opened the {level.name}!`)
+				end)
+				push(other)
+				task.spawn(pcall, function()
+					(QuestHooks :: any).hq:pay(other.UserId, c.id)
+				end)
+			end
+		end
+	end,
+	gave = function(userId: number, c: any, item: any)
+		pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🎁", `gave the HQ a {item.name}`)
+	end,
+	changed = function(_crewId: string)
+		task.spawn((QuestHooks :: any).crewRow.update)
+	end,
+	look = function(userId: number, uid: string): any?
+		for _, car in towns:save(userId).cars or {} do
+			if car.uid == uid then
+				return Meet.carOf(car)
+			end
+		end
+		return nil
+	end,
+	-- The Rooftop's car, in their crew's colours, once the game has its model.
+	car = function(userId: number, model: string, crewId: string): boolean
+		local def = (require(Game.data) :: any).carDef(model)
+		if not def or def.parked or not towns:isOpen(userId) then
+			return false
+		end
+		local c = crews:crew(crewId)
+		towns:_with(userId, function(st: any)
+			local cars = table.clone(st.cars or {})
+			local uid = "h" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+			local car: any = { uid = uid, model = model, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } }
+			if c then
+				car = (require(ReplicatedStorage.Shared.CrewPaint) :: any).put(car, c)
+			end
+			table.insert(cars, car)
+			require(Game.store).useGame.setState({ cars = cars })
+			st.toast(`🚗 New car: {def.name}!`)
+		end)
+		return true
+	end,
+})
+Boosts.KNOWS.hq = (require(script.HQDesk) :: any).KNOWS
+-- Something the whole crew did: everyone in it who's here hears it, and it goes in the crew's news.
+;(QuestHooks :: any).crewHear = function(crewId: string, icon: string, text: string, news: string)
+	local c = crews:crew(crewId)
+	local by: Player? = nil
+	for uid in if c then c.members else {} do
+		local other = Players:GetPlayerByUserId(tonumber(uid) or 0)
+		if other and towns:isOpen(other.UserId) then
+			by = by or other
+			towns:_with(other.UserId, function(st: any)
+				st.toast(text)
+			end)
+			push(other)
+		end
+	end
+	if by then
+		pcall(crewNews.add, crewNews, crewId, by.UserId, nameOfPlayer(by.UserId), icon, news)
+	end
+end
+-- The crews' three missions a week (server/CrewMissions).
+;(QuestHooks :: any).missions = (require(script.CrewMissions) :: any).new({
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+	clock = os.time,
+	hq = (QuestHooks :: any).hq.deps.hq,
+	weeks = function(): (string, string)
+		return CrewGoals.weeks(os.time())
+	end,
+	crewOf = function(userId: number): (string?, boolean)
+		return crews:mineId(userId)
+	end,
+	active = function(crewId: string): number?
+		local c = crews:crew(crewId)
+		return if c then Crews.active(c, os.time(), leaders.week()) else nil
+	end,
+	done = function(crewId: string, mission: any, all: boolean)
+		(QuestHooks :: any).crewHear(crewId, mission.icon, if all then "🎯 All three crew missions done! 30,000 coins for the HQ fund" else `{mission.icon} Crew mission done! 10,000 coins for the HQ fund`, if all then "finished all three crew missions" else "finished a crew mission")
+	end,
+})
+task.spawn(function()
+	while true do
+		task.wait(60)
+		pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions)
+	end
+end)
+-- A crew's tag over its members' heads, and its colours on their cars (server/CrewTags).
+;(QuestHooks :: any).crewTags = (require(script.CrewTags) :: any).new({
+	towns = towns,
+	store = require(Game.store),
+	save = function(userId: number)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			push(player)
+		end
+		task.spawn(saveId, userId)
+	end,
+})
+-- Crew Row in Velora (server/CrewRow): the crews' warehouses, and hanging out in them.
+;(QuestHooks :: any).crewRow = (require(script.CrewRow) :: any).new({
+	hq = (QuestHooks :: any).hq.deps.hq,
+	clock = os.time,
+	facts = function(c: any): any
+		local out: any = { trophies = {} }
+		local history = crewBattles:history(c.id)
+		local record, league = CrewBattles.record(history)
+		out.trophies.wins = record.wins
+		-- (A league once they've raced a war.)
+		out.trophies.league = if #history > 0 then league.name else nil
+		local x = crewBattles:battleOf(c.id)
+		if x then
+			local v = crewBattles:view(x, c.id, 0)
+			out.war = { us = v.us.score, them = v.them.score, emblem = v.them.emblem, color = v.them.color }
+			local top = v.us.members[1]
+			out.lift = top and top.points > 0 and top.id or nil
+		end
+		return out
+	end,
+})
+-- Top HQs: likes, visits and the week's board (server/TopHQs).
+;(QuestHooks :: any).topHQs = (require(script.TopHQs) :: any).new({
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+	ordered = function(name: string): any
+		return DataStoreService:GetOrderedDataStore(name)
+	end,
+	clock = os.time,
+	hq = (QuestHooks :: any).hq.deps.hq,
+	weeks = function(): (string, string)
+		return CrewGoals.weeks(os.time())
+	end,
+	crew = function(id: string): any?
+		return (crews:crew(id))
+	end,
+	won = function(id: string, place: number, coins: number)
+		local nth = if place == 1 then "1st" elseif place == 2 then "2nd" else "3rd"
+		;(QuestHooks :: any).crewHear(id, "👑", `👑 Your HQ came {nth} in last week's Top HQs! {coins // 1000},000 coins for the fund`, `came {nth} in Top HQs`)
+	end,
+})
+;(QuestHooks :: any).crewRow:start({
+	guest = function(userId: number, c: any?): string?
+		return (QuestHooks :: any).topHQs:guest(userId, c)
+	end,
+	stand = function(player: Player, spot: any): (boolean, string?)
+		local character = player.Character
+		if not slotOf(player) or not character then
+			return false, "claim first"
+		end
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "finish race"
+		end
+		local t = os.clock()
+		local last = player:GetAttribute("PlaceTravelAt") :: number?
+		if last and t - last < 3 then
+			return false, "too soon"
+		end
+		player:SetAttribute("PlaceTravelAt", t)
+		-- (Velora is built on each screen: a little over the floor, to land on it.)
+		local at = Vector3.new(spot.x, spot.y + 4, spot.z)
+		pcall(function()
+			player:RequestStreamAroundAsync(at, 10)
+		end)
+		if not player.Parent or player.Character ~= character then
+			return false, "try again"
+		end
+		Drive.set(player, false)
+		;(QuestHooks :: any).visiting(player)
+		character:PivotTo(CFrame.new(at) * CFrame.Angles(0, spot.yaw, 0))
+		return true, nil
+	end,
+	canHang = function(userId: number): boolean
+		return (QuestHooks :: any).hq:canHang(userId, os.date("!%Y-%m-%d"))
+	end,
+	hung = function(userId: number)
+		if (QuestHooks :: any).hq:hung(userId, os.date("!%Y-%m-%d")) then
+			QuestHooks.news(userId, "🏠", "hung out at the HQ")
+		end
+	end,
+	plan = function(player: Player)
+		if (QuestHooks :: any).plan then
+			(QuestHooks :: any).plan(player)
+		end
+	end,
+	no = function(player: Player, why: string)
+		local words = if why == "hq not yours" then "📸 Only this crew can take photos here" elseif why == "hq camera" then "📸 The camera needs a moment" elseif why == "hq nobody" then "📸 Nobody was on the emblem" else "📸 That didn't come out. Try again"
+		if towns:isOpen(player.UserId) then
+			towns:_with(player.UserId, function(st: any)
+				st.toast(words)
+			end)
+			push(player)
+		end
+	end,
+	snapped = function(by: number, c: any, photo: any)
+		pcall(crewNews.add, crewNews, c.id, by, nameOfPlayer(by), "📸", "took a new crew photo")
+		for _, w in photo.who do
+			local other = Players:GetPlayerByUserId(w.id)
+			if other and towns:isOpen(w.id) then
+				towns:_with(w.id, function(st: any)
+					st.toast("📸 You're on the wall! It's over the door")
+				end)
+				push(other)
+			end
+		end
+	end,
+})
+
+-- Squads, and crew showdowns at the raceway (server/TeamUp).
+;(QuestHooks :: any).teamUp = (require(script.TeamUp) :: any).start(remotes, {
+	pitch = World.PITCH,
+	crewOf = function(userId: number): any?
+		local id = crews:mineId(userId)
+		return if id then (crews:crew(id)) else nil
+	end,
+	crew = function(id: string): any?
+		return (crews:crew(id))
+	end,
+	name = nameOfPlayer,
+	racing = GetIn.racing,
+	grid = function(player: Player): boolean
+		return slotOf(player) ~= nil and (QuestHooks :: any).raceGrid(player)
+	end,
+	found = function(player: Player, id: string): boolean
+		return Prefs.hasFound(player, id) == true
+	end,
+	toast = function(player: Player, text: string)
+		if towns:isOpen(player.UserId) then
+			towns:_with(player.UserId, function(st: any)
+				st.toast(text)
+			end)
+			push(player)
+		end
+	end,
+	pay = function(userId: number, won: boolean): number
+		return (QuestHooks :: any).hq:dueled(userId, os.date("!%Y-%m-%d"), won)
+	end,
+	finished = function(userId: number, won: boolean)
+		QuestHooks.crewAct(userId, "gp", won)
+	end,
+	over = function(won: any, lost: any, score: any)
+		(QuestHooks :: any).crewHear(won.id, "🏁", `🏁 Showdown won! {math.max(score.a, score.b)} to {math.min(score.a, score.b)} against {lost.name}`, `won a showdown against {lost.name}`)
+	end,
+})
 
 -- Invite rewards (server/Invites): a new player who joined from a friend's game invite counts as
 -- theirs, and both get gems once the new player reaches level 10.
@@ -1921,6 +2244,7 @@ local function joinPlayer(player: Player)
 	if homes then
 		local savedBoosts = saves:boostsOf(player.UserId)
 		homes:load(player.UserId, if type(savedBoosts) == "table" then savedBoosts.home else nil)
+		;(QuestHooks :: any).hq:load(player.UserId, if type(savedBoosts) == "table" then savedBoosts.hq else nil)
 	end
 	showBoosts(player)
 	local newPlayer = data == nil
@@ -2006,6 +2330,7 @@ local function joinPlayer(player: Player)
 	push(player, true)
 	if homes then
 		pcall(homes.opened, homes, player)
+		task.spawn(pcall, (QuestHooks :: any).hq.settle, (QuestHooks :: any).hq, player.UserId)
 	end
 	-- Everyone's plot is picked for them as they join (server/AutoPlot; Kegan 2026-12-26: press
 	-- Play and land in your finished town, new players too), so the loading screen lifts straight
@@ -2033,9 +2358,11 @@ local function joinPlayer(player: Player)
 		player:SetAttribute("NeedsPlot", true)
 	end
 	spawnAt(player)
-	player.CharacterAdded:Connect(function()
+	player.CharacterAdded:Connect(function(character)
 		task.wait()
 		spawnAt(player)
+		character:WaitForChild("Head", 10)
+		pcall((QuestHooks :: any).crewTags.again, (QuestHooks :: any).crewTags, player)
 	end)
 end
 Players.PlayerAdded:Connect(function(player)
@@ -2089,12 +2416,16 @@ Players.PlayerRemoving:Connect(function(player)
 	visitorAsked[player] = nil
 	linkTries[player] = nil
 	save(player, true)
+	pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
+	;(QuestHooks :: any).topHQs:forget(player.UserId)
 	writing -= 1
 	towns:close(player.UserId)
 	purchases:forget(player.UserId)
 	boosts:forget(player.UserId)
 	if homes then
 		homes:forget(player.UserId)
+		;(QuestHooks :: any).hq:forget(player.UserId)
+		;(QuestHooks :: any).crewTags:forget(player.UserId)
 	end
 	policies:forget(player.UserId)
 	if views[player] then
@@ -2203,10 +2534,15 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	end
 	local collecting = name == "collectAll" or name == "tapBuilding"
 	local coinsBefore = if collecting then (towns.states[player.UserId] or {}).coins else nil
+	local carsBefore = (towns.states[player.UserId] or {}).cars
 	local ran, result = pcall(towns.run, towns, player.UserId, name, table.unpack(args, 1, args.n))
 	if not ran then
 		warn(`[Cartopia] {player.Name} {name}: {result}`)
 		return false, "error"
+	end
+	-- (A car in crew colours that's had work done: shared/CrewPaint.after.)
+	if carsBefore and carsBefore ~= (towns.states[player.UserId] or {}).cars then
+		pcall((QuestHooks :: any).crewTags.after, (QuestHooks :: any).crewTags, player.UserId, carsBefore)
 	end
 	-- Collecting from businesses counts for the events (shared/EventDefs).
 	if collecting and (QuestHooks :: any).events and type(coinsBefore) == "number" and ((towns.states[player.UserId] or {}).coins or 0) > coinsBefore then
@@ -2544,6 +2880,7 @@ local function setVisiting(player: Player, host: number?)
 	-- The businesses they've already helped there today (the help bubbles show a tick).
 	player:SetAttribute("Helped", if host then table.concat(social:helped(player.UserId, host), ",") else nil)
 end
+;(QuestHooks :: any).visiting = setVisiting
 
 -- The player's car built for driving (server/Drive): the one they picked (uid: the car the
 -- garage shows, client/GetIn.driveUid), if it's theirs, else their race car; nil for the stand-in.
@@ -4637,6 +4974,24 @@ do
 		end,
 	}, {
 		level = level,
+		tables = function(plan: (Player) -> ())
+			(QuestHooks :: any).plan = plan
+		end,
+		-- A getaway counts towards their crew's trophies (shared/CrewHQ done).
+		counted = function(userId: number, _paid: any)
+			task.spawn(pcall, function()
+				local crew = (QuestHooks :: any).crewRow.crewOf[userId]
+				if crew then
+					(QuestHooks :: any).hq.deps.hq:change(crew.id, function(hq: any): boolean
+						if hq.level < 1 then
+							return false
+						end
+						hq.done.heist += 1
+						return true
+					end)
+				end
+			end)
+		end,
 		-- The best PI among the player's own cars (the getaway van drives at least as well).
 		bestPI = function(userId: number): number
 			local best = 0
@@ -5174,6 +5529,9 @@ do
 	local EventDefs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
 	local Events = require(script.Events) :: any
 	local events = Events.roblox({
+		counted = function(userId: number, stat: string, n: number)
+			(QuestHooks :: any).missions:count(userId, stat, n)
+		end,
 		pay = function(userId: number, gift: any, tag: string): boolean
 			return payGift(userId, gift, EventDefs.CRATE_SOURCE, tag, function(text: string): string
 				return `🏆 Event reward: {text}!`
@@ -6805,7 +7163,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- (Velora Arena opens with Velora. The After Dark meet's GO always takes you: its card
 			-- is how a new player finds it, and nothing else on the card says where Velora is;
 			-- play-test 2026-12-24.)
-			local gate = if arg == "afterdark" or arg == "storm" or arg == "eruption" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			local gate = if arg == "afterdark" or arg == "storm" or arg == "eruption" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" or arg == "crewrow" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end
@@ -6891,7 +7249,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not slotOf(player) or not character then
 				return nil, "claim first"
 			end
-			if not areFriends(player, arg) then
+			-- (Or in their squad, server/Squads.)
+			if not areFriends(player, arg) and not (QuestHooks :: any).teamUp.squads:together(player.UserId, arg) then
 				return nil, "not friends"
 			end
 			local hostChar = host.Character
@@ -7407,10 +7766,60 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					end
 				end
 				mine.here = here
+				-- Their headquarters in short, for its card (the page asks for the rest: op "hq").
+				pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
+				mine.rivals = (QuestHooks :: any).teamUp.rivals(player.UserId)
+				mine.missions = (QuestHooks :: any).missions:view(mine.crew.id, Crews.active(mine.crew, os.time(), leaders.week()))
+				pcall((QuestHooks :: any).hq.share, (QuestHooks :: any).hq, player.UserId, mine.crew.id)
+				pcall((QuestHooks :: any).topHQs.settle, (QuestHooks :: any).topHQs, mine.crew.id)
+				mine.hq = (QuestHooks :: any).hq:short(mine.crew.id)
+				if mine.hq then
+					pcall((QuestHooks :: any).topHQs.sizedUp, (QuestHooks :: any).topHQs, mine.crew.id, mine.hq.level)
+				end
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
 			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), invites = crews:invites(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
+		elseif op == "hq" or op == "hqChip" or op == "hqOpen" or op == "hqCar" or op == "hqDoor" or op == "hqGive" or op == "hqDecor" or op == "hqPlace" or op == "hqMove" or op == "hqPaint" or op == "hqStore" or op == "hqSell" then
+			-- The crew's headquarters (server/HQDesk).
+			local page, no = (QuestHooks :: any).hq:handle(player.UserId, op, arg)
+			push(player)
+			return page, no
+		elseif op == "crewPaint" and type(arg) == "table" then
+			-- Crew colours on one of their cars, or off it (the garage's Paint tab).
+			local mine, no = crews:mine(player.UserId)
+			if no or tradeLock[player.UserId] then
+				return nil, no or "try again"
+			end
+			local done, why = (QuestHooks :: any).crewTags:dress(player.UserId, mine and mine.crew, arg.uid, arg.on == true)
+			return if done then true else nil, why
+		elseif string.sub(op, 1, 5) == "squad" or string.sub(op, 1, 8) == "showdown" then
+			return (QuestHooks :: any).teamUp.ask(player, op, arg)
+		elseif op == "hqTop" then
+			return (QuestHooks :: any).topHQs:view()
+		elseif op == "hqVisit" and type(arg) == "string" and #arg <= 64 then
+			-- VISIT on the Top HQs board: into another crew's headquarters.
+			local c = crews:crew(arg)
+			if not c then
+				return nil, "try again"
+			end
+			return (QuestHooks :: any).crewRow:go(player, c)
+		elseif op == "hqLike" then
+			-- A like, from inside it only.
+			local row = (QuestHooks :: any).crewRow
+			local c = row:hostOf(player.UserId, row.insideNow()[player.UserId])
+			if not c then
+				return nil, "hq not in"
+			end
+			return (QuestHooks :: any).topHQs:like(player.UserId, c.id)
+		elseif op == "hqGo" then
+			-- GO IN: to their own crew's headquarters on Crew Row (server/CrewRow).
+			local mine, no = crews:mine(player.UserId)
+			if not mine then
+				return nil, no or "no crew"
+			end
+			(QuestHooks :: any).crewRow:seen(player.UserId, mine.crew)
+			return (QuestHooks :: any).crewRow:go(player, mine.crew)
 		elseif op == "crewLadder" then
 			-- The crew ladder (web CrewLadder): every crewmate's ghost, fastest real run first,
 			-- then pars, then no car yet. Racing one is a ghost race (Modes/Ghost).
@@ -7559,7 +7968,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				end
 			end
 			-- (What can be told without the filter is told first, so it doesn't cost the minute.)
-			local unfit = crews:unfit(spec)
+			local unfit = if (require(ReplicatedStorage.Shared.CrewLevels) :: any).locked(spec, nil, 1, data.CLAN_EMBLEMS) then "emblem" else crews:unfit(spec)
 			if unfit then
 				return nil, unfit
 			end
@@ -7635,7 +8044,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		elseif op == "crewRespond" and type(arg) == "table" and type(arg.id) == "number" then
 			return crews:respond(player.UserId, arg.id, arg.yes == true)
 		elseif op == "crewLeave" then
+			local id = crews:mineId(player.UserId)
 			local ok, no = crews:leave(player.UserId)
+			if ok and id then
+				-- The last one out closes the crew, and its headquarters with it.
+				local c, answered = crews:crew(id)
+				if answered and not c then
+					(QuestHooks :: any).hq.deps.hq:close(id)
+				end
+			end
 			return if ok then true else nil, no
 		elseif op == "crewKick" and type(arg) == "number" then
 			local ok, no = crews:kick(player.UserId, arg)
@@ -7658,6 +8075,12 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				if filtered(player, spec.motto) ~= spec.motto then
 					return nil, "motto filtered"
 				end
+			end
+			-- (Looks its level hasn't opened yet: shared/CrewLevels.)
+			local levels = require(ReplicatedStorage.Shared.CrewLevels) :: any
+			local short = mine and (QuestHooks :: any).hq:short(mine.crew.id)
+			if levels.locked(spec, mine and mine.crew, if short then levels.of(short.xp) else 1, (require(Game.data) :: any).CLAN_EMBLEMS) then
+				return nil, "crew level"
 			end
 			local ok, no = crews:settings(player.UserId, spec)
 			return if ok then true else nil, no

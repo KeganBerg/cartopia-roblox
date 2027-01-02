@@ -365,6 +365,37 @@ AREAS.reserve = {
 	end,
 }
 
+-- Crew Row (shared/CrewRow): the six warehouses, one at each level, one empty.
+AREAS.crewrow = {
+	pieces = function()
+		local Row = emu.require(RS.Shared.CrewRow)
+		local out = {}
+		local x0, z0 = Row.toWorld(0, 0)
+		local y0 = Row.STREET_Y
+		framed(Row.pieces(), out, x0, y0, z0, Row.YAW)
+		local names = { "JETT", "MILO", "ASH", "RIO", "NOVA", "KIT", "DOT", "BO", "ZEE", "TANK", "MEI", "ACE", "PIP", "RED", "LOU", "SOL", "UMA", "HANK", "GOLD", "JOY" }
+		local function look(name, emblem, color, level, n)
+			local drivers, cars = {}, {}
+			for i = 1, n do
+				drivers[i] = { id = i, name = names[i], role = if i == 1 then "leader" elseif i < 4 then "co_leader" else "member" }
+				cars[i] = names[i]
+			end
+			return { name = name, tag = "TEST", emblem = emblem, color = color, level = level, drivers = drivers, cars = cars, war = if level > 1 then { us = 151, them = 98, emblem = "👑", color = "#ffb300" } else nil, trophies = if level > 2 then { wins = 25, league = "Diamond", goals = 40, heists = 100 } else nil }
+		end
+		local looks = { look("Neon Six", "🐉", "#00897b", 1, 5), look("Night Riders", "🐺", "#8e24aa", 4, 20), look("Flame Club", "🔥", "#ff7043", 2, 9), look("Bolt Brigade", "⚡", "#1e88e5", 3, 14), look("Crown Kings of the Road", "👑", "#fdd835", 3, 12) }
+		for i, u in Row.UNITS do
+			local l = looks[i]
+			if l then
+				framed(Row.front(u, l), out, x0, y0, z0, Row.YAW)
+				framed(Row.inside(u, l), out, x0, y0, z0, Row.YAW)
+			else
+				framed(Row.empty(u), out, x0, y0, z0, Row.YAW)
+			end
+		end
+		return out
+	end,
+}
+
 -- The Diamond Exchange across Park Street from it (shared/Exchange: the third heist).
 AREAS.exchange = {
 	pieces = function()
