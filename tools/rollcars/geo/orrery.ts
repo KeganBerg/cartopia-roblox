@@ -4,7 +4,7 @@ import { box, disc, glassRing, plane, poly, type ExoticFit, type ExoticHelpers }
 import { SIDES, band, flankX, rbox, sheet, tube, type V3 } from './kit'
 import { chassis, cog, hoop, ring, vane, bend, type P2 } from './apex'
 
-// Astraea Orrery (Roblox only, 1 in 3.3Qa): a midnight-blue streamliner carrying the heavens. Its tail
+// Astraea Orrery (Roblox only, 1 in 77B): a midnight-blue streamliner carrying the heavens. Its tail
 // holds an armillary sphere: a lit sun with worlds on brass rings round it. The constellations are laid
 // into its hood, the moon waxes and wanes down its doors, and it looks out through two crescents.
 // Our own drawing.
@@ -153,11 +153,13 @@ export function orreryGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     S.top('lamp', poly(crescent(0.182, 0.027, 0)), sd * hx, hz, 0.0102, turn)
     S.top('display', poly([0, 1, 2, 3, 4, 5, 6, 7].map((j) => { const a = (j * Math.PI) / 4, q = j % 2 ? 0.0045 : 0.0155; return [Math.cos(a) * q, Math.sin(a) * q] as P2 })), sd * (hx + 0.012), hz - 0.034, 0.0062)
 
-    // Fins like a comet's tail, a star at the end of each.
-    const from: V3 = [sd * 0.34, 0.318, -0.6]
-    vane(k, 'paint', bend(from, [sd * 0.38, 0.42, -0.78], [sd * 0.4, 0.45, -0.98]), [0, 1, 0.3], (t) => 0.052 * Math.pow(1 - t, 0.8) + 0.002, 0.01, 10)
-    vane(k, 'brass', bend([sd * 0.345, 0.36, -0.6], [sd * 0.383, 0.465, -0.79], [sd * 0.4, 0.452, -0.98]), [0, 1, 0.3], () => 0.004, 0.005, 10)
-    k.add('tail', new OctahedronGeometry(0.021, 0), [sd * 0.4, 0.451, -0.985], [0, 0, 0], [0.7, 1, 1.5])
+    // Fins like a comet's tail, a star at the end of each (a garage wing stands where they do).
+    if (!fit.spoiler) {
+      const from: V3 = [sd * 0.34, 0.318, -0.6]
+      vane(k, 'paint', bend(from, [sd * 0.38, 0.42, -0.78], [sd * 0.4, 0.45, -0.98]), [0, 1, 0.3], (t) => 0.052 * Math.pow(1 - t, 0.8) + 0.002, 0.01, 10)
+      vane(k, 'brass', bend([sd * 0.345, 0.36, -0.6], [sd * 0.383, 0.465, -0.79], [sd * 0.4, 0.452, -0.98]), [0, 1, 0.3], () => 0.004, 0.005, 10)
+      k.add('tail', new OctahedronGeometry(0.021, 0), [sd * 0.4, 0.451, -0.985], [0, 0, 0], [0.7, 1, 1.5])
+    }
   }
 
   // The nose: a sunburst grille. The tail: three arcs of red like a comet's trail.

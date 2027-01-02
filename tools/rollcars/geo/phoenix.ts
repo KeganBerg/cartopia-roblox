@@ -4,7 +4,7 @@ import { box, disc, glassRing, plane, poly, type ExoticFit, type ExoticHelpers }
 import { SIDES, band, flankX, rbox, sheet, tube, type V3 } from './kit'
 import { bend, chassis, leaf, ring, vane, type P2 } from './apex'
 
-// Ignara Phoenix (Roblox only, 1 in 47T): a firebird settling to the road. A hooked beak for a nose
+// Ignara Phoenix (Roblox only, 1 in 24B): a firebird settling to the road. A hooked beak for a nose
 // under burning eyes, every fender laid with feathers, two folded wings standing off the haunches and a
 // fan of long tail plumes going from crimson to fire, each with an eye at its tip. Our own drawing.
 

@@ -4,7 +4,7 @@ import { box, disc, glassRing, plane, poly, type ExoticFit, type ExoticHelpers }
 import { SIDES, band, decal, flankX, pipe, rbox, sheet, tube, type V3 } from './kit'
 import { chassis, cog, hoop, ring } from './apex'
 
-// Valmere Clockwork (Roblox only, 1 in 8.8B): a long-nosed coupe run by a watch. The hood is cut away
+// Valmere Clockwork (Roblox only, 1 in 3.7B): a long-nosed coupe run by a watch. The hood is cut away
 // over the movement (a gear train, a balance wheel on its bridge, ruby jewels), the roof is the dial,
 // the grille is an escape wheel, and a winding key stands up out of the tail. Our own drawing.
 

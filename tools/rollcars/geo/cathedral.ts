@@ -4,7 +4,7 @@ import { box, disc, glassRing, plane, poly, type ExoticFit, type ExoticHelpers }
 import { SIDES, band, beam, flankX, rbox, tube, type V3 } from './kit'
 import { bend, chassis, hoop, lancet, ring, type P2 } from './apex'
 
-// Corvane Cathedral (Roblox only, 1 in 640B): a black gothic fastback. Lancet windows of stained glass
+// Corvane Cathedral (Roblox only, 1 in 8.8B): a black gothic fastback. Lancet windows of stained glass
 // down its sides and across its nose, a rose window on the tail deck, flying buttresses from the roof to
 // the haunches, and pinnacles on every corner. Our own drawing.
 

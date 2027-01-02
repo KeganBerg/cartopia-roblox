@@ -90,12 +90,13 @@ export function seraphGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const beam = (g: number): P2[] => { const p: P2[] = [[-0.075 - g * 1.6, -0.034 - g], [0.0, -0.022 - g], [0.072 + g, 0.03 - g], [0.078 + g, 0.052 + g], [0.0, 0.014 + g], [-0.06, -0.012 + g]]; return sd > 0 ? p : p.map(([x, y]) => [-x, y] as P2).reverse() }
     S.top('brass', poly(beam(0.009)), sd * 0.235, 0.685, 0.004, sd * 0.55)
     S.top('black', poly(beam(0.005)), sd * 0.235, 0.685, 0.007, sd * 0.55)
-    S.top('lamp', poly(beam(0)), sd * 0.235, 0.685, 0.0105, sd * 0.55)
+    S.top('lamp', poly(beam(0)), sd * 0.235, 0.685, 0.0135, sd * 0.55)
     // Cheek intakes, a gold blade in each.
-    k.add('black', sheet([0, 1, 2, 3].map((i) => { const t = i / 3, x = 0.12 + t * 0.2; return [[sd * x, 0.094, 0.836 - 0.03 * t - t * t * 0.13], [sd * x, 0.12 + t * 0.03, 0.836 - 0.03 * t - t * t * 0.13]] as V3[] }), [0, 0, 1]))
-    gold([[sd * 0.13, 0.107, 0.842], [sd * 0.22, 0.112, 0.79], [sd * 0.31, 0.122, 0.69]], 0.005, 14)
+    const slot = [[sd * 0.15, 0.116, 0.838], [sd * 0.24, 0.12, 0.8], [sd * 0.33, 0.128, 0.735]] as V3[]
+    tube(k, 'black', slot, 0.0125, 14, 8)
+    gold(slot.map(([x, y, z]) => [x * 1.01, y, z + 0.009] as V3), 0.005, 14)
     if (!fit.kit) {
-      vane(k, 'brass', bend([sd * 0.02, 0.078, 0.872], [sd * 0.22, 0.076, 0.85], [sd * 0.41, 0.09, 0.66]), [0, 0.1, 1], (t) => 0.026 * (1 - 0.5 * t), 0.005, 9)
+      vane(k, 'brass', bend([sd * -0.004, 0.09, 0.858], [sd * 0.24, 0.078, 0.838], [sd * 0.41, 0.09, 0.66]), [0, 0.1, 1], (t) => 0.026 * (1 - 0.5 * t), 0.005, 9)
       k.add('black', rbox(0.045, 0.026, 0.62, 0.008), [sd * 0.376, 0.078, 0])
       tube(k, 'lamp', [[sd * 0.4, 0.082, 0.3], [sd * 0.4, 0.082, -0.3]], 0.0042, 4, 6)
     }
