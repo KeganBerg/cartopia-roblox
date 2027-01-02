@@ -1035,6 +1035,7 @@ return {
 			-- (Town Ranks' needs.)
 			{ "different", "^(%d+) DIFFERENT SHOPS$", "{} TIENDAS DISTINTAS" },
 			{ "homes", "^(%d+) HOMES$", "{} CASAS" },
+			{ "level", "^LEVEL (%d+)$", "NIVEL {}" },
 			{ "shop", "^1 SHOP AT LEVEL (%d+)$", "1 TIENDA DE NIVEL {}" },
 			{ "shops", "^(%d+) SHOPS AT LEVEL (%d+)$", "{} TIENDAS DE NIVEL {}" },
 			-- (Coast to Coast.)
@@ -1108,6 +1109,7 @@ return {
 			-- (Town Ranks' needs.)
 			{ "different", "^(%d+) DIFFERENT SHOPS$", "{} LOJAS DIFERENTES" },
 			{ "homes", "^(%d+) HOMES$", "{} CASAS" },
+			{ "level", "^LEVEL (%d+)$", "NÍVEL {}" },
 			{ "shop", "^1 SHOP AT LEVEL (%d+)$", "1 LOJA DE NÍVEL {}" },
 			{ "shops", "^(%d+) SHOPS AT LEVEL (%d+)$", "{} LOJAS DE NÍVEL {}" },
 			-- (Coast to Coast.)
