@@ -305,7 +305,7 @@ end
 
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
-type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }?, sets: { number }? }
+type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }?, sets: { number }?, list: { { any } }? }
 type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, arena: boolean, lots: { Lot }, district: string, inset: { number } }
 
 -- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
@@ -932,7 +932,7 @@ local function relief(l: Lot, list: { { any } })
 		local still = fixed ~= nil or housed(l, m, list)
 		-- (Where the wall can't stand back, for the homes in it or the tower straight up over it, the
 		-- bays hang out instead: a little over the sidewalk, more over a plaza.)
-		local hang = if #l.faces == 4 then 7 else 3.4
+		local hang = (l :: any).hang or if #l.faces == 4 then 7 else 3.4 -- (l.hang: Highvale's narrower walks)
 		local hung: { [any]: boolean } = {}
 		local set = if math.min(m[3], m[4]) < 90 then 8 elseif hash(s, 201) < 0.5 then 10 else 13
 		-- Its sides on the street, and how far what stands on it keeps in from each.
@@ -1130,8 +1130,9 @@ local function masses(l: Lot): { { any } }
 	if l.garage then
 		return out -- (its decks are pieces: building())
 	end
-	if l.row then
-		return table.clone(l.row)
+	if l.row or l.list then
+		-- (list: Highvale's towers bring their own, shared/Downtown.)
+		return table.clone((l.row or l.list) :: { { any } })
 	end
 	local H, w, d = l.h, l.w, l.d
 	local r = hash(l.seed, 41)
@@ -3806,5 +3807,20 @@ function Metro.flats(): { { [string]: any } }
 	FLATS = out
 	return out
 end
+
+-- What Downtown Highvale (shared/Downtown) builds with too, so both cities' streets are made alike: its
+-- lots are in the same shape as a Lot here.
+Metro.kit = {
+	-- (Velora's own first: the painted ads go round in turn, so whoever asks first must not change them.)
+	rows = function(l: Lot)
+		blocks()
+		rowBuildings(l)
+	end,
+	relief = relief,
+	building = building,
+	coreRoof = coreRoof,
+	alleys = alleys,
+	alleyMouth = alleyMouth,
+}
 
 return Metro

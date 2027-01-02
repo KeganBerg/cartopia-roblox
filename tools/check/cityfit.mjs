@@ -94,7 +94,9 @@ const FAMILY = [
   [/^Map[A-Z]/, 'map board'],
   [/^(Snowman|Hay|Pumpkin|Gourd|Corn|Tulip)/, 'seasonal'],
   [/^(Sign|SignPost)$/, 'gate sign'],
-  [/^(StreetSign|Sign(Frame|Bracket|Clamp)|LightPole|LightBox|Signal)$/, 'signal'],
+  [/^(StreetSign|Sign(Frame|Bracket|Clamp)|Light(Pole|Box|Collar|Cap|Finial)|Signal)$/, 'signal'],
+  [/^Sign(Pier|Plinth|Lantern|Finial|Cap|Line|Spot)|^Bed(Edge|Earth|Hedge|Snow|Bloom|Leaf)$/, 'town sign'], // Highvale's (shared/Downtown)
+  [/^(Path|PathEdge|Plaza|PlazaEdge|Edging)$/, 'square paving'],
   [/^(Shelter|BusStop)/, 'shelter'],
   [/^Subway/, 'subway'],
   [/^Garage/, 'garage'],

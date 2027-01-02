@@ -470,7 +470,9 @@ return function(test)
 		-- any one crossing is far fewer: tests/metro's budget is the one per view.)
 		-- (5,400 since its 60 corners became shops of their own, 2027-01-01: the street's whole part count
 		-- rose 6% on a PC and 2% on a phone, tools/perf/citycensus.)
-		assert(parts < 5400, `{parts} pieces downtown`)
+		-- (6,300 since the low blocks are rows of separate buildings on paved, kerbed walks, 2027-01-02: the
+		-- street's whole part count rose 2% on a PC and 5% on a phone, with fewer SurfaceGuis on both.)
+		assert(parts < 6300, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
@@ -516,6 +518,47 @@ return function(test)
 			end
 		end
 		assert(cars >= 10 and trees >= 30, `{cars} cars, {trees} trees`)
+	end)
+
+	test("landscape: Highvale's low blocks are rows of buildings, nothing hangs over the lanterns or stands twice", function()
+		local Downtown = require("../src/shared/Downtown")
+		local seen, kerbs, rows, signs = {}, 0, 0, {}
+		local reach = (Landscape.CITY_LINES[1] - Landscape.CITY_LINES[2]) / 2 - 20 -- (the lanterns' line, from a block's middle)
+		for _, s in Downtown.spots(Landscape, "winter") do
+			for _, p in s.pieces do
+				local key = `{p.n} {s.x + p.u} {p.y} {s.z + p.v} {p.w} {p.h} {p.d} {p.ry} {p.rx} {p.rz}`
+				if p.n == "Dumpster" or p.n == "Kerb" or p.n == "EscapeLanding" then
+					assert(not seen[key], `two of {key}`)
+					seen[key] = true
+				end
+				kerbs += if p.n == "Kerb" then 1 else 0
+				rows += if p.n == "RowCornice" then 1 else 0
+				if p.n == "StreetSign" then
+					signs[p.text] = true
+				elseif p.n == "Tower" and p.y - p.h / 2 < 30 then
+					local block = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+					local step = math.abs(Landscape.CITY_LINES[1] - Landscape.CITY_LINES[2])
+					for _, q in { { s.x + p.u, p.w }, { s.z + p.v, p.d } } do
+						local off = (q[1] - block) % step
+						off = if off > step / 2 then step - off else off
+						assert(off + q[2] / 2 + 3 < math.abs(reach), `{p.n} hangs over the lanterns at {s.x + p.u}, {s.z + p.v}`)
+					end
+				end
+				assert(p.art ~= "mural-greetings", "Velora's postcard in Highvale")
+			end
+		end
+		assert(kerbs == 64, `{kerbs} kerbs`)
+		assert(rows >= 60, `{rows} row buildings`)
+		for _, n in { "ORCHARD AVE", "CHAPEL AVE", "GRANARY AVE", "MEADOW ST", "BRIDGE ST", "HARVEST ST" } do
+			assert(signs[n], `no sign for {n}`)
+		end
+		-- (Its street names are its own, none of Velora's.)
+		local Metro = require("../src/shared/Metro")
+		for _, list in { Metro.AVENUES, Metro.STREETS } do
+			for _, n in list do
+				assert(not table.find(Downtown.AVENUES, n) and not table.find(Downtown.STREETS, n), `{n} is Velora's`)
+			end
+		end
 	end)
 
 	test("landscape: roads meet level: no ledge across the asphalt where one joins or crosses another", function()
