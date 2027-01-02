@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 
 local CarDoor = require(script.Parent:WaitForChild("CarDoor")) :: any
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
+local Reach = require(script.Parent:WaitForChild("Reach"))
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
 local Climb = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Climb"))
@@ -347,6 +348,13 @@ function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, 
 	CarDrive.show(car, false)
 	-- (With no car there before, the new one's own is put up, to open as soon as it's shown.)
 	a.door = CarDoor.other(old or car, car:GetAttribute("Model"), loudness(d), old == nil)
+	-- (Their hand on its handle as it opens, a moment before.)
+	if a.door and a.figure then
+		Reach.figure(a.figure, function()
+			local at, swung = CarDoor.handle(a.door)
+			return if at and swung < 0.5 then at else nil
+		end, os.clock() + (if old then 0 else DRAWN - 0.25))
+	end
 end
 
 -- The new car's door, whose shapes had only to come: opened once they're in and drawn. Not waited for past SHAPES.

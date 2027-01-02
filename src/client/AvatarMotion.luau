@@ -9,6 +9,8 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local InView = require(script.Parent:WaitForChild("InView")) :: any
 local Footsteps = require(script.Parent:WaitForChild("Footsteps"))
+local Reach = require(script.Parent:WaitForChild("Reach"))
+local ArmReach = require(Shared:WaitForChild("ArmReach"))
 local Feel = require(Shared:WaitForChild("AvatarFeel"))
 
 local AvatarMotion = {}
@@ -77,8 +79,9 @@ local function off(joints: { Joint })
 	end
 end
 
--- Lays `adds` over whatever their animations hold.
-local function lay(joints: { Joint }, adds: { [string]: CFrame })
+-- Lays `adds` over whatever their animations hold, and takes the joints in `to` that much (`share`) of the way
+-- to a turn of their own.
+local function lay(joints: { Joint }, adds: { [string]: CFrame }, to: { [string]: CFrame }?, share: number?)
 	for _, j in joints do
 		local now: CFrame = j.it.Transform
 		-- (Roblox sets a joint again only when an animation moves it: what's ours isn't put on twice.)
@@ -87,6 +90,10 @@ local function lay(joints: { Joint }, adds: { [string]: CFrame })
 		end
 		local add = adds[j.name]
 		local put = if add then add * j.base else j.base
+		local own = to and to[j.name]
+		if own then
+			put = put:Lerp(own, share or 1)
+		end
 		j.it.Transform = put
 		j.put = put
 	end
@@ -116,6 +123,27 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	Feel.step(s.state, s.root.AssemblyLinearVelocity, dt, on)
 	if on and s.feet then
 		Footsteps.step(s.feet, s.character, s.root, s.state.speed, s.state.sprint, s.state.landed, s.state.push, away, low, dt)
+	end
+	-- (Your hand, on what you're opening.)
+	local to: { [string]: CFrame }?, share = nil, 0
+	if p == Players.LocalPlayer and Reach.mine then
+		local right, left = Reach.bones(s.character, 1), Reach.bones(s.character, -1)
+		if on and right and left and not p:GetAttribute("FishingNow") then
+			local w, goal, side = Reach.step(dt, right.chest.CFrame, function(e: number)
+				return if e < 0 then left.sAt else right.sAt
+			end, right.arm, s.character:FindFirstChild("HubTreat") ~= nil)
+			if w then
+				local up, fore = ArmReach.solve((if side < 0 then left else right).arm, goal)
+				local name = if side < 0 then "Left" else "Right"
+				to, share = { [name .. "Shoulder"] = up, [name .. "Elbow"] = fore }, w
+			end
+		else
+			Reach.mine = nil
+		end
+	end
+	if on and to then
+		lay(s.joints, Feel.adds(s.state, s.body), to, share)
+		return
 	end
 	if not on or not seen or Feel.still(s.state) then
 		off(s.joints)
@@ -168,6 +196,7 @@ end
 AvatarMotion._step = step
 
 function AvatarMotion.start()
+	Reach.start()
 	Players.PlayerRemoving:Connect(forget)
 	-- Before physics: after Roblox's own animations have set the joints, before they're drawn.
 	RunService.PreSimulation:Connect(step)

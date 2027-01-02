@@ -39,6 +39,7 @@ local TownLife = require(script.Parent.TownLife) :: any
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local CarDoor = require(script.Parent.CarDoor) :: any
+local Reach = require(script.Parent:WaitForChild("Reach"))
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local FootExit = require(script.Parent.FootExit)
@@ -322,9 +323,17 @@ local function groundUnder(p: Vector3, skip: { Instance }): number?
 	return hit and hit.Position.Y
 end
 
+local LET_GO = 0.5 -- how far open a door is as the hand leaves it
 -- The player as they stand, to be seen by the car's open door from when the server sits them in it till
 -- the car's drawn with its driver (or they'd be nowhere for most of a second). What's returned takes it away.
 local function figure(model: Model): () -> ()
+	-- (A hand on the door's handle till it's swung out of reach, theirs and then the copy's.)
+	local since = os.clock()
+	local function handle(): Vector3?
+		local at, swung = CarDoor.handle()
+		return if at and swung < LET_GO then at else nil
+	end
+	Reach.begin(handle)
 	local character = player.Character
 	local root = rootPart()
 	if not character or not root then
@@ -374,6 +383,7 @@ local function figure(model: Model): () -> ()
 			watch:Disconnect()
 			workspace:BulkMoveTo(parts, stood, Enum.BulkMoveMode.FireCFrameChanged)
 			CarDrive.show(copy, true)
+			Reach.figure(copy, handle, since)
 		end
 	end)
 	return function()

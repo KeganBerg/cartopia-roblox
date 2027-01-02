@@ -81,6 +81,9 @@ jobs:
           lune run tools/emulate/handover.luau build/place.rbxl tusker
           lune run tools/emulate/boarding.luau build/place.rbxl tusker,pontone,tomorrow
 
+      - name: Check a player's hand lands on what they open
+        run: lune run tools/emulate/reach.luau build/place.rbxl
+
       - name: Check every car's brakes stay with its wheels
         run: lune run tools/emulate/brakes.luau build/place.rbxl
 

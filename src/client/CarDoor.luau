@@ -582,6 +582,36 @@ function CarDoor.ride(car: Model, id: any)
 	draw(o)
 end
 
+-- Where a hand takes hold of it (a door's handle, by its back edge; a dome's rim), as far as it's swung, and how
+-- far that is (0 to 1). nil: no door up. `o`: another player's (CarDoor.other).
+function CarDoor.handle(other: any): (Vector3?, number)
+	local o = (other or now) :: Open?
+	if not o then
+		return nil, 0
+	end
+	-- (By its outer skin: the biggest piece.)
+	local skin: Piece? = nil
+	local most = 0
+	for _, p in o.door do
+		local s = p.part.Size
+		local area = s.X * s.Y * s.Z / math.max(0.01, math.min(s.X, s.Y, s.Z))
+		if area > most and p.part.Parent then
+			skin, most = p, area
+		end
+	end
+	if not skin then
+		return nil, 0
+	end
+	local cf, half = skin.at, skin.part.Size / 2
+	local function span(x: Vector3, y: Vector3, z: Vector3, way: Vector3): number
+		return math.abs(x:Dot(way)) * half.X + math.abs(y:Dot(way)) * half.Y + math.abs(z:Dot(way)) * half.Z
+	end
+	local x, y, z = cf.XVector, cf.YVector, cf.ZVector
+	local w, h, l = span(x, y, z, Vector3.xAxis), span(x, y, z, Vector3.yAxis), span(x, y, z, Vector3.zAxis)
+	local at = cf.Position + (if o.entry.lid then Vector3.new(o.entry.side * w, -h * 0.9, 0) else Vector3.new(o.entry.side * w, h * 0.35, -l * 0.8))
+	return skin.part.CFrame * (cf:Inverse() * at), o.swing.at
+end
+
 -- Shuts it, `wait` seconds from now.
 function CarDoor.shut(wait: number?)
 	if now and not now.near then
