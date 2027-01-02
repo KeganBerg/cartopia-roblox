@@ -32,6 +32,12 @@ step("TownFuel")
 -- Town Ranks (shared/TownRanks): the shops' boosted pay and the free land, as the server counts them.
 ;(require(ReplicatedStorage.Shared:WaitForChild("TownRanks")) :: any).apply(require(ReplicatedStorage.Shared.Game.data), require(ReplicatedStorage.Shared.Game:WaitForChild("store")))
 step("TownRanks")
+-- Themed Streets (shared/ThemedStreets): matching shops' extra pay, as the server counts it.
+;(require(ReplicatedStorage.Shared:WaitForChild("ThemedStreets")) :: any).apply({
+	data = require(ReplicatedStorage.Shared.Game.data), merge = require(ReplicatedStorage.Shared.Game:WaitForChild("merge")), placement = require(ReplicatedStorage.Shared.Game:WaitForChild("placement")),
+	store = require(ReplicatedStorage.Shared.Game:WaitForChild("store")), lualib = require(ReplicatedStorage.Shared.Game:WaitForChild("lualib_bundle")),
+})
+step("ThemedStreets")
 -- Sparkplug Customs builds (shared/CustomCars): each "cw:<n>" car's data and drawing, as they come.
 do
 	local CustomCars = require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any
@@ -57,6 +63,9 @@ step("WindowRooms")
 -- Window frames, sills, corner stones, awning stripes and the rest on town buildings, near the camera.
 require(script.TownDetail).start()
 step("TownDetail")
+-- The arches and flags of Themed Streets (shared/ThemedStreets), and the moment one forms.
+require(script.StreetArches).start()
+step("StreetArches")
 require(script.TownCamera).start()
 step("TownCamera")
 require(script.Remote)

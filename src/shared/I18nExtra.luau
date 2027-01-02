@@ -494,6 +494,14 @@ return {
 		["🔗 Caught it today! Race it again tomorrow."] = "🔗 ¡Atrapado hoy! Mañana, otra vez.",
 		["🔗 It threw you! Leap in again."] = "🔗 ¡Te tiró! Salta otra vez.",
 		["🔗 Caught again! 💰2,500 💎10"] = "🔗 ¡Atrapado otra vez! 💰2,500 💎10",
+		-- (Themed Streets. The names on the arches stay as written.)
+		["Add different food shops to this street"] = "Agrega tiendas de comida diferentes a esta calle",
+		["Add different car shops to this street"] = "Agrega talleres y tiendas de autos diferentes a esta calle",
+		["Add different fun places to this street"] = "Agrega lugares divertidos diferentes a esta calle",
+		["Add different city buildings to this street"] = "Agrega edificios de la ciudad diferentes a esta calle",
+		["Move it next to a road"] = "Ponlo junto a una calle",
+		["Every shop on it earns +10% coins"] = "Todas sus tiendas ganan +10% de monedas",
+		["Every shop on it earns +20% coins"] = "Todas sus tiendas ganan +20% de monedas",
 		-- (Town Ranks.)
 		["TOWN RANK"] = "RANGO DEL PUEBLO",
 		["ROADSIDE"] = "PARADOR",
@@ -1016,6 +1024,14 @@ return {
 		["🔗 Caught it today! Race it again tomorrow."] = "🔗 Já pegou hoje! Amanhã tem de novo.",
 		["🔗 It threw you! Leap in again."] = "🔗 Ele te derrubou! Pule de novo.",
 		["🔗 Caught again! 💰2,500 💎10"] = "🔗 Pego de novo! 💰2,500 💎10",
+		-- (Themed Streets. The names on the arches stay as written.)
+		["Add different food shops to this street"] = "Adicione lojas de comida diferentes a esta rua",
+		["Add different car shops to this street"] = "Adicione oficinas e lojas de carros diferentes a esta rua",
+		["Add different fun places to this street"] = "Adicione lugares divertidos diferentes a esta rua",
+		["Add different city buildings to this street"] = "Adicione prédios da cidade diferentes a esta rua",
+		["Move it next to a road"] = "Coloque ao lado de uma rua",
+		["Every shop on it earns +10% coins"] = "Todas as lojas dela ganham +10% de moedas",
+		["Every shop on it earns +20% coins"] = "Todas as lojas dela ganham +20% de moedas",
 		-- (Town Ranks.)
 		["TOWN RANK"] = "NÍVEL DA CIDADE",
 		["ROADSIDE"] = "PARADA",
@@ -1244,6 +1260,8 @@ return {
 	},
 	pats = {
 		es = {
+			-- (A Themed Street so far.)
+			{ " of ", "^([A-Z ]+)  (%d+) of (%d+)$", "{}  {} de {}" },
 			-- (Town Ranks' needs.)
 			{ "different", "^(%d+) DIFFERENT SHOPS$", "{} TIENDAS DISTINTAS" },
 			{ "homes", "^(%d+) HOMES$", "{} CASAS" },
@@ -1318,6 +1336,8 @@ return {
 			{ "link", "^🔗 Got this link! Next: (.+)%.$", "🔗 ¡Ya lo tienes! Ahora: {}." },
 		},
 		pt = {
+			-- (A Themed Street so far.)
+			{ " of ", "^([A-Z ]+)  (%d+) of (%d+)$", "{}  {} de {}" },
 			-- (Town Ranks' needs.)
 			{ "different", "^(%d+) DIFFERENT SHOPS$", "{} LOJAS DIFERENTES" },
 			{ "homes", "^(%d+) HOMES$", "{} CASAS" },

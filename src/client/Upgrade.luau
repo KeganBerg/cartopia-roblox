@@ -16,6 +16,8 @@ local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Thumb = require(script.Parent.Thumb)
 local Rave = require(script.Parent.Rave)
+local StreetCard = require(script.Parent.StreetCard)
+local Themed = require(ReplicatedStorage.Shared:WaitForChild("ThemedStreets")) :: any
 
 local Upgrade = {}
 
@@ -69,7 +71,7 @@ local function driverBox(parent: Instance, order: number, s: any, b: any, d: any
 		Ui.text({ Text = `🚗 {cd.name}`, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(108, 14), Size = UDim2.new(1, -250, 0, 26), Parent = box })
 		local bonus = if broken
 			then "🛞 Fix it first"
-			else `{if data.loves(cd, d.id) then "❤️ +25%" else "+10%"}    🪙 {Ui.commas(data.driverPayout(d, lvl, store.workingDriver(s, b)))}`
+			else `{if data.loves(cd, d.id) then "❤️ +25%" else "+10%"}    🪙 {Ui.commas(data.driverPayout(d, lvl, store.workingDriver(s, b), Themed.bonus(s, b.uid)))}`
 		Ui.text({ Text = bonus, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Color3.fromHex(if broken then "#e65100" else "#2e7d32"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(108, 46), Size = UDim2.new(1, -250, 0, 24), Parent = box })
 		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(120, 50), Parent = box }, "Change", "garage", function()
 			repick(true)
@@ -196,6 +198,8 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 		local members = if block then block.members else { b }
 		local k = #members
 		local boost = if k > 1 then data.mergeBonus(k) else 0
+		-- (What its shops earn on top: the block's, and its Themed Street's, as the store pays them.)
+		local more = boost + Themed.bonus(s, b.uid)
 		local one = data.buildingUpgradeCost(d, lvl)
 		local cost = { coins = one.coins * k, parts = one.parts * k }
 		local function sum(f: (any) -> number): number
@@ -215,11 +219,11 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 			end
 			table.insert(rows, {
 				if driver then "🪙 Per job 🚗" else "🪙 Per job",
-				`{Ui.commas(sum(function(o) return data.driverPayout(d, lvl, store.workingDriver(s, o), boost) end))}`,
-				`{Ui.commas(sum(function(o) return data.driverPayout(d, nextL, store.workingDriver(s, o), boost) end))}`,
+				`{Ui.commas(sum(function(o) return data.driverPayout(d, lvl, store.workingDriver(s, o), more) end))}`,
+				`{Ui.commas(sum(function(o) return data.driverPayout(d, nextL, store.workingDriver(s, o), more) end))}`,
 			})
 			if d.partsPayout then
-				table.insert(rows, { "⚙️ Per job", `{data.mergedParts(d, lvl, boost) * k}`, `{data.mergedParts(d, nextL, boost) * k}` })
+				table.insert(rows, { "⚙️ Per job", `{data.mergedParts(d, lvl, more) * k}`, `{data.mergedParts(d, nextL, more) * k}` })
 			end
 			table.insert(rows, { "⏱ Job time", time(data.upgradeJobSeconds(d, lvl)), time(data.upgradeJobSeconds(d, nextL)) })
 			table.insert(rows, { "⭐ XP per job", tostring(data.xpGain(s.level, data.jobXp(d, lvl, s.level) * k)), tostring(data.xpGain(s.level, data.jobXp(d, nextL, s.level) * k)) })
@@ -382,6 +386,13 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 					ctx.open("need", if shortCoins > 0 then { res = "coins", missing = shortCoins, what = `upgrading your {name}` } else { res = "parts", missing = shortParts, what = `upgrading your {name}` })
 				end)
 			end
+		end
+		-- The Themed Street it's on, and what would make it one.
+		local streetCard, streetH = StreetCard.new(list, order + 1, s, b, function()
+			ctx.open("shop")
+		end)
+		if streetCard then
+			add(streetH)
 		end
 		-- Colour themes: its own colours, then a swatch per theme.
 		add(52)

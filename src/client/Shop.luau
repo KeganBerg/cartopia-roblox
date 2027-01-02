@@ -12,6 +12,7 @@ local data = require(Game.data) :: any
 local merge = require(Game.merge) :: any
 local cityLook = require(Game.cityLook) :: any
 local NeonTown = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NeonTown")) :: any
+local Themed = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ThemedStreets")) :: any
 local Ui = require(script.Parent.Ui)
 local Thumb = require(script.Parent.Thumb)
 local Placement = require(script.Parent.Placement)
@@ -210,6 +211,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			end
 			return x.b.price < y.b.price
 		end)
+		local wanted = Themed.wanted(s)
 		for i, r in rows do
 			local b = r.b
 			local dim = r.locked or r.owned
@@ -241,6 +243,9 @@ function Shop.open(ctx: any, focus: string?): Instance
 				ribbon(face, "DEAL", { "#ff5252", "#d50000" })
 			elseif b.id == bestId and not highlight and not feature then
 				ribbon(face, "⛽ BEST PAY", { "#43c463", "#1e9e45" })
+			elseif not highlight and not feature and not r.locked and not r.owned and wanted[b.id] then
+				-- (It would make that Themed Street, or its bigger pay: shared/ThemedStreets.)
+				ribbon(face, wanted[b.id].name, { wanted[b.id].board, wanted[b.id].post })
 			end
 			Ui.text({ Text = b.name, TextSize = 17, TextColor3 = if dim then Color3.fromHex("#5b6475") else LINE, TextWrapped = true, Position = UDim2.fromOffset(6, 125), Size = UDim2.new(1, -12, 0, 38), Parent = face })
 			local chips = Ui.new("Frame", { Position = UDim2.fromOffset(4, 167), Size = UDim2.new(1, -8, 0, 22), BackgroundTransparency = 1, Parent = face }, {

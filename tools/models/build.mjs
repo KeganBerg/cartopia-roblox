@@ -727,7 +727,7 @@ export function convert(data) {
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
     // (Its door, and the car with the door out of it, in one of their own: "door:<car>".)
-    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('caves:') ? 'caves' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('caves:') ? 'caves' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('streets:') ? 'streets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
     const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('caves:') ? 0.005 : THIN
     const parts = []
@@ -805,7 +805,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('caves:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('caves:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('streets:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1777,6 +1777,7 @@ export function loadModels(file) {
   addMotor(data)
   addNuggets(data)
   addMarkers(data)
+  addStreets(data)
   addAvatars(data)
   tuckWells(data)
   freeBrakes(data)
@@ -1861,6 +1862,14 @@ export function addMarkers(data) {
   const file = join(HERE, 'props/markers.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('markers:'))) return
   for (const n of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `markers:${n.name}`, n.subs, (key) => [1, 3, 5].map((i) => parseInt(key.slice(i, i + 2), 16) / 255))
+}
+
+// The Themed Streets' arches and strings of flags (tools/models/props/streets.mjs, Roblox only): each
+// "streets:<name>:<role>" one white mesh standing on the pavement, coloured by client/StreetArches.
+export function addStreets(data) {
+  const file = join(HERE, 'props/streets.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('streets:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `streets:${a.name}:${a.role}`, { m: a.m }, () => [1, 1, 1])
 }
 
 // The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each
