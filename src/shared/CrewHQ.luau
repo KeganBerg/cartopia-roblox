@@ -13,7 +13,7 @@
 --   xp       the crew's level grows with it (shared/CrewLevels): every bonus below adds some
 --   gave     { [user id] = { t = all they've chipped in, ["1"].. = towards that level } }
 --   ids      the last chip-ins' ids, newest last, so one that's tried again isn't counted twice
---   bonus    { ["goal:<week>"] | ["war:<week>"] | ["m1:<week>"] to m3 and "all" (missions) = true }: what the game has already added
+--   bonus    { ["goal:<week>"] | ["war:<week>"] | ["m1:<week>"] to m3 and "all" (missions), "top" (Top HQs) = true }: what the game has already added
 --   cars     { [user id] = { car = the car's look, uid, name, at } }: the members' show cars
 --   done     { goal, war, heist }: how many of each since the headquarters opened (its trophies)
 --   items    { [furniture id] = how many the crew owns }, decor = where they stand (shared/CrewDecor)
@@ -50,6 +50,8 @@ CrewHQ.LEVELS = {
 
 -- What the game adds to the fund for each weekly goal reached and each crew war won.
 CrewHQ.BONUS = 25000
+-- Top HQs: what the week's three best liked get in their funds (server/TopHQs).
+CrewHQ.TOP = { 50000, 30000, 15000 }
 -- Hanging out: this many crewmates in their headquarters together for this long, once a day each.
 CrewHQ.HANG = { mates = 3, secs = 300, coins = 5000, gems = 25 }
 -- The amounts the CHIP IN card offers.

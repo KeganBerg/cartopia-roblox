@@ -227,7 +227,7 @@ function HQ.page(list: Instance, o: any)
 	-- What there is to do with it: furnish it (its officers), and give it a gem piece (anyone).
 	if level > 0 then
 		local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = o.next(), Size = UDim2.new(1, 0, 0, 66), BackgroundTransparency = 1, Parent = list })
-		local wide = if o.officer then UDim2.new(0.5, -6, 0, 56) else UDim2.new(1, -8, 0, 56)
+		local wide = if o.officer then UDim2.new(1 / 3, -8, 0, 56) else UDim2.new(0.5, -6, 0, 56)
 		if o.officer then
 			L.button(acts, "Decorate", "🛋️ DECORATE", "garage", wide, UDim2.fromOffset(0, 4), Vector2.zero, function()
 				Sfx.click()
@@ -237,8 +237,12 @@ function HQ.page(list: Instance, o: any)
 				end)
 			end, 26)
 		end
-		L.button(acts, "Give", "🎁 GIVE A PRESENT", "friends", wide, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0), function()
+		L.button(acts, "Give", "🎁 PRESENT", "friends", wide, if o.officer then UDim2.new(0.5, -2, 0, 4) else UDim2.fromOffset(0, 4), if o.officer then Vector2.new(0.5, 0) else Vector2.zero, function()
 			HQ.pick(o, "give", level)
+		end, 24)
+		L.button(acts, "TopHQs", "🏆 TOP HQS", "gold", wide, UDim2.new(1, -4, 0, 4), Vector2.new(1, 0), function()
+			Sfx.click()
+			o.show("tophqs")
 		end, 24)
 	end
 
@@ -367,6 +371,88 @@ function HQ.page(list: Instance, o: any)
 		}, view.door, function(id: string)
 			ask("hqDoor", id)
 		end)
+	end
+end
+
+-- TOP HQS: the week's best liked headquarters (server/TopHQs), what the first three win, and a VISIT
+-- button to each. Open to everyone, in a crew or not. o: { look, crest, banner, crew?, state, kit,
+-- next, redraw, back }
+function HQ.top(list: Instance, o: any)
+	local L, state = o.look, o.state
+	local head = Ui.new("Frame", { Name = "Head", LayoutOrder = o.next(), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = list })
+	L.button(head, "Back", "◀ BACK", "white", UDim2.fromOffset(130, 52), UDim2.fromOffset(0, 7), Vector2.zero, function()
+		Sfx.click()
+		state.top, state.topFailed = nil, nil
+		o.back()
+	end, 22)
+	L.words(head, "TOP HQS", 34, { Name = "Title", TextXAlignment = CENTRE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -300, 0, 46) })
+	local view = state.top
+	if not view then
+		if state.topFailed then
+			o.kit.note(list, o.next(), "Couldn't reach the board. Try again in a moment.")
+			return
+		end
+		task.spawn(function()
+			local ok, r = Remote.social("hqTop")
+			state.top = if ok and type(r) == "table" then r else nil
+			state.topFailed = state.top == nil
+			state.cached = true
+			o.redraw()
+		end)
+		return
+	end
+	local pays = L.card(list, o.next(), 112, "TopPrizes")
+	L.words(pays, "❤️ MOST LIKES THIS WEEK WINS", 24, { Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -36, 0, 32) })
+	for i, coins in Rules.TOP do
+		local t = Ui.new("Frame", { Name = `Place{i}`, Position = UDim2.new((i - 1) / 3, 18 - (i - 1) * 8, 0, 52), Size = UDim2.new(1 / 3, -20, 0, 46), BackgroundColor3 = Color3.fromHex("#f3f7fd"), Parent = pays }, { Ui.corner(14), Ui.stroke(2.5, Ui.EDGE) })
+		t:SetAttribute("Flat", true)
+		local medal = ({ "🥇", "🥈", "🥉" })[i]
+		local a, aw = amount(L, t, "coin", Ui.commas(coins), 22, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 18, 0.5, 0) })
+		a.Size = UDim2.fromOffset(aw, 32)
+		Ui.text({ Name = "Medal", Text = medal, TextSize = 26, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 18 - aw / 2 - 4, 0.5, 0), Size = UDim2.fromOffset(34, 40), Parent = t })
+		t:SetAttribute("Tip", "Coins for the crew's HQ fund")
+	end
+	if #view.rows == 0 then
+		local none = L.card(list, o.next(), 92, "NoHQs")
+		L.words(none, "NO HQS YET. OPEN THE FIRST ONE!", 24, { TextXAlignment = CENTRE, Size = UDim2.fromScale(1, 1) })
+	end
+	local busy = false
+	for i, r in view.rows do
+		local mine = o.crew ~= nil and o.crew.id == r.id
+		local row = L.card(list, o.next(), 92, `Top{i}`, if mine then Color3.fromHex("#43a047") else nil, if mine then Color3.fromHex("#f0fbef") else nil)
+		L.words(row, tostring(i), 30, { Name = "Place", TextColor3 = if i <= 3 then Color3.fromHex("#c77f00") else Ui.MUTED, TextXAlignment = CENTRE, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0, 42, 1, 0) })
+		local plate = Ui.new("Frame", { Name = "Plate", Position = UDim2.fromOffset(56, 8), Size = UDim2.fromOffset(76, 76), BackgroundColor3 = Color3.fromHex(r.color or "#ff7043"):Lerp(Color3.new(0, 0, 0), 0.15), Parent = row }, { Ui.corner(14) })
+		plate:SetAttribute("Flat", true)
+		o.banner(plate, r.banner, 76, 14)
+		o.crest(row, r, 56, UDim2.fromOffset(66, 18)).ZIndex = 2
+		L.words(row, r.name, 24, { Name = "CrewName", Position = UDim2.fromOffset(146, 7), Size = UDim2.new(1, -146 - 186, 0, 32) }):SetAttribute("NoI18n", true)
+		local x = 146
+		for _, it in { { "❤️", Ui.commas(r.likes) }, { "👣", Ui.commas(r.visits) }, { "🏠", `LEVEL {r.level}` } } do
+			local _, w = L.chip(row, it[1], it[2], 16, { Position = UDim2.fromOffset(x, 44) })
+			x += w + 8
+		end
+		if view.champ == r.id then
+			L.chip(row, "👑", "LAST WEEK'S BEST", 16, { Name = "Champ", Position = UDim2.fromOffset(x, 44), BackgroundColor3 = Color3.fromHex("#ffe9a8"), Edge = Color3.fromHex("#e0a100") })
+		end
+		local shut = r.shut and not mine
+		L.button(row, "Visit", if shut then "🔒 CREW" elseif mine then "GO IN" else "VISIT", if shut then "grey" else "garage", UDim2.fromOffset(150, 56), UDim2.new(1, -18, 0.5, 2), Vector2.new(1, 0.5), function()
+			Sfx.click()
+			if shut then
+				o.kit.toast("That crew keeps its headquarters to itself")
+				return
+			end
+			if busy then
+				return
+			end
+			busy = true
+			task.spawn(function()
+				local went = Remote.social(if mine then "hqGo" else "hqVisit", if mine then nil else r.id)
+				busy = false
+				if went then
+					o.kit.ctx.close()
+				end
+			end)
+		end, 24)
 	end
 end
 

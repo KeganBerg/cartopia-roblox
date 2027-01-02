@@ -254,6 +254,13 @@ function CrewRow.welcome(self: any, userId: number, look: any): boolean
 	return look.door ~= "crew" or (mine ~= nil and mine.id == look.crew)
 end
 
+-- The crew a player is a guest of in warehouse n: nil in an empty one or their own crew's.
+function CrewRow.hostOf(self: any, userId: number, n: number?): any?
+	local s: Slot? = if n then self.slots[n] else nil
+	local mine = self.crewOf[userId]
+	return if s and not (mine and mine.id == s.crew.id) then s.crew else nil
+end
+
 -- Counts time spent hanging out: inside: { [user id] = the warehouse they're in }, dt seconds since
 -- the last count. Returns who has just done their minutes, and everyone's seconds and company
 -- ({ [user id] = { secs, mates } }).
@@ -297,6 +304,9 @@ export type Hooks = {
 	no: (player: Player, why: string) -> (),
 	-- A new crew photo is up: by is who pressed the camera.
 	snapped: (by: number, crew: any, photo: any) -> (),
+	-- What the card on a guest's screen needs (server/TopHQs.guest), for the crew whose headquarters
+	-- they're in (nil: none, or their own). Never waits.
+	guest: (userId: number, crew: any?) -> string?,
 }
 
 -- What someone is doing, for the photo: the animation they're playing (not standing or walking about)
@@ -463,7 +473,7 @@ function CrewRow.start(self: any, hooks: Hooks)
 		end
 		return out
 	end
-	self.busyNow = busyNow
+	self.busyNow, self.insideNow = busyNow, insideNow
 
 	-- Puts warehouse n's look where every client sees it.
 	function self.publish(n: number)
@@ -523,7 +533,8 @@ function CrewRow.start(self: any, hooks: Hooks)
 	task.spawn(function()
 		while true do
 			local dt = task.wait(1)
-			local done, shown = self:hangStep(insideNow(), dt)
+			local inside = insideNow()
+			local done, shown = self:hangStep(inside, dt)
 			for _, uid in done do
 				self.hang[uid] = nil -- (tomorrow starts from nothing)
 				task.spawn(hooks.hung, uid)
@@ -533,6 +544,11 @@ function CrewRow.start(self: any, hooks: Hooks)
 				local text = if h and hooks.canHang(player.UserId) then `{math.floor(h.secs)}|{h.mates}` else nil
 				if player:GetAttribute("HQHang") ~= text then
 					player:SetAttribute("HQHang", text)
+				end
+				local theirs = self:hostOf(player.UserId, inside[player.UserId])
+				local card = hooks.guest(player.UserId, theirs)
+				if player:GetAttribute("HQGuest") ~= card then
+					player:SetAttribute("HQGuest", card)
 				end
 			end
 		end

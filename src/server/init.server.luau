@@ -1823,7 +1823,31 @@ end)
 		return out
 	end,
 })
+-- Top HQs: likes, visits and the week's board (server/TopHQs).
+;(QuestHooks :: any).topHQs = (require(script.TopHQs) :: any).new({
+	plain = function(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end,
+	ordered = function(name: string): any
+		return DataStoreService:GetOrderedDataStore(name)
+	end,
+	clock = os.time,
+	hq = (QuestHooks :: any).hq.deps.hq,
+	weeks = function(): (string, string)
+		return CrewGoals.weeks(os.time())
+	end,
+	crew = function(id: string): any?
+		return (crews:crew(id))
+	end,
+	won = function(id: string, place: number, coins: number)
+		local nth = if place == 1 then "1st" elseif place == 2 then "2nd" else "3rd"
+		;(QuestHooks :: any).crewHear(id, "👑", `👑 Your HQ came {nth} in last week's Top HQs! {coins // 1000},000 coins for the fund`, `came {nth} in Top HQs`)
+	end,
+})
 ;(QuestHooks :: any).crewRow:start({
+	guest = function(userId: number, c: any?): string?
+		return (QuestHooks :: any).topHQs:guest(userId, c)
+	end,
 	stand = function(player: Player, spot: any): (boolean, string?)
 		local character = player.Character
 		if not slotOf(player) or not character then
@@ -2344,6 +2368,7 @@ Players.PlayerRemoving:Connect(function(player)
 	linkTries[player] = nil
 	save(player, true)
 	pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
+	;(QuestHooks :: any).topHQs:forget(player.UserId)
 	writing -= 1
 	towns:close(player.UserId)
 	purchases:forget(player.UserId)
@@ -7693,7 +7718,11 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
 				mine.missions = (QuestHooks :: any).missions:view(mine.crew.id, Crews.active(mine.crew, os.time(), leaders.week()))
 				pcall((QuestHooks :: any).hq.share, (QuestHooks :: any).hq, player.UserId, mine.crew.id)
+				pcall((QuestHooks :: any).topHQs.settle, (QuestHooks :: any).topHQs, mine.crew.id)
 				mine.hq = (QuestHooks :: any).hq:short(mine.crew.id)
+				if mine.hq then
+					pcall((QuestHooks :: any).topHQs.sizedUp, (QuestHooks :: any).topHQs, mine.crew.id, mine.hq.level)
+				end
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
@@ -7711,6 +7740,23 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local done, why = (QuestHooks :: any).crewTags:dress(player.UserId, mine and mine.crew, arg.uid, arg.on == true)
 			return if done then true else nil, why
+		elseif op == "hqTop" then
+			return (QuestHooks :: any).topHQs:view()
+		elseif op == "hqVisit" and type(arg) == "string" and #arg <= 64 then
+			-- VISIT on the Top HQs board: into another crew's headquarters.
+			local c = crews:crew(arg)
+			if not c then
+				return nil, "try again"
+			end
+			return (QuestHooks :: any).crewRow:go(player, c)
+		elseif op == "hqLike" then
+			-- A like, from inside it only.
+			local row = (QuestHooks :: any).crewRow
+			local c = row:hostOf(player.UserId, row.insideNow()[player.UserId])
+			if not c then
+				return nil, "hq not in"
+			end
+			return (QuestHooks :: any).topHQs:like(player.UserId, c.id)
 		elseif op == "hqGo" then
 			-- GO IN: to their own crew's headquarters on Crew Row (server/CrewRow).
 			local mine, no = crews:mine(player.UserId)

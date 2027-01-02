@@ -901,6 +901,16 @@ function Crew.draw(list: Instance, kit: any, state: any)
 		end
 		local ready = readyChests(res)
 
+		-- The best headquarters, for anyone (HQ.top).
+		if state.view == "tophqs" then
+			HQ.top(list, { look = Crew.look, crest = Crew.crest, banner = Banner.draw, crew = res.crew, state = state, kit = kit, next = nextOrder, redraw = redraw, back = function()
+				state.view = if res.crew then "hq" else nil
+				state.cached = true
+				redraw()
+			end })
+			return
+		end
+
 		-- ── Not in a crew ─────────────────────────────────────────────────────────────────────
 		if not res.crew then
 			-- (Last week's chests still open after leaving the crew that earned them.)
@@ -995,6 +1005,15 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				bigButton(hero, "StartCrew", "+ START ONE", "white", UDim2.fromOffset(220, 58), UDim2.new(1, -18, 0, 16), Vector2.new(1, 0), startOne, 22)
 			end
 			perkTiles(hero, 92)
+			-- The crews' headquarters, to look round before joining one.
+			local look = card(list, nextOrder(), 92, "SeeHQs")
+			Ui.text({ Text = "🏠", TextSize = 42, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(56, 92), Parent = look })
+			words(look, "VISIT THE BEST CREW HQS", 24, { Position = UDim2.fromOffset(88, 0), Size = UDim2.new(1, -310, 1, 0) })
+			bigButton(look, "TopHQs", "🏆 TOP HQS", "gold", UDim2.fromOffset(190, 56), UDim2.new(1, -18, 0.5, 2), Vector2.new(1, 0.5), function()
+				Sfx.click()
+				state.view, state.cached = "tophqs", true
+				redraw()
+			end, 24)
 
 			-- Search.
 			local bar0 = Ui.new("Frame", { Name = "Search", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = list })
@@ -1030,7 +1049,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					plate:SetAttribute("Flat", true)
 					Banner.draw(plate, c.banner, 80, 14)
 				end
-				Crew.crest(row, c, 60, UDim2.new(0, 18, 0.5, -30))
+				Crew.crest(row, c, 60, UDim2.new(0, 18, 0.5, -30)).ZIndex = 2
 				words(row, c.name, 24, { Position = UDim2.fromOffset(92, 8), Size = UDim2.new(1, -278, 0, 30) })
 				local x = 92
 				local tagPill = Crew.tag(row, c, { Position = UDim2.fromOffset(x, 42), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(`{c.emblem or "🏁"} {c.tag or "??"}`, 16)) + 20, 33) })

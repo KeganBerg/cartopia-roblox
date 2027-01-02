@@ -28,7 +28,9 @@ local InsidePeople = require(script.Parent.InsidePeople) :: any
 local ModelShelf = require(script.Parent.ModelShelf) :: any
 local Motion = require(script.Parent.Motion) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
+local Remote = require(script.Parent.Remote) :: any
 local Reserve = require(script.Parent.Reserve) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Thumb = require(script.Parent.Thumb) :: any
 local Ui = require(script.Parent.Ui) :: any
 
@@ -197,6 +199,7 @@ end
 function CrewRow.start()
 	Reserve.landmark(Row, "CrewRow")
 	CrewRow.pill()
+	CrewRow.guestPill()
 	task.spawn(function()
 		local world = workspace:WaitForChild("World", math.huge)
 		while type(world:GetAttribute("Reach")) ~= "number" do
@@ -768,6 +771,55 @@ function CrewRow.pill()
 		end
 	end
 	player:GetAttributeChangedSignal("HQHang"):Connect(show)
+	task.defer(show)
+end
+
+-- In another crew's headquarters: whose it is, its likes this week, and LIKE (server/TopHQs: once a
+-- week each). HQGuest is "<likes>|<1: liked>|<name>".
+function CrewRow.guestPill()
+	local holder: Frame? = nil
+	local function show()
+		local text = player:GetAttribute("HQGuest")
+		local likes, liked, name = string.match(if type(text) == "string" then text else "", "^(%d+)|(%d)|(.+)$")
+		local fresh = holder == nil
+		if holder then
+			holder:Destroy()
+			holder = nil
+		end
+		local pg = player:FindFirstChild("PlayerGui")
+		local hud = pg and pg:FindFirstChild("Cartopia")
+		local root = hud and hud:FindFirstChild("Root")
+		if not name or not root then
+			RacewayHud.layout()
+			return
+		end
+		local title = `{name} HQ`
+		local size = Ui.fitSize(title, 22, 260, 16)
+		local nw = math.ceil(Ui.textWidth(title, size)) + 4
+		local count = `❤️ {Ui.commas(tonumber(likes) or 0)}`
+		local cw = math.ceil(Ui.textWidth(count, 20)) + 8
+		local word = if liked == "1" then "✔ LIKED" else "❤️ LIKE"
+		local bw = 124
+		local pill, body = Ui.pill({ Name = "CrewGuestPill", ZIndex = 38, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 136), Size = UDim2.fromOffset(20 + nw + 14 + cw + 14 + bw + 8, 60), Parent = root }, 30)
+		Ui.text({ Name = "Whose", Text = title, TextSize = size, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(0, nw, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Stroke = 2, Parent = body }):SetAttribute("NoI18n", true)
+		Ui.text({ Name = "Likes", Text = count, TextSize = 20, Position = UDim2.fromOffset(20 + nw + 14, 0), Size = UDim2.new(0, cw, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Stroke = 2, Parent = body })
+		if liked == "1" then
+			Ui.text({ Name = "Liked", Text = word, TextSize = 20, TextColor3 = Color3.fromHex("#8ff07a"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, bw, 1, 0), Stroke = 2, Parent = body })
+		else
+			Ui.button({ Name = "Like", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, -1), Size = UDim2.fromOffset(bw, 42), Parent = body }, word, "green", function()
+				local ok = Remote.social("hqLike")
+				if ok then
+					Sfx.reward()
+				end
+			end, 20)
+		end
+		holder = pill
+		RacewayHud.layout()
+		if fresh then
+			pcall(Motion.pop, pill)
+		end
+	end
+	player:GetAttributeChangedSignal("HQGuest"):Connect(show)
 	task.defer(show)
 end
 

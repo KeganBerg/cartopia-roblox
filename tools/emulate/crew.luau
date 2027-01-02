@@ -187,6 +187,7 @@ local SHOTS = {
 	{ "home", "busy", "home" }, { "war", "busy", "war" }, { "chests", "busy", "chests" }, { "drivers", "busy", "drivers" },
 	{ "manage", "busy", "drivers", nil, { manage = 2 } }, { "ladder", "busy", "drivers", "ladder" }, { "parts", "busy", "drivers", "parts" }, { "settings", "busy", "settings" },
 	{ "invited", "invited" }, { "needhouse", "needhouse" }, { "invite", "solo", "drivers", "invite" }, { "invitefull", "busy", "drivers", "invite" },
+	{ "tophqs", "busy", "tophqs" }, { "tophqsout", "browse", "tophqs" },
 	{ "requests", "asked", "drivers" }, { "myask", "asked", "drivers", "parts" },
 	-- The HEADQUARTERS page: not open yet, each level, a full fund, its two cards, as a member.
 	{ "hq0", "busy", "hq", nil, { hq = hqAt(0, 12000) } }, { "hq1", "busy", "hq", nil, { hq = hqAt(1, 64000) } }, { "hq2full", "busy", "hq", nil, { hq = hqAt(2, 1000000) } }, { "hq4", "busy", "hq", nil, { hq = hqAt(4, 84000) } },
@@ -197,6 +198,13 @@ local SHOTS = {
 roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, op, arg)
 	if remote.Name == "Social" and op == "crew" then
 		return true, answer(arg)
+	elseif remote.Name == "Social" and op == "hqTop" then
+		local rows = {}
+		for i, t in { { "Night Riders", "NITE", "💀", "#43a047", "arrows" }, { "Sunset Drifters", "SDX9", "🔥", "#e53935", "stripes" }, { "Maximum Overdrive Racing", "MAXO", "🦈", "#1e88e5", "checks" }, { "Harbor Kings", "HK", "👑", "#8e24aa" } } do
+			local mine = w.crews:mine(1)
+			rows[i] = { id = if i == 2 and mine then mine.crew.id else `x{i}`, name = t[1], tag = t[2], emblem = t[3], color = t[4], banner = t[5], level = 5 - i, likes = 1240 // i ^ 3, visits = 3100 // i ^ 2, shut = i == 4 or nil }
+		end
+		return true, { rows = rows, champ = "x1" }
 	elseif remote.Name == "Social" and op == "crewPeople" then
 		return true, { people = { { id = 2, name = "Rosa", level = 6 }, { id = 5, name = NAMES[5], level = 14 } }, taken = {}, sent = { 5 } }
 	elseif remote.Name == "Social" and op == "crewLadder" then

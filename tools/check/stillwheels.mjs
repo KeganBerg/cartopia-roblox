@@ -54,6 +54,7 @@ const STILL_FOR = {
     'Catacombs.luau': 'm',
     'Cove.luau': 'm',
     'Centres/Kit.luau': 'm', // (put away until it's called)
+    'CrewRow.luau': 'model', // (show cars on their spaces in a headquarters)
     'CrateScene.luau': 'm s.prize', // (going down with the turntable; the one that drives off is CrateShow's)
     'CrateShow.luau': 'm c.model', // (on their plinths; the one that drives off turns its wheels through Wheels.into)
     'DerbyLife.luau': 'cm',
