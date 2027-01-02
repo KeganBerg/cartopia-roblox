@@ -136,6 +136,7 @@ Jump.DOWN = farSide()
 -- positive) and whether it's over. Fast enough and it comes down on the far deck, higher over the lava the
 -- faster it went; slower and it drops short, into the lake.
 local G = 56
+Jump.PULL = G
 function Jump.clears(speed: number): boolean
 	return speed >= Jump.CLEAR
 end
