@@ -7,7 +7,7 @@
 --   node tools/splash/build.mjs <web repo> && rojo build -o build/place.rbxl
 --   lune run tools/emulate/loading.luau build/place.rbxl [car] [#paint] [seconds] [standin|go]
 -- "standin" draws it before any picture has downloaded; "late" with the pictures arriving after
--- the layout has settled; "go" half way through the car speeding off.
+-- the layout has settled; "go" half way through the last move in.
 --   node tools/emulate/render.mjs <web repo> build/empty.json out.png build/loading-wide-gui.json
 
 local fs = require("@lune/fs")

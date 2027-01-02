@@ -28,6 +28,10 @@ Air.LOOKS = {
 	black = { drip("#a9c8f0"), { tex = MOTE, c = "#8fb4e8", rate = 8, size = 0.28, life = 6, up = 0.15, glow = 0.25 } },
 	deep = { DUST },
 	car = { { tex = SPARK, c = "#ffb3ec", rate = 13, size = 0.5, life = 3.4, up = 0.4, glow = 0.8 } },
+	-- (Frostfall Cavern, client/IceCave: fine frost sinking through the light, a glint here and there.)
+	frost = { { tex = MOTE, c = "#dff4ff", rate = 16, size = 0.24, life = 7, up = -0.7, glow = 0.45 }, { tex = SPARK, c = "#c8efff", rate = 5, size = 0.34, life = 3, up = -0.3, glow = 0.8 } },
+	-- (Under Velora, client/Sewer: dust and damp hanging in the lamplight.)
+	sewer = { { tex = MOTE, c = "#e8c48c", rate = 9, size = 0.22, life = 7, up = 0.2, glow = 0.25 } },
 	climb = { { tex = MOTE, c = "#d8bea0", rate = 18, size = 0.34, life = 3, up = -3, glow = 0.15 } },
 } :: { [string]: { Look } }
 

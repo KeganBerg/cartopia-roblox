@@ -4377,6 +4377,8 @@ do
 	require(script.Bunker).start(remotes, sideQuests)
 	-- Gus's lost log pages round the sewer maze (server/SewerLog).
 	require(script.SewerLog).start(remotes, sideQuests)
+	-- The sewer maze's three valve wheels (server/SewerValves).
+	require(script.SewerValves).start(remotes, sideQuests)
 	-- The lost explorers' keepsakes round Frostfall Cavern (server/IceKeep).
 	require(script.IceKeep).start(remotes, sideQuests)
 	-- The Keeper's Pipes' pressure run (server/GusPipes).

@@ -1,13 +1,11 @@
 // Turns the loading screen's art into images Roblox can show (src/first/LoadingScreen.luau):
 //   - the "Cartopia" wordmark, from the web's own outline (scripts/splash/wordmark.path)
-//   - Main Street side on (tools/splash/art/side/street-<season>.webp: the web's, with no parked
-//     cars) and Velora's skyline behind it (tools/splash/art/side/skyline-<season>.webp), each
-//     cut into tiles across, as Roblox shows an image at most 1024 pixels on a side; the loading
-//     screen lays the tiles end to end and scrolls them as one endless strip
-//   - every car side on in one sheet (tools/splash/art/side/cars, packed by pack.mjs there): the
-//     car in white paint, its paint layer (which Roblox tints with ImageColor3, the way the web
-//     multiplies the player's paint over it) and its two near wheels, which turn as it drives
-//   - a soft white round glow, tinted into the screen's clouds, sun, car shadow and exhaust
+//   - Velora's avenue, one picture per season (tools/splash/art/street/street-<season>.webp), cut
+//     into tiles, as Roblox shows an image at most 1024 pixels on a side
+//   - every car as it stands in that street, in one sheet each (tools/splash/art/street/cars, packed
+//     by pack.py there): the car with its shadow and reflection, and its paint layer, drawn white,
+//     which Roblox tints with ImageColor3
+//   - a soft white round glow, tinted into the screen's snow
 //   - the Hub events' icons for the event strip (drawn, not emoji, which every device draws in a
 //     different spot), each cut tight to its shape so the strip can centre them on the title
 // Writes build/splash/*.png and build/splash/list.json for tools/models/upload.mjs, and
@@ -16,7 +14,7 @@
 //
 //   node tools/splash/build.mjs <web repo>
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -38,7 +36,7 @@ function wordmarkSvg() {
 }
 
 // A soft white round glow (a radial gradient to clear): tinted and stretched by the loading screen
-// into the clouds, the sun's glow, the car's shadow and its exhaust.
+// into its snow.
 function glowSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#fff" stop-opacity=".78"/><stop offset=".7" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="256" height="256" fill="url(#g)"/></svg>`
 }
@@ -77,29 +75,28 @@ async function emit(key, image) {
   list.push({ key, name: `${key}-${hash}`, file })
 }
 
-// Cuts a strip that repeats end to end into `cols` tiles across, each overlapping the next by a few
-// pixels so no seam shows, at most 1024 pixels on a side. Records where each starts and how wide
-// it is, as shares of the strip, and the strip's size.
-const strips = {}
+// Cuts the street into 2 by 2 tiles, each reaching a few pixels into the next so no seam shows, at
+// most 1024 pixels on a side. Records where each lies, as shares of the picture, and its size.
+const scene = { tiles: [] }
 const OVERLAP = 3
-async function emitStrip(key, file, cols) {
-  const buffer = await sharp(file).ensureAlpha().png().toBuffer()
-  const { width: W, height: H } = await sharp(buffer).metadata()
-  strips[key] = { w: W, h: H, tiles: [] }
-  for (let c = 0; c < cols; c++) {
-    const x0 = Math.floor((c * W) / cols)
-    const x1 = Math.min(W, Math.ceil(((c + 1) * W) / cols) + OVERLAP)
-    const tile = sharp(buffer).extract({ left: x0, top: 0, width: x1 - x0, height: H }).resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
-    await emit(`${key}-t${c + 1}`, tile)
-    strips[key].tiles.push({ key: `${key}-t${c + 1}`, x: x0 / W, w: (x1 - x0) / W })
+async function emitScene(file) {
+  const W = 2 * (1024 - OVERLAP)
+  const buffer = await sharp(file).resize({ width: W }).removeAlpha().png().toBuffer()
+  const { height: H } = await sharp(buffer).metadata()
+  Object.assign(scene, { w: W, h: H })
+  const [cw, ch] = [W / 2, Math.ceil(H / 2)]
+  for (let i = 0; i < 4; i++) {
+    const [left, top] = [(i % 2) * cw, Math.floor(i / 2) * ch]
+    const [width, height] = [Math.min(cw + OVERLAP, W - left), Math.min(ch + OVERLAP, H - top)]
+    await emit(`scene-t${i + 1}`, sharp(buffer).extract({ left, top, width, height }))
+    scene.tiles.push({ key: `scene-t${i + 1}`, x: left / W, y: top / H, w: width / W, h: height / H })
   }
 }
 
 await emit('wordmark', sharp(Buffer.from(wordmarkSvg())))
 await emit('glow', sharp(Buffer.from(glowSvg())))
-const pick = (dir, name) => (existsSync(join(dir, name(season))) ? join(dir, name(season)) : join(dir, name('winter')))
-await emitStrip('street', pick(join(HERE, 'art/side'), (s) => `street-${s}.webp`), 5)
-await emitStrip('skyline', pick(join(HERE, 'art/side'), (s) => `skyline-${s}.webp`), 4)
+const ART = join(HERE, 'art/street')
+await emitScene(join(ART, `street-${season}.webp`))
 // The event icons in one sheet, each drawn big, cut tight to its shape, fitted in its cell and
 // recorded by that tight box, so its box's middle is its shape's middle.
 const eventIcons = {}
@@ -118,10 +115,9 @@ const eventIcons = {}
   }
   await emit('events', sharp({ create: { width: ICON_CELL * names.length, height: ICON_CELL, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(cells))
 }
-const SIDE = join(HERE, 'art/side')
-const sideCars = JSON.parse(readFileSync(join(SIDE, 'cars.json'), 'utf8'))
-const cars = Object.keys(sideCars).filter((c) => existsSync(join(SIDE, 'cars', `${c}.webp`))).sort()
-for (const c of cars) await emit(`side-${c}`, sharp(join(SIDE, 'cars', `${c}.webp`)))
+const pieces = JSON.parse(readFileSync(join(ART, 'cars.json'), 'utf8'))
+const cars = Object.keys(pieces).sort()
+for (const c of cars) await emit(`car-${c}`, sharp(join(ART, 'cars', `${c}.webp`)))
 writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1))
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
@@ -159,17 +155,15 @@ const lines = [
   `\tglow = ${id('glow')},`,
   '\t-- The Hub events\' icons in one sheet, each by its tight { x, y, w, h } box (pixels).',
   `\tevents = { id = ${id('events')}, icons = { ${Object.entries(eventIcons).map(([k, b]) => `${k} = ${rect(b)}`).join(', ')} } },`,
-  '\t-- Strips that repeat end to end: their size in pixels, and their tiles left to right, each',
-  '\t-- starting x and w across (shares of the strip\'s width).',
-  ...Object.entries(strips).map(([k, st]) => `\t${k} = { w = ${st.w}, h = ${st.h}, tiles = { ${st.tiles.map((t) => `{ id = ${id(t.key)}, x = ${r(t.x)}, w = ${r(t.w)} }`).join(', ')} } },`),
-  '\t-- Each car side on, in one sheet: the car (white paint), its paint layer and its two near',
-  '\t-- wheels, as { x, y, w, h } boxes in the sheet (pixels), each wheel\'s centre on the car (cx, cy)',
-  '\t-- and the wheels\' radius. The car\'s box size is its size on screen at scale 1.',
+  '\t-- The street: its size in pixels and its tiles, each lying at x, y and w by h big (shares of it).',
+  `\tscene = { w = ${scene.w}, h = ${scene.h}, tiles = { ${scene.tiles.map((t) => `{ id = ${id(t.key)}, x = ${r(t.x)}, y = ${r(t.y)}, w = ${r(t.w)}, h = ${r(t.h)} }`).join(', ')} } },`,
+  '\t-- Each car in one sheet: itself with its shadow and reflection (base) and its white paint',
+  '\t-- layer, each a { x, y, w, h } box in the sheet (rect, pixels) and where it lies in the street',
+  '\t-- (at, shares of it).',
   '\tcars = {',
   ...cars.map((c) => {
-    const m = sideCars[c]
-    const wh = m.wheels.map((w) => `{ rect = ${rect(w.rect)}, cx = ${w.x}, cy = ${w.y} }`).join(', ')
-    return `\t\t${c} = { sheet = ${id(`side-${c}`)}, car = ${rect(m.car)}, paint = ${rect(m.paint)}, wheels = { ${wh} }, r = ${m.r} },`
+    const piece = (p) => `{ rect = ${rect(p.rect)}, at = ${rect(p.at)} }`
+    return `\t\t${c} = { sheet = ${id(`car-${c}`)}, base = ${piece(pieces[c].base)}, paint = ${piece(pieces[c].paint)} },`
   }),
   '\t},',
   '}',
