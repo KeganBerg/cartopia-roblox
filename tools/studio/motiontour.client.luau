@@ -513,7 +513,7 @@ local function placer()
 		if not home[key] and now - since[key] > 1 then
 			home[key] = p
 		end
-		return if home[key] then (p - home[key]).Magnitude else 0
+		return if home[key] then ((p - home[key]) * Vector3.new(1, 0, 1)).Magnitude else 0 -- (not up or down: with the door open the biggest piece is another)
 	end
 end
 
