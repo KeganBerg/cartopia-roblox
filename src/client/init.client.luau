@@ -346,6 +346,8 @@ require(script.SkinMotion).start()
 step("SkinMotion")
 -- Players on foot lean into turns, sprint and land with weight (AvatarMotion).
 require(script.AvatarMotion).start()
+-- Tap yourself to wave, cheer or sit down (Emotes).
+require(script.Emotes).start()
 -- What they pick up comes up in their hand for a moment (Held).
 require(script.Held).start()
 step("AvatarMotion")

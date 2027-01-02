@@ -11,19 +11,24 @@ local InView = require(script.Parent:WaitForChild("InView")) :: any
 local Footsteps = require(script.Parent:WaitForChild("Footsteps"))
 local Reach = require(script.Parent:WaitForChild("Reach"))
 local ArmReach = require(Shared:WaitForChild("ArmReach"))
+local Brace = require(Shared:WaitForChild("WindBrace"))
 local Feel = require(Shared:WaitForChild("AvatarFeel"))
 local Idle = require(Shared:WaitForChild("AvatarIdle"))
+local Emote = require(Shared:WaitForChild("AvatarEmote"))
 
 local AvatarMotion = {}
 
 AvatarMotion.ON = true -- the off switch
+-- How strong a tornado's wind is for someone on foot there, and the way to it (client/StormChase).
+AvatarMotion.wind = nil :: ((at: Vector3) -> (number, Vector3))?
 
 local NEAR, NEAR_LOW = 110, 55 -- studs from the camera
 local JOINTS = { "Root", "Waist", "Neck", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow", "LeftWrist", "RightWrist" }
 
 type Joint = { name: string, it: any, base: CFrame, put: CFrame? }
 type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3, feet: Footsteps.Feet?,
-	idle: Idle.State, legs: Idle.Body, own: { [string]: boolean }, bow: number, bowSide: number, looked: number, free: boolean, cold: boolean }
+	idle: Idle.State, legs: Idle.Body, own: { [string]: boolean }, bow: number, bowSide: number, looked: number, free: boolean, cold: boolean,
+	emote: Emote.State, told: string?, brace: Brace.State }
 
 local sets: { [Player]: Set } = {}
 
@@ -40,10 +45,16 @@ end
 local function legs(character: Model, thigh: number, shin: number): Idle.Body
 	local pelvis = character:FindFirstChild("LowerTorso")
 	local hip, mid = pelvis and pelvis:FindFirstChild("RightHipRigAttachment"), pelvis and pelvis:FindFirstChild("RootRigAttachment")
-	if hip and mid and hip:IsA("Attachment") and mid:IsA("Attachment") then
-		return { wide = math.abs(hip.Position.X - mid.Position.X), rise = hip.Position.Y - mid.Position.Y, thigh = thigh, shin = shin }
+	local seat: number? = nil
+	local foot = character:FindFirstChild("LeftFoot")
+	local ankle = foot and foot:FindFirstChild("LeftAnkleRigAttachment")
+	if hip and hip:IsA("Attachment") and foot and foot:IsA("BasePart") and ankle and ankle:IsA("Attachment") and pelvis and pelvis:IsA("BasePart") then
+		seat = thigh + shin + ankle.Position.Y + foot.Size.Y / 2 - hip.Position.Y - pelvis.Size.Y / 2
 	end
-	return { wide = 0.5, rise = -0.2, thigh = thigh, shin = shin }
+	if hip and mid and hip:IsA("Attachment") and mid:IsA("Attachment") then
+		return { wide = math.abs(hip.Position.X - mid.Position.X), rise = hip.Position.Y - mid.Position.Y, thigh = thigh, shin = shin, seat = seat }
+	end
+	return { wide = 0.5, rise = -0.2, thigh = thigh, shin = shin, seat = seat }
 end
 
 -- The animations they stand with (by number): Roblox's Animate script has them in folders by name. Anything else
@@ -111,7 +122,7 @@ local function meet(character: Model): Set?
 		body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin },
 		state = Feel.new(), at = root.Position, feet = Footsteps.new(character),
 		idle = Idle.new(math.random(1, 9000)), legs = legs(character, thigh, shin), own = standing(character), bow = 0, bowSide = 1,
-		looked = 0, free = false, cold = false,
+		looked = 0, free = false, cold = false, emote = Emote.new(), told = nil, brace = Brace.new(math.random(1, 900)),
 	}
 end
 
@@ -151,7 +162,7 @@ local function lay(joints: { Joint }, adds: { [string]: CFrame }, owns: { Own }?
 		j.put = put
 	end
 end
-AvatarMotion._lay, AvatarMotion._off = lay, off
+AvatarMotion._lay, AvatarMotion._off, AvatarMotion._legs = lay, off, legs
 
 -- Arms round themselves: each hand on the other arm, the right one over the left.
 function AvatarMotion.hug(character: Model): { [string]: CFrame }
@@ -172,16 +183,68 @@ function AvatarMotion.hug(character: Model): { [string]: CFrame }
 	return to
 end
 
+-- Sat on the floor: each hand on its own knee.
+function AvatarMotion.rest(character: Model): { [string]: CFrame }
+	local to: { [string]: CFrame } = {}
+	for _, e in { -1, 1 } do
+		local b = Reach.bones(character, e)
+		local name = if e < 0 then "Left" else "Right"
+		local shin = character:FindFirstChild(name .. "LowerLeg")
+		local knee = shin and shin:FindFirstChild(name .. "KneeRigAttachment")
+		if b and shin and shin:IsA("BasePart") and knee and knee:IsA("Attachment") then
+			local at = shin.CFrame * knee.Position + Vector3.new(0, shin.Size.Z * 0.5 + b.hand.Size.Y * 0.35, 0)
+			to[name .. "Shoulder"], to[name .. "Elbow"] = ArmReach.solve(b.arm, b.chest.CFrame:PointToObjectSpace(at) - b.sAt)
+		end
+	end
+	return to
+end
+
+-- Their arm up across their face, in the wind.
+function AvatarMotion.shield(character: Model, wind: any): { [string]: CFrame }
+	local to: { [string]: CFrame } = {}
+	local b = Reach.bones(character, wind.side)
+	local head = character:FindFirstChild("Head")
+	if b and head and head:IsA("BasePart") then
+		local name = if wind.side < 0 then "Left" else "Right"
+		local at = b.chest.CFrame:PointToObjectSpace(head.CFrame.Position) + Brace.hand(wind, head.Size)
+		local up, fore = ArmReach.solve(b.arm, at - b.sAt)
+		-- (Fingers across the brow, palm out to the wind.)
+		local twist, wrist = ArmReach.flat(up * fore, wind.side, Vector3.new(-wind.side * 0.9, 0.35, 0), Vector3.new(0, 0, -1))
+		to[name .. "Shoulder"], to[name .. "Elbow"], to[name .. "Wrist"] = up, fore * twist, wrist
+	end
+	return to
+end
+
+-- What `p` was last told to do (client/Emotes: "wave#12"), and whether they still may.
+local function emote(p: Player, s: Set, dt: number, may: boolean)
+	local told = p:GetAttribute("Emote") or ""
+	if told ~= s.told then
+		local first = s.told == nil
+		s.told = told
+		local what = string.match(told, "^%a+")
+		if not what or not Emote.known(what) then
+			Emote.stop(s.emote)
+		elseif may and (not first or what == "sit") then
+			-- (Someone who waved before you came by isn't waving now; someone sat still is.)
+			Emote.begin(s.emote, what, first)
+		end
+	end
+	if not may then
+		Emote.stop(s.emote)
+	end
+	Emote.step(s.emote, dt)
+end
+
 local STANDING = {
-	[Enum.HumanoidStateType.Running] = true,
-	[Enum.HumanoidStateType.RunningNoPhysics] = true,
-	[Enum.HumanoidStateType.Jumping] = true,
-	[Enum.HumanoidStateType.Freefall] = true,
-	[Enum.HumanoidStateType.Landed] = true,
+	Running = true,
+	RunningNoPhysics = true,
+	Jumping = true,
+	Freefall = true,
+	Landed = true,
 }
 
 local function onFoot(p: Player, s: Set): boolean
-	return p:GetAttribute("Ski") == nil and not s.root.Anchored and not s.humanoid.Sit and not s.humanoid.PlatformStand and s.humanoid.Health > 0 and STANDING[s.humanoid:GetState()] == true
+	return p:GetAttribute("Ski") == nil and not s.root.Anchored and not s.humanoid.Sit and not s.humanoid.PlatformStand and s.humanoid.Health > 0 and STANDING[s.humanoid:GetState().Name] == true
 end
 
 local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: number, low: boolean)
@@ -199,7 +262,17 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	local own = p == Players.LocalPlayer
 	local reaching = if own then Reach.mine ~= nil else Reach.theirs[p] ~= nil
 	-- Standing still.
-	local quiet = on and seen and Feel.still(s.state) and s.state.speed < 0.5 and not p:GetAttribute("FishingNow") and not reaching
+	local busy = s.state.speed > 1.5 or reaching or p:GetAttribute("FishingNow") == true
+	emote(p, s, dt, on and not busy)
+	local acting = s.emote.what ~= nil
+	-- Near a tornado.
+	local wind, from = 0, Vector3.zero
+	if on and not acting and not p:GetAttribute("FishingNow") and AvatarMotion.wind then
+		wind, from = AvatarMotion.wind(at)
+	end
+	Brace.step(s.brace, dt, wind, s.root.CFrame:VectorToObjectSpace(from), s.state.speed, not reaching and not s.character:FindFirstChild("HubTreat") and not s.character:FindFirstChildOfClass("Tool"))
+	local braced = s.brace.on > 0
+	local quiet = not acting and not braced and on and seen and Feel.still(s.state) and s.state.speed < 0.5 and not p:GetAttribute("FishingNow") and not reaching
 	if quiet then
 		s.looked -= dt
 		if s.looked <= 0 then
@@ -215,6 +288,17 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	local hug = Idle.arms(s.idle)
 	if hug > 0 then
 		table.insert(owns, { to = AvatarMotion.hug(s.character), share = hug })
+	end
+	if acting then
+		local pose, share = Emote.pose(s.emote, s.legs)
+		table.insert(owns, { to = pose, share = share })
+		if s.emote.what == "sit" then
+			table.insert(owns, { to = AvatarMotion.rest(s.character), share = Emote.on(s.emote) })
+		end
+	end
+	local shield = Brace.arm(s.brace)
+	if shield > 0 then
+		table.insert(owns, { to = AvatarMotion.shield(s.character, s.brace), share = shield })
 	end
 	-- (Their hand, on what they're opening.)
 	local bent = 0
@@ -240,11 +324,16 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 		s.bow = 0
 	end
 	local idle = s.idle.on > 0
-	if not on or (#owns == 0 and (not seen or (not idle and Feel.still(s.state)))) then
+	if not on or (#owns == 0 and (not seen or (not idle and not braced and Feel.still(s.state)))) then
 		off(s.joints)
 		return
 	end
 	local adds = Feel.adds(s.state, s.body)
+	if braced then
+		for name, cf in Brace.adds(s.brace, s.legs) do
+			adds[name] = if adds[name] then adds[name] * cf else cf
+		end
+	end
 	if idle then
 		for name, cf in Idle.adds(s.idle, s.legs) do
 			adds[name] = if adds[name] then adds[name] * cf else cf
@@ -299,7 +388,7 @@ local function step(dt: number)
 		end
 	end
 end
-AvatarMotion._step, AvatarMotion._sets = step, sets
+AvatarMotion._step, AvatarMotion._sets, AvatarMotion._one = step, sets, stepOne
 
 function AvatarMotion.start()
 	Reach.start()

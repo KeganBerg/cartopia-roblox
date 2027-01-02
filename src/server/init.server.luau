@@ -3739,6 +3739,13 @@ do
 			warn(`Reaches: {errR}`)
 		end
 	end
+	-- Their waves, cheers and sitting down (server/Emotes).
+	do
+		local okE, errE = pcall((require(script.Emotes) :: any).start, remotes)
+		if not okE then
+			warn(`Emotes: {errE}`)
+		end
+	end
 	-- Snowcrest Peaks' Plough the Pass: the depot's snowcat and the drifts it's cleared (server/
 	-- SnowQuests), kept with the side quests.
 	do

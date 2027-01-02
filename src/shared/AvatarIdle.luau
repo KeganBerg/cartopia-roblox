@@ -18,7 +18,8 @@ export type State = {
 	shake: number, -- the shiver's own clock
 }
 -- From the pelvis's joint: a hip to the right (out, up), the legs' lengths.
-export type Body = { wide: number, rise: number, thigh: number, shin: number }
+export type Body = { wide: number, rise: number, thigh: number, shin: number,
+	seat: number? } -- (stood up, how high the pelvis's underside is over the floor)
 
 local WAIT = 1.1 -- seconds still before any of it
 local IN, OUT = 1.2, 0.16 -- seconds for it to come on, and to go as they set off
@@ -107,6 +108,31 @@ function AvatarIdle.arms(s: State): number
 	return ease(s.hug) * ease(s.on)
 end
 
+-- Both legs for a pelvis moved by `root` (at its joint): each ankle stays where it was, or `foot(side)` from there, its
+-- leg turned to it and bent to fit, the sole flat. Put in `t`.
+function AvatarIdle.legs(t: { [string]: CFrame }, root: CFrame, body: Body, foot: ((number) -> Vector3)?)
+	local A = CFrame.Angles
+	local long = body.thigh + body.shin
+	for _, e in { -1, 1 } do
+		local side = if e < 0 then "Left" else "Right"
+		local from = Vector3.new(e * body.wide, body.rise, 0)
+		local to = root:PointToObjectSpace(from - Vector3.new(0, long, 0) + (if foot then foot(e) else Vector3.zero)) - from
+		local d = math.min(to.Magnitude, long * 0.99999)
+		local a, b = body.thigh, body.shin
+		-- (The knee goes forward: -Z.)
+		local bend = math.pi - math.acos(math.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))
+		local lift = math.acos(math.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
+		-- The line from hip to ankle: swung fore and aft, then out to the side.
+		local out = math.atan2(to.X, math.sqrt(to.Y * to.Y + to.Z * to.Z))
+		local fore = math.atan2(-to.Z, -to.Y)
+		local hip = A(fore, 0, 0) * A(0, 0, out) * A(lift, 0, 0)
+		local knee = A(-bend, 0, 0)
+		t[side .. "Hip"] = hip
+		t[side .. "Knee"] = knee
+		t[side .. "Ankle"] = (root * hip * knee).Rotation:Inverse()
+	end
+end
+
 -- What goes on each joint, before its own animation (in the frame of the part it hangs from).
 function AvatarIdle.adds(s: State, body: Body): { [string]: CFrame }
 	local A = CFrame.Angles
@@ -139,22 +165,9 @@ function AvatarIdle.adds(s: State, body: Body): { [string]: CFrame }
 		Waist = A(-cold * 0.13 + shiver * 0.006, s.yaw * k * 0.22 - lean * 0.05 + shiver * 0.022, -roll * 1.35),
 		Neck = A(s.nod * k - cold * 0.14, s.yaw * k * 0.78 + shiver * 0.03, roll * 0.2),
 	}
+	AvatarIdle.legs(t, root, body)
 	for _, e in { -1, 1 } do
 		local side = if e < 0 then "Left" else "Right"
-		local to = toAnkle(root, e)
-		local d = math.min(to.Magnitude, long * 0.99999)
-		local a, b = body.thigh, body.shin
-		-- (The knee goes forward: -Z.)
-		local bend = math.pi - math.acos(math.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))
-		local lift = math.acos(math.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
-		-- The line from hip to ankle: swung fore and aft, then out to the side.
-		local out = math.atan2(to.X, math.sqrt(to.Y * to.Y + to.Z * to.Z))
-		local fore = math.atan2(-to.Z, -to.Y)
-		local hip = A(fore, 0, 0) * A(0, 0, out) * A(lift, 0, 0)
-		local knee = A(-bend, 0, 0)
-		t[side .. "Hip"] = hip
-		t[side .. "Knee"] = knee
-		t[side .. "Ankle"] = (root * hip * knee).Rotation:Inverse()
 		-- The arms hang straight down as the chest tips, a touch behind the move.
 		t[side .. "Shoulder"] = A(shiver * 0.02, 0, roll * 0.35 - s.leanV * k * 0.02)
 	end
