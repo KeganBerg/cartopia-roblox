@@ -171,7 +171,7 @@ end
 -- The player's own town from above, where nothing may hide a building.
 view = nil
 pcall(require(Client.TownCamera).setWalking, false)
-for _, h in if QUICK then {} else { "sunset", "night" } do
+for _, h in { "sunset", "night" } do
 	hour(h)
 	task.wait(10)
 	shoot("town from above " .. h)
