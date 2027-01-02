@@ -1045,13 +1045,14 @@ local function frozenFalls(list: { Piece }, x: number, top: number, z: number, y
 		for k = 0, n - 1 do
 			local u = -width / 2 + (k + 0.5) * width / n
 			local tall = high + 0.6 + 1.6 * hash(seed, k, side + 1)
-			sculpt(list, f, "Falls", if (k + seed) % 2 == 0 then "icefallA" else "icefallB", u, bottom + tall / 2, side * (1.9 + 0.5 * hash(seed, k, 2)), turned, width / n * 1.16, tall, 4.2, if k % 2 == 0 then "#d3effc" else "#b9e2f7", "Glacier", { t = 0.04 })
+			sculpt(list, f, "Falls", if (k + seed) % 2 == 0 then "icefallA" else "icefallB", u, bottom + tall / 2, side * (1.9 + 0.5 * hash(seed, k, 2)), turned, width / n * 1.16, tall, 4.2, if k % 2 == 0 then "#d3effc" else "#b9e2f7", "Glacier")
 		end
-		-- (The front layer: shorter runs that froze later, over the joins.)
+		-- (The front layer: shorter runs that froze later, over the joins. Solid, like the sheets:
+		-- see-through, their sunk tops were drawn in front.)
 		for k = 1, n - 1 do
 			local u = -width / 2 + k * width / n
 			local tall = high * (0.45 + 0.4 * hash(seed, k, side + 5))
-			sculpt(list, f, "Falls", if (k + seed) % 2 == 0 then "tongueB" else "tongueA", u, bottom + tall / 2, side * 2.1, turned, width / n * 0.9, tall, 5.4, "#e8f8ff", "Glacier", { t = 0.1 })
+			sculpt(list, f, "Falls", if (k + seed) % 2 == 0 then "tongueB" else "tongueA", u, bottom + tall / 2, side * 2.1, turned, width / n * 0.9, tall, 5.4, "#e8f8ff", "Glacier")
 		end
 		for k = 0, n * 2 - 1 do
 			local u = -width / 2 + (k + 0.5) * width / (n * 2)

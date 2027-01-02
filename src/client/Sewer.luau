@@ -871,7 +871,7 @@ local function heart(parent: Instance)
 		end
 	end
 	-- The floor: a drain running round the room under grates, a paved middle with its joints running
-	-- out from the lift, and puddles the flood left.
+	-- out from the lift.
 	local flat = CFrame.Angles(0, 0, HALF_PI)
 	local function disc(name: string, wide: number, top: number, colour: string, material: string)
 		part(parent, name, Vector3.new(0.3, wide * 2, wide * 2), base * CFrame.new(0, top - 0.15, 0) * flat, colour, material, Enum.PartType.Cylinder)
@@ -890,10 +890,6 @@ local function heart(parent: Instance)
 		local turn = base * CFrame.Angles(0, (k + 0.5) / 12 * math.pi * 2, 0)
 		local from, to = 7.4, R * 0.66 - 2.65
 		part(parent, "Joint", Vector3.new(0.3, 0.06, to - from), turn * CFrame.new(0, 0.12, (from + to) / 2), "#454944", "Slate")
-	end
-	for k, a in { 0.4, 1.7, 3.1, 4.5, 5.6 } do
-		local wide = 4 + (k * 1.7) % 3
-		part(parent, "Puddle", Vector3.new(0.06, wide, wide), base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.05, R * (if k % 2 == 0 then 0.78 else 0.8)) * flat, "#1d2b27", "Glass", Enum.PartType.Cylinder)
 	end
 	-- What floats in on a flood, left round the walls: oil drums, a tyre, fallen brick.
 	for k, a in { 0.95, 2.5, 4.05, 5.1 } do
