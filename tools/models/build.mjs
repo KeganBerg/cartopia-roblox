@@ -1809,10 +1809,12 @@ export function addAnimals(data) {
 }
 
 // The countryside's rocks, drifts, shrubs, grass and flowers (tools/models/props/nature.mjs, Roblox
-// only): each "nature:<name>:<role>" one mesh, placed and coloured by shared/Nature. A bare winter
-// tree is one model, "nature:<name>", its bark and the snow on it in their own colours. All in one
+// only): each "nature:<name>:<role>" one mesh, placed and coloured by shared/Nature. A tree
+// is one model, "nature:<name>", its bark, leaves and the snow on it in their own colours. All in one
 // pack, not a late one: server/Landscape plants the trees as soon as it builds the land.
-const TREE_ROLES = { bark: [0x6b / 255, 0x4a / 255, 0x38 / 255], snow: [0xf4 / 255, 0xf8 / 255, 0xfb / 255] }
+const TREE_ROLES = { bark: [0x6b / 255, 0x4a / 255, 0x38 / 255], snow: [0xf4 / 255, 0xf8 / 255, 0xfb / 255],
+  // (A tree in leaf's and a pine's: shared/Nature.TREE_BASE, repainted for the season by shared/PlantedTrees.)
+  core: [0x35 / 255, 0x62 / 255, 0x2a / 255], leaf: [0x5f / 255, 0x9a / 255, 0x3e / 255], shade: [0x46 / 255, 0x7a / 255, 0x31 / 255] }
 export function addNature(data) {
   const file = join(HERE, 'props/nature.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('nature:'))) return

@@ -616,7 +616,9 @@ return function(Films: any): { [string]: () -> any }
 					local x, z = s.x - X, s.z - Z
 					if x > -330 and x < 330 and z > -230 and z < 430 then
 						Films.sweep(Films.real(list, s.pieces, { x = x, y = s.y - Y, z = z, yaw = s.yaw or 0 }, function(p: any): boolean
-							return worth(p) and p.n ~= "Centre" and not string.find(p.n, "Zebra")
+							-- (The street names hang just where the second shot's camera rides.)
+							local named = p.n == "StreetSign" or p.n == "SignFrame" or p.n == "SignBracket" or p.n == "SignClamp"
+							return worth(p) and p.n ~= "Centre" and not named and not string.find(p.n, "Zebra")
 						end), PATH, 5.6)
 					end
 				end

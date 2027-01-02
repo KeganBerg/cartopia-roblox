@@ -21,6 +21,9 @@ local Animals: any = if roblox
 local Nature: any = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Nature"))
 	else (require :: any)("./Nature")
+local NatureFruit: any = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NatureFruit"))
+	else (require :: any)("./NatureFruit")
 
 export type Piece = {
 	n: string, -- name
@@ -1167,11 +1170,11 @@ local function tree(out: { Piece }, u: number, v: number, size: number, winter: 
 	local height = size * 1.5
 	townTree(out, "oak", u, 0, v, height, turn, "near")
 	if fruit and not winter then
-		-- (On the crown's surface: tree@1's leaves are a ball about 0.35 its height across, its
-		-- middle about 0.62 its height up.)
-		for k = 0, 3 do
-			local a = turn + k * 1.6
-			add(out, "Apple", "Ball", u + math.cos(a) * height * 0.3, height * (0.58 + (k % 2) * 0.08), v + math.sin(a) * height * 0.3, 0.9, 0.9, 0.9, "#d32f2f")
+		-- (On the crown's surface: where this very tree's clumps of leaves stand out, turned with it.)
+		local sc = height / TREE_H.oak
+		local cos, sin = math.cos(turn), math.sin(turn)
+		for _, at in NatureFruit[string.sub(Nature.planted("oak", Nature.sizeSalt(sc), nil), 8)] do
+			add(out, "Apple", "Ball", u + (at[1] * cos + at[3] * sin) * sc, at[2] * sc, v + (at[3] * cos - at[1] * sin) * sc, 0.9, 0.9, 0.9, "#d32f2f")
 		end
 	end
 end

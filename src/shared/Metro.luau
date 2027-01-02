@@ -306,7 +306,7 @@ end
 
 -- Towers this tall get a lobby (lifts, desk, seats) in the middle unit of their first street side.
 local LOBBY_FROM = 160
-type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }?, sets: { number }? }
+type Lot = { u: number, v: number, w: number, d: number, h: number, hex: string, seed: number, faces: { { number } }, lobby: boolean?, district: string?, garage: boolean?, nth: { number }?, row: { { any } }?, storeys: { number }?, sets: { number }?, list: { { any } }? }
 type Block = { i: number, j: number, u: number, v: number, park: boolean, square: boolean, arena: boolean, lots: { Lot }, district: string, inset: { number } }
 
 -- The city's parts of town, each with its own shopfronts and trades (shared/Storefront), paving,
@@ -933,7 +933,7 @@ local function relief(l: Lot, list: { { any } })
 		local still = fixed ~= nil or housed(l, m, list)
 		-- (Where the wall can't stand back, for the homes in it or the tower straight up over it, the
 		-- bays hang out instead: a little over the sidewalk, more over a plaza.)
-		local hang = if #l.faces == 4 then 7 else 3.4
+		local hang = (l :: any).hang or if #l.faces == 4 then 7 else 3.4 -- (l.hang: Highvale's narrower walks)
 		local hung: { [any]: boolean } = {}
 		local set = if math.min(m[3], m[4]) < 90 then 8 elseif hash(s, 201) < 0.5 then 10 else 13
 		-- Its sides on the street, and how far what stands on it keeps in from each.
@@ -1131,8 +1131,9 @@ local function masses(l: Lot): { { any } }
 	if l.garage then
 		return out -- (its decks are pieces: building())
 	end
-	if l.row then
-		return table.clone(l.row)
+	if l.row or l.list then
+		-- (list: Highvale's towers bring their own, shared/Downtown.)
+		return table.clone((l.row or l.list) :: { { any } })
 	end
 	local H, w, d = l.h, l.w, l.d
 	local r = hash(l.seed, 41)
@@ -1721,7 +1722,7 @@ end
 -- One of the game's own models on the city's streets: name (a Catalog model, or "car" for a
 -- traffic car picked by seed), at (u, v) in the city's frame, y over the street's top, turned turn
 -- from the city's frame; drawn within reach studs.
-export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number, knock: string? }
+export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number, knock: string?, slim: boolean? }
 
 -- Where the sidewalk's bands meet, from the block's middle: the lots' edge, the brick strip's
 -- inner edge, the kerb's inner edge (its outer edge is the street's, half - KERB).
@@ -2677,7 +2678,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 				-- A street tree in a little square of soil.
 				-- A steel grate round its foot, a little proud of the bricks.
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
-				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
+				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700, slim = true })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
 				local from = #out
 				if kit then
@@ -3302,7 +3303,7 @@ function Metro.props(): { { [string]: any } }
 	local out = {}
 	for _, q in list do
 		local x, z = Metro.toWorld(q.u, q.v)
-		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach, knock = q.knock, light = q.light })
+		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach, knock = q.knock, light = q.light, slim = q.slim })
 	end
 	return out
 end
@@ -3807,5 +3808,20 @@ function Metro.flats(): { { [string]: any } }
 	FLATS = out
 	return out
 end
+
+-- What Downtown Highvale (shared/Downtown) builds with too, so both cities' streets are made alike: its
+-- lots are in the same shape as a Lot here.
+Metro.kit = {
+	-- (Velora's own first: the painted ads go round in turn, so whoever asks first must not change them.)
+	rows = function(l: Lot)
+		blocks()
+		rowBuildings(l)
+	end,
+	relief = relief,
+	building = building,
+	coreRoof = coreRoof,
+	alleys = alleys,
+	alleyMouth = alleyMouth,
+}
 
 return Metro

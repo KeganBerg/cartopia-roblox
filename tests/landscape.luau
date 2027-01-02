@@ -470,7 +470,11 @@ return function(test)
 		-- any one crossing is far fewer: tests/metro's budget is the one per view.)
 		-- (5,400 since its 60 corners became shops of their own, 2027-01-01: the street's whole part count
 		-- rose 6% on a PC and 2% on a phone, tools/perf/citycensus.)
-		assert(parts < 5400, `{parts} pieces downtown`)
+		-- (6,500 since the low blocks are rows of separate buildings on paved, kerbed walks, 2027-01-02: the
+		-- street's whole part count rose 3% on a PC and 7% on a phone.)
+		-- (6,700 since the crossings' stripes run curb to curb, 2027-01-02. The new trees are four pieces
+		-- each in place of up to twenty five.)
+		assert(parts < 6700, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
@@ -506,7 +510,8 @@ return function(test)
 				end
 			end
 		end
-		assert(lanterns >= 40 and frames == lanterns * 4 and banners == lanterns, `{lanterns} lanterns, {frames} frames, {banners} banners`)
+		assert(lanterns >= 40 and frames == lanterns * 4 and banners == lanterns - 8, -- (the eight round the square's fountain hang none)
+			 `{lanterns} lanterns, {frames} frames, {banners} banners`)
 		local cars, trees = 0, 0
 		for _, q in Downtown.props(Landscape) do
 			if q.name == "car" then
@@ -516,6 +521,170 @@ return function(test)
 			end
 		end
 		assert(cars >= 10 and trees >= 30, `{cars} cars, {trees} trees`)
+	end)
+
+	test("landscape: Highvale's crossings line up: stripes, stop lines, yellow lines, curb plates and the brick strip", function()
+		local Downtown = require("../src/shared/Downtown")
+		local lines = Landscape.CITY_LINES
+		-- How far a place is from the nearest street's middle.
+		local function off(a: number): number
+			local best = math.huge
+			for _, l in lines do
+				best = math.min(best, math.abs(a - l))
+			end
+			return best
+		end
+		local stops, plates = 0, 0
+		for _, s in Downtown.spots(Landscape, "summer") do
+			local ends, stop, zebra = {}, {}, {}
+			for _, p in s.pieces do
+				if p.n == "StopLine" then
+					stops += 1
+					local alongU = p.w < p.d
+					table.insert(stop, { near = math.abs(if alongU then p.u else p.v) - math.min(p.w, p.d) / 2, inner = math.abs(if alongU then p.v else p.u) - math.max(p.w, p.d) / 2, outer = math.abs(if alongU then p.v else p.u) + math.max(p.w, p.d) / 2 })
+				elseif p.n == "Centre" then
+					table.insert(ends, { at = math.max(p.u, p.v) - math.max(p.w, p.d) / 2, half = math.abs(math.min(p.u, p.v)) + math.min(p.w, p.d) / 2 })
+				elseif p.n == "Zebra" then
+					table.insert(zebra, { mid = math.abs(if p.w > p.d then p.u else p.v), edge = math.abs(if p.w > p.d then p.v else p.u) + math.min(p.w, p.d) / 2, far = math.abs(if p.w > p.d then p.u else p.v) + math.max(p.w, p.d) / 2 })
+				elseif p.n == "TreeGrateRim" then
+					local d = math.min(off(s.x + p.u) + p.w / 2, off(s.z + p.v) + p.d / 2)
+					assert(d <= 22.2, `a tree grate {d} out runs over the edge of the bricks`)
+				elseif p.n == "LanternFoot" and off(s.x + p.u) < 24 or p.n == "LanternFoot" and off(s.z + p.v) < 24 then
+					local d = math.min(off(s.x + p.u), off(s.z + p.v))
+					assert(math.abs(d - Downtown.FURNITURE) < 0.01, `a lantern {d} from the street's middle`)
+				end
+			end
+			local widest = 0
+			for _, z in zebra do
+				widest = math.max(widest, z.edge)
+			end
+			for _, q in stop do
+				assert(math.abs(q.outer - widest) < 0.01, `a stop line ends at {q.outer}, the stripes at {widest}`)
+				assert(q.near > zebra[1].far + 0.5, "a stop line on the stripes")
+				for _, e in ends do
+					assert(math.abs(e.at - q.near) < 0.01 and q.inner >= 0.7 - 0.01, `the yellow lines end at {e.at}, the stop line starts at {q.near}`)
+				end
+			end
+			for _, p in s.pieces do
+				if p.n == "KerbPlate" then
+					plates += 1
+					assert(math.abs(math.max(math.abs(p.u), math.abs(p.v)) - zebra[1].mid) < 0.01, "a curb plate off its crossing")
+				end
+			end
+		end
+		assert(stops >= 60 and plates >= 100, `{stops} stop lines, {plates} plates`)
+	end)
+
+	test("landscape: no tree, lamp or parked thing stands in a Highvale shop's doorway, and the trees keep between the signs", function()
+		local Downtown = require("../src/shared/Downtown")
+		local doors = {}
+		for _, list in { Downtown.units(Landscape), Downtown.corners(Landscape) } do
+			for _, u in list do
+				table.insert(doors, u)
+			end
+		end
+		-- How far along the street from the nearest door it stands in front of.
+		local function toDoor(x: number, z: number): number
+			local best = math.huge
+			for _, u in doors do
+				local dx, dz = x - u.x, z - u.z
+				local along = dx * math.cos(u.yaw) - dz * math.sin(u.yaw)
+				local out = math.sqrt(math.max(0, dx * dx + dz * dz - along * along))
+				if out < 30 then
+					best = math.min(best, math.abs(along))
+				end
+			end
+			return best
+		end
+		local trees = 0
+		for _, q in Downtown.props(Landscape) do
+			if q.slim then
+				trees += 1
+				assert(toDoor(q.x, q.z) >= 4.5, `a tree {toDoor(q.x, q.z)} from the middle of a doorway at {q.x}, {q.z}`)
+			end
+		end
+		assert(trees >= 20, `{trees} street trees`)
+		for _, s in Downtown.spots(Landscape, "summer") do
+			for _, p in s.pieces do
+				if p.n == "LanternFoot" then
+					assert(toDoor(s.x + p.u, s.z + p.v) >= 4, `a lantern in a doorway at {s.x + p.u}, {s.z + p.v}`)
+				end
+			end
+		end
+	end)
+
+	test("landscape: nothing stands on the paths of Highvale Square", function()
+		local Downtown = require("../src/shared/Downtown")
+		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+		local trees = 0
+		for _, q in Downtown.props(Landscape) do
+			local u, v = math.abs(q.x - mid), math.abs(q.z - mid)
+			if u < 78 and v < 78 then
+				trees += 1
+				assert(math.min(u, v) > 8, `{q.name} on a path at {q.x}, {q.z}`)
+			end
+		end
+		assert(trees == 8, `{trees} trees in the square`)
+		-- The picnics and the flower patches: off the paths, and clear of the trees, each other and what
+		-- the quests stand on the lawn.
+		local taken: { { any } } = {}
+		for _, q in Downtown.props(Landscape) do
+			table.insert(taken, { q.x - mid, q.z - mid, 2, q.name })
+		end
+		for _, g in require("../src/shared/QuestProps").build("summer") do
+			table.insert(taken, { g.x - mid, g.z - mid, 3, g.id })
+		end
+		for _, set in { { Downtown.PICNICS, 5.9, "picnic" }, { Downtown.PATCHES, 4, "flowers" } } :: { { any } } do
+			for _, q in set[1] do
+				assert(math.min(math.abs(q[1]), math.abs(q[2])) > 6 + set[2], `{set[3]} on a path at {q[1]}, {q[2]}`)
+				assert(math.max(math.abs(q[1]), math.abs(q[2])) + set[2] < 77, `{set[3]} over the lawn's edge at {q[1]}, {q[2]}`)
+				for _, o in taken do
+					assert(math.sqrt((q[1] - o[1]) ^ 2 + (q[2] - o[2]) ^ 2) > set[2] + o[3], `{set[3]} at {q[1]}, {q[2]} on {o[4]}`)
+				end
+				table.insert(taken, { q[1], q[2], set[2], set[3] })
+			end
+		end
+	end)
+
+	test("landscape: Highvale's low blocks are rows of buildings, nothing hangs over the lanterns or stands twice", function()
+		local Downtown = require("../src/shared/Downtown")
+		local seen, kerbs, rows, signs = {}, 0, 0, {}
+		local reach = (Landscape.CITY_LINES[1] - Landscape.CITY_LINES[2]) / 2 - Downtown.FURNITURE -- (the lanterns' line, from a block's middle)
+		for _, s in Downtown.spots(Landscape, "winter") do
+			for _, p in s.pieces do
+				local key = `{p.n} {s.x + p.u} {p.y} {s.z + p.v} {p.w} {p.h} {p.d} {p.ry} {p.rx} {p.rz}`
+				if p.n == "Dumpster" or p.n == "Kerb" or p.n == "EscapeLanding" then
+					assert(not seen[key], `two of {key}`)
+					seen[key] = true
+				end
+				kerbs += if p.n == "Kerb" then 1 else 0
+				rows += if p.n == "RowCornice" then 1 else 0
+				if p.n == "StreetSign" then
+					signs[p.text] = true
+				elseif p.n == "Tower" and p.y - p.h / 2 < 30 then
+					local block = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+					local step = math.abs(Landscape.CITY_LINES[1] - Landscape.CITY_LINES[2])
+					for _, q in { { s.x + p.u, p.w }, { s.z + p.v, p.d } } do
+						local off = (q[1] - block) % step
+						off = if off > step / 2 then step - off else off
+						assert(off + q[2] / 2 + 3 < math.abs(reach), `{p.n} hangs over the lanterns at {s.x + p.u}, {s.z + p.v}`)
+					end
+				end
+				assert(p.art ~= "mural-greetings", "Velora's postcard in Highvale")
+			end
+		end
+		assert(kerbs == 64, `{kerbs} kerbs`)
+		assert(rows >= 60, `{rows} row buildings`)
+		for _, n in { "ORCHARD AVE", "CHAPEL AVE", "GRANARY AVE", "MEADOW ST", "BRIDGE ST", "HARVEST ST" } do
+			assert(signs[n], `no sign for {n}`)
+		end
+		-- (Its street names are its own, none of Velora's.)
+		local Metro = require("../src/shared/Metro")
+		for _, list in { Metro.AVENUES, Metro.STREETS } do
+			for _, n in list do
+				assert(not table.find(Downtown.AVENUES, n) and not table.find(Downtown.STREETS, n), `{n} is Velora's`)
+			end
+		end
 	end)
 
 	test("landscape: roads meet level: no ledge across the asphalt where one joins or crosses another", function()
