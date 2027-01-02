@@ -17,7 +17,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local LavaCards = require(script.Parent:WaitForChild("LavaCards")) :: any
 
 local Call = {}
-Call.W, Call.H = 440, 112
+Call.W, Call.H = 440, 92
 Call.SHOW_FOR = 14
 
 local HOT = Color3.fromHex("#ff9a4a")
@@ -36,14 +36,10 @@ end
 function Call.words(unix: number): string
 	local st = Eruption.state(unix)
 	if st.phase == "warn" then
-		return string.format("Erupts in 0:%02d", math.clamp(math.ceil(st.at - unix), 0, 59))
+		local _, _, left = LavaCards.free(unix)
+		return string.format("0:%02d   ", math.clamp(math.ceil(st.at - unix), 0, 59)) .. (if left == 0 then "Full" else `{left} place{if left == 1 then "" else "s"} left`)
 	end
 	return "Erupting now!"
-end
--- How many places there are on the Lava Run.
-function Call.places(unix: number): string
-	local _, _, n = LavaCards.free(unix)
-	return if n == 0 then "No places left" else `{n} place{if n == 1 then "" else "s"} left`
 end
 
 function Call.card(root: Instance, now: () -> number): Frame
@@ -62,7 +58,6 @@ function Call.card(root: Instance, now: () -> number): Frame
 	end
 	Ui.text({ Name = "Title", Text = "MOUNT EMBER", TextSize = 24, TextColor3 = HOT, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 15), Size = UDim2.new(1, -x - 116, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
 	local words = Ui.text({ Name = "When", Text = Call.words(now()), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 49), Size = UDim2.new(1, -x - 116, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
-	local left = Ui.text({ Name = "Places", Text = Call.places(now()), TextSize = 18, TextColor3 = HOT, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 76), Size = UDim2.new(1, -x - 116, 0, 24), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
 		close()
 		pcall(Sfx.click)
@@ -83,10 +78,6 @@ function Call.card(root: Instance, now: () -> number): Frame
 			local text = Call.words(unix)
 			if words.Text ~= text then
 				words.Text = text
-			end
-			local n = Call.places(unix)
-			if left.Text ~= n then
-				left.Text = n
 			end
 			task.wait(0.25)
 		end

@@ -62,7 +62,7 @@ end
 
 -- The start's card. now(): the server's clock. go: puts their name down.
 function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (), after: (() -> ())?)
-	local W, H = 640, 470
+	local W, H = 640, 452
 	local overlay, face = Puzzle.card(ctx, W, H)
 	Kit.title(face, Eruption.NAME, 12, 36)
 	local chip = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(300, 38), BackgroundColor3 = Color3.fromHex("#8f2a0e"), Parent = face }, { Ui.round(), Ui.stroke(2.5, INK) })
@@ -99,7 +99,7 @@ function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (),
 			end
 		end
 	end
-	Ui.text({ Name = "How", Text = "Drive to the Coast Road before the lava does. Dodge the shadows. Green light: that way skips a bend!", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(30, 340), Size = UDim2.new(1, -60, 0, 52), Parent = face })
+	Ui.text({ Name = "How", Text = "Beat the lava to the Coast Road!", TextSize = 24, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(30, 340), Size = UDim2.new(1, -60, 0, 32), Parent = face })
 	local closed = false
 	local function close()
 		if not closed then
@@ -124,7 +124,7 @@ function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (),
 		local words = `Erupts {LavaCards.when(wave)}`
 		if soon then
 			local go, left = LavaCards.free(now())
-			words = if go then `{left} place{if left == 1 then "" else "s"} left, goes in {LavaCards.clock(go - now())}` else `Full! Next eruption in {LavaCards.clock(Eruption.after(now()) - now())}`
+			words = if go then `{left} place{if left == 1 then "" else "s"} left   {LavaCards.clock(go - now())}` else `Full! Next {LavaCards.clock(Eruption.after(now()) - now())}`
 		end
 		clock.Text = words
 		chip.Size = UDim2.fromOffset(Ui.textWidth(words, 23) + 48, 38)
