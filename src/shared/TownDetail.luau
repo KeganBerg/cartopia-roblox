@@ -26,7 +26,7 @@ export type Box = {
 -- ("x" or "z", and its sign) and how steep (radians).
 export type Slope = { x: number, y: number, z: number, wide: number, run: number, thick: number, axis: string, sign: number, tilt: number }
 -- A piece to build: middle, size, colour and material. s: "Cyl" standing up, "CylX" / "CylZ" lying
--- along that axis, "Drop" a rounded mound or icicle. tilt: turned about the wall (awning stripes), as its slope. far: big enough to draw
+-- along that axis, "Drop" a rounded mound or icicle, "Smoke" curling up from there. tilt: turned about the wall (awning stripes), as its slope. far: big enough to draw
 -- from the town view too.
 export type Piece = {
 	x: number, y: number, z: number, w: number, h: number, d: number,
@@ -1451,6 +1451,30 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				local long = 0.7 + was * math.min(1.5, t.run * 0.35)
 				local wide = step * (if i == 1 or i == n then 1 else 1.5)
 				lay(-t.wide / 2 + 0.05 + step * (i - 0.5), band - long / 2, long, wide, 0.24, 0, "Drop")
+			end
+		end
+		-- A fire's lit indoors: smoke from each brick chimney.
+		for _, b in boxes do
+			local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+			if b.block and not b.pane and not b.vehicle and b.m == "Brick" and math.min(w, d) > 0.9 and math.max(w, d) < 2.8 and h >= 2.4 and b.y1 > 7 and b.y0 > 2 then
+				local x, z, top, open = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.y1, true
+				for _, o in boxes do
+					if o ~= b and not o.vehicle and o.x0 < b.x1 + 0.2 and o.x1 > b.x0 - 0.2 and o.z0 < b.z1 + 0.2 and o.z1 > b.z0 - 0.2 then
+						if o.pane and o.y0 < b.y1 and o.y1 > b.y0 then
+							open = false -- (A window on it: a bay, not a chimney.)
+						elseif not o.slope and o.x0 < x and o.x1 > x and o.z0 < z and o.z1 > z and o.y1 > b.y1 and o.y0 > b.y1 - 1 then
+							-- (Its cap and pot; anything bigger over it, and it's not one.)
+							if o.x1 - o.x0 > w + 1.2 or o.y1 > b.y1 + 3 then
+								open = false
+							else
+								top = math.max(top, o.y1)
+							end
+						end
+					end
+				end
+				if open then
+					add({ x = x, y = top, z = z, w = 0.7, h = 0.2, d = 0.7, c = "e9edf0", m = "Air", s = "Smoke", far = true })
+				end
 			end
 		end
 		-- Icicles, in little clusters here and there.

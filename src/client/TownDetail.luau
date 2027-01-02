@@ -114,6 +114,23 @@ template.BottomSurface = Enum.SurfaceType.Smooth
 local mound = Instance.new("SpecialMesh")
 mound.MeshType = Enum.MeshType.Sphere
 
+-- (A chimney's smoke: swells and thins out as it drifts off on the breeze.)
+local smoke = Instance.new("ParticleEmitter")
+smoke.Name = "ChimneySmoke"
+smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+smoke.Color = ColorSequence.new(Color3.fromHex("#eef1f4"), Color3.fromHex("#c3cbd2"))
+smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.62), NumberSequenceKeypoint.new(0.6, 0.85), NumberSequenceKeypoint.new(1, 1) })
+smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 3.6) })
+smoke.Lifetime = NumberRange.new(4, 5.5)
+smoke.Rate = 2.5
+smoke.Speed = NumberRange.new(1.6, 2.4)
+smoke.SpreadAngle = Vector2.new(6, 6)
+smoke.Acceleration = Vector3.new(0.45, 0.05, 0.2)
+smoke.EmissionDirection = Enum.NormalId.Top
+smoke.Rotation = NumberRange.new(0, 360)
+smoke.RotSpeed = NumberRange.new(-14, 14)
+smoke.LightInfluence = 1
+
 -- Which way a slope's downhill faces, as a turn about the vertical from +z.
 local function yaw(s: any): number
 	if s.axis == "z" then
@@ -143,6 +160,11 @@ function TownDetail.build(p: any, pivot: CFrame): Part
 	end
 	part.CFrame = pivot * cf
 	part.Color = Color3.fromHex(p.c)
+	if p.s == "Smoke" then
+		part.Transparency = 1
+		smoke:Clone().Parent = part
+		return part
+	end
 	part.Material = (Enum.Material :: any)[p.m]
 	return part
 end
@@ -323,7 +345,7 @@ function TownDetail.start()
 			local function pick(all: boolean): { any }
 				local out = {}
 				for _, p in plan do
-					if all or p.far then
+					if (all or p.far) and not (low and p.s == "Smoke") then
 						table.insert(out, p)
 					end
 				end

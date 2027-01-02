@@ -64,6 +64,8 @@ type Built = {
 	shown: boolean, -- the rooms are up (the block hidden, the panes see-through)
 	lights: { { part: BasePart, pane: BasePart, day: Color3, mat: Enum.Material, glow: Color3, lit: boolean } },
 	conns: { RBXScriptConnection },
+	spots: { any }, -- the rooms someone can be seen in (shared/WindowRooms.spots)
+	faces: { BasePart }, -- its panes, as the spots number them
 }
 
 -- A number for each pane and wall block, kept on it as a (local) attribute: the tables below are
@@ -444,12 +446,18 @@ local function build(body: BasePart, panes: { BasePart })
 	local use = Shape.usable(body.Size, list)
 	local model = Instance.new("Model")
 	model.Name = "Rooms"
-	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, reflect = {}, lights = {}, conns = {}, shown = false }
+	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, reflect = {}, lights = {}, conns = {}, shown = false, spots = {}, faces = {} }
 	for _, sp in spans do
 		for _, t in sp.f.twins do
 			if not table.find(b.hidden, t) then
 				table.insert(b.hidden, t)
 			end
+		end
+	end
+	if not Detail.low() and not dark and string.sub(kind, 1, 5) ~= "ruin:" and spans[1].f.id ~= "haunted" then
+		b.spots = Shape.spots(body.Size, list, pieces)
+		for _, sp in spans do
+			table.insert(b.faces, sp.pane)
 		end
 	end
 	for _, p in pieces do
@@ -599,6 +607,20 @@ local function build(body: BasePart, panes: { BasePart })
 			end
 		end))
 	end
+end
+
+-- The rooms up now that someone can be seen in, for client/WindowPeople: each with its wall block, its
+-- pane, and the rooms' own model (gone from the world once they're put away).
+function WindowRooms.spots(): { any }
+	local out = {}
+	for _, b in built do
+		if b.shown then
+			for _, s in b.spots do
+				table.insert(out, { spot = s, body = b.body, rooms = b.model, pane = b.faces[s.pane] })
+			end
+		end
+	end
+	return out
 end
 
 -- ---- Watching ---------------------------------------------------------------------------------
