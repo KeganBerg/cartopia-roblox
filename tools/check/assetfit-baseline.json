@@ -41,7 +41,7 @@
   },
   "city": {
     "floating": 0,
-    "zfight": 7,
+    "zfight": 2,
     "hidden": 0
   },
   "rooms": {
@@ -211,7 +211,7 @@
   },
   "windows": {
     "floating": 0,
-    "zfight": 1,
+    "zfight": 14,
     "hidden": 0
   },
   "breakaway": {

@@ -28,7 +28,7 @@ local function gather(t: any, depth: number)
 		end
 	end
 end
-for _, name in { "AuraTextures", "AvatarFaces", "IconImages", "WorldMapArt", "PlotMapArt", "CallCardLooks", "TrophyArt" } do
+for _, name in { "AuraTextures", "CityTextures", "AvatarFaces", "IconImages", "WorldMapArt", "PlotMapArt", "CallCardLooks", "TrophyArt" } do
 	gather(require(RS.Shared[name]) :: any, 0)
 end
 gather((require(RS.Shared.Models.Catalog) :: any).TEXTURES, 0)

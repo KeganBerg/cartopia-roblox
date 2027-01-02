@@ -87,7 +87,7 @@ end
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string?, knock: string? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string?, knock: string?, light: string? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -200,7 +200,7 @@ local function build(p: Prop, pool: { any }): Model?
 			-- (Only the trees' shadows read from the street; the small things' cost more than they show.)
 			d.CastShadow = p.name == "tree@1" or p.name == "pine@1"
 			if p.name == "prop:lamp" and d.Material == Enum.Material.Neon then
-				d:SetAttribute("Night", LAMP_NIGHT)
+				d:SetAttribute("Night", p.light or LAMP_NIGHT)
 				d:AddTag("Lantern")
 			end
 		end
