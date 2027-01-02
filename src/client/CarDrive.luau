@@ -27,6 +27,7 @@ local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Ice = require(ReplicatedStorage.Shared:WaitForChild("Ice")) :: any
 local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) :: any
 local SpeedFeel = require(ReplicatedStorage.Shared:WaitForChild("SpeedFeel"))
+local CarSignals = require(script.Parent:WaitForChild("CarSignals"))
 local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
 local DriverPose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
@@ -917,6 +918,8 @@ local function renderStep(dt: number)
 		local p = body.pivot
 		local at = here * CFrame.new(p)
 		local sway = body.sway
+		-- (Your brake lights: your foot on the brake, still rolling.)
+		CarSignals.brake(body.copy, throttleNow < -0.1 and state.speed > 1)
 		local upright = not carried and at.UpVector.Y > 0.99
 		Suspension.step(sway, dt, { ahead = state.accel, side = side, y = at.Y, speed = state.speed }, if upright then feel(at, sway.wheels) else nil)
 		local plane = at * Suspension.ground(sway)
