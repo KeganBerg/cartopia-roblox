@@ -127,12 +127,13 @@ Eruption.SHUT = 75 -- a climb begun just before would still be on it
 function Eruption.shut(unix: number): boolean
 	return unix - Eruption.next(unix) >= -Eruption.SHUT
 end
--- The next wave that can still be got ready for.
+-- The next wave that can still be got ready for: none whose cars are being put on the line (server/Eruption
+-- .called), or whoever asked just then would be stood in a taken box.
 Eruption.COUNT = 6 -- on the line, counting down
 function Eruption.nextWave(unix: number): (number, number)
 	local at = Eruption.next(unix)
 	for i, w in Eruption.WAVES do
-		if at + w - unix > Eruption.COUNT - 0.5 then
+		if at + w - unix > Eruption.COUNT + 0.5 then
 			return at + w, i
 		end
 	end
@@ -276,6 +277,53 @@ function Eruption.slot(i: number): (number, number)
 	local n = (i - 1) % Eruption.SLOTS
 	return B.front - B.apart * (n // 2), if n % 2 == 0 then -B.side else B.side
 end
+-- Who's down for which wave, as the server tells every screen: "go:cars:again" for each wave somebody's down
+-- for, `again` of the cars having had a go this eruption already (a first-timer can have their place).
+-- The first wave with a box for this player, and how many it has; nil if the eruption's full. And how many
+-- are left in all its waves.
+function Eruption.free(places: string, unix: number, firstTry: boolean): (number?, number, number)
+	local down: { [number]: number } = {}
+	for go, n, again in string.gmatch(places, "(%d+):(%d+):(%d+)") do
+		down[tonumber(go) :: number] = (tonumber(n) :: number) - (if firstTry then tonumber(again) :: number else 0)
+	end
+	local first = Eruption.nextWave(unix)
+	local go, here, left, all = first, nil :: number?, 0, 0
+	while go - first < 300 do
+		local n = math.max(0, Eruption.SLOTS - (down[math.floor(go + 0.5)] or 0))
+		if here == nil and n > 0 then
+			here, left = go, n
+		end
+		all += n
+		go = Eruption.nextWave(go)
+	end
+	return here, left, all
+end
+
+-- Where cars stand in the car park at the top, clear of its benches and tables and of each other: u across,
+-- v along (shared/Island.EMBER_PARK), facing the road down.
+Eruption.PARK = { { -5, -20 }, { -15.2, -20 }, { 5.4, -20 }, { -5, -1.5 }, { -15.2, -1.5 }, { 5.4, -1.5 }, { 8.5, 14.2 } }
+function Eruption.parking(i: number): (number, number, number, number, number)
+	local P = Island.EMBER_PARK
+	local at = Eruption.PARK[i]
+	local c, s = math.cos(P.yaw), math.sin(P.yaw)
+	return P.x + at[1] * c + at[2] * s, P.y, P.z - at[1] * s + at[2] * c, -s, -c
+end
+-- The one with the most room round it, with cars at `cars`.
+function Eruption.parkAt(cars: { { x: number, z: number } }): number
+	local best, room = 1, -1
+	for i in Eruption.PARK do
+		local x, _, z = Eruption.parking(i)
+		local near = 20
+		for _, c in cars do
+			near = math.min(near, math.sqrt((c.x - x) ^ 2 + (c.z - z) ^ 2))
+		end
+		if near > room + 0.01 then
+			best, room = i, near
+		end
+	end
+	return best
+end
+
 -- Whether d is where they wait, or the line.
 function Eruption.onGrid(d: number): boolean
 	local B = Eruption.BOX

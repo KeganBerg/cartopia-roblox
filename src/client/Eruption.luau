@@ -259,6 +259,7 @@ local function onEvent(e: any)
 		end
 	elseif e.op == "grid" then
 		down = nil
+		Cards.tried = Eruption.next(e.go)
 		Cards.close()
 		local d, u = Eruption.slot(e.slot)
 		-- (Its nose at the front of its box, however long it is.)

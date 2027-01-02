@@ -97,6 +97,23 @@ function Server.join(self: any, userId: number, now: number): (number?, number?,
 	end
 	return nil
 end
+-- Who's down for what, for every screen (shared/Eruption.free).
+function Server.places(self: any, now: number): string
+	local this = Eruption.next(now)
+	local waves: { [number]: { number } } = {}
+	for uid, go in self.down do
+		local w = waves[go] or { 0, 0 }
+		w[1] += 1
+		w[2] += if self.tried[uid] == this then 1 else 0
+		waves[go] = w
+	end
+	local out = {}
+	for go, w in waves do
+		table.insert(out, `{math.floor(go + 0.5)}:{w[1]}:{w[2]}`)
+	end
+	table.sort(out)
+	return table.concat(out, ",")
+end
 -- Caught: down for the next wave with room, if there's another this eruption.
 function Server.again(self: any, userId: number, now: number): number?
 	local go = Eruption.nextWave(now)
@@ -297,12 +314,36 @@ function Server.start(remotes: Instance, opts: any): any
 		return CFrame.lookAt(Vector3.new(x, y + 1, z), Vector3.new(x + dx, y + 1, z + dz))
 	end
 	-- The car park, in from the road: out of the lava's way.
-	local P = Island.EMBER_PARK
-	local spare = 0
-	local function safe(): CFrame
-		spare += 1
-		return CFrame.new(P.x, P.y + 1, P.z) * CFrame.Angles(0, P.yaw, 0) * CFrame.new(4 - spare % 2 * 9, 0, -14 + spare % 4 * 8)
+	-- Each car in a space of its own there (several come at once: the card's GO, or all caught together).
+	local given: { { x: number, z: number, t: number, uid: number } } = {}
+	local function safe(player: Player): CFrame
+		local cars: { { x: number, z: number } } = {}
+		for _, other in Players:GetPlayers() do
+			local c = other ~= player and carOf(other)
+			if c then
+				table.insert(cars, c)
+			end
+		end
+		for k = #given, 1, -1 do
+			if os.clock() - given[k].t > 4 or given[k].uid == player.UserId then
+				table.remove(given, k)
+			else
+				table.insert(cars, given[k])
+			end
+		end
+		local x, y, z, dx, dz = Eruption.parking(Eruption.parkAt(cars))
+		table.insert(given, { x = x, z = z, t = os.clock(), uid = player.UserId })
+		return CFrame.lookAt(Vector3.new(x, y + 1, z), Vector3.new(x + dx, y + 1, z + dz))
 	end
+	self.safe = safe
+	-- How it goes, in Roblox's own analytics (as server/FrameStats): "LavaRun" by what happened.
+	local function tell(player: Player, what: string)
+		task.spawn(pcall, function()
+			local key = (Enum.AnalyticsCustomFieldKeys :: any).CustomField01.Name
+			game:GetService("AnalyticsService"):LogCustomEvent(player, "LavaRun", 1, { [key] = what })
+		end)
+	end
+	self.tell = tell
 
 	local last: { [number]: number } = {}
 	event.OnServerEvent:Connect(function(player: Player, op: any, a: any, b: any)
@@ -340,7 +381,8 @@ function Server.start(remotes: Instance, opts: any): any
 		elseif op == "caught" and self.runs[uid] then
 			-- (Their own screen says so first: nobody claims it who isn't.)
 			self.runs[uid] = nil
-			opts.place(player, safe())
+			opts.place(player, safe(player))
+			tell(player, "caught")
 			event:FireClient(player, { op = "caught", go = self:again(uid, now) })
 		elseif op == "hot" and car and not self.runs[uid] then
 			-- Somebody else's car standing in its way: up to the car park, if the lava's near them.
@@ -348,7 +390,7 @@ function Server.start(remotes: Instance, opts: any): any
 			local d, _, off = Eruption.where(car.x, car.y, car.z)
 			if st.phase == "on" and off < 40 and car.driving then
 				local _ = d
-				opts.place(player, safe())
+				opts.place(player, safe(player))
 			end
 		end
 	end)
@@ -369,10 +411,17 @@ function Server.start(remotes: Instance, opts: any): any
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt: number)
 		acc += dt
-		if acc < 0.1 or (next(self.runs) == nil and next(self.down) == nil) then
+		if acc < 0.1 then
 			return
 		end
 		acc = 0
+		local places = if next(self.down) == nil then "" else self:places(workspace:GetServerTimeNow())
+		if board:GetAttribute("Places") ~= places then
+			board:SetAttribute("Places", places)
+		end
+		if next(self.runs) == nil and next(self.down) == nil then
+			return
+		end
 		local now = workspace:GetServerTimeNow()
 		for i, c in self:called(now) do
 			local player = Players:GetPlayerByUserId(c[1])
@@ -389,6 +438,7 @@ function Server.start(remotes: Instance, opts: any): any
 					self:begin(c[1], c[2], at.X, at.Z)
 					task.spawn(function()
 						if opts.place(player, at) then
+							tell(player, "raced")
 							event:FireClient(player, { op = "grid", go = c[2], slot = i })
 						else
 							self.runs[c[1]] = nil
@@ -412,6 +462,7 @@ function Server.start(remotes: Instance, opts: any): any
 				local ok, e = pcall(self.finish, self, r[1], player.DisplayName, r[3])
 				if ok then
 					show(player)
+					tell(player, string.lower(Eruption.MEDALS[e.medal] or "home"))
 					event:FireClient(player, e)
 					task.spawn(function()
 						pcall(refresh)
@@ -421,7 +472,8 @@ function Server.start(remotes: Instance, opts: any): any
 					event:FireClient(player, { op = "over", why = "warp" })
 				end
 			elseif r[2] == "caught" then
-				opts.place(player, safe())
+				opts.place(player, safe(player))
+				tell(player, "caught")
 				event:FireClient(player, { op = "caught", go = self:again(r[1], now) })
 			else
 				event:FireClient(player, { op = "over", why = r[2] })

@@ -3688,6 +3688,7 @@ do
 			end
 			local okL, lava = pcall((require(script.Eruption) :: any).start, remotes, lavaOpts)
 			if okL and lava then
+				;(require(script.Eruption) :: any).live = lava
 				local racing = GetIn.racing
 				GetIn.racing = function(player: Player): boolean
 					return racing(player) or lava:racing(player.UserId)
@@ -6780,6 +6781,14 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				spot = if Ember.calls(workspace:GetServerTimeNow()) then (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot("mountember") else nil
 				if not spot then
 					return nil, "no eruption"
+				end
+				-- (In a space of their own: the card comes up for everyone at once.)
+				local lavaRun = (require(script.Eruption) :: any).live
+				if lavaRun then
+					local cf = lavaRun.safe(player)
+					local p, way = cf.Position, cf.LookVector
+					spot = { x = p.X, y = spot.y, z = p.Z, dx = way.X, dz = way.Z }
+					lavaRun.tell(player, "go")
 				end
 			end
 			if not spot then

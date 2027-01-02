@@ -93,8 +93,23 @@ local function clock(t)
 end
 local BOARD = { EK.BOARD.w * 40, EK.BOARD.h * 40 }
 local FLAT = { lamp = { 520, 280 }, top = BOARD, topfri = BOARD, foot = BOARD, footnow = BOARD, paper = { EK.PAPER.w * 100, EK.PAPER.h * 100 } }
+local told = Instance.new("StringValue")
+told.Name = "LavaRunBoard"
+told.Parent = RS
+local function places(text)
+	told:SetAttribute("Places", text)
+end
 local DRAW = {
 	card = function(ctx)
+		Cards.runCard(ctx, { medal = 1, best = 0, gold = false }, clock(NOON - 42), function() end)
+	end,
+	-- (As the server tells it: one place left in the first wave; then none in any.)
+	cardlast = function(ctx)
+		places(`{NOON}:3:0`)
+		Cards.runCard(ctx, { medal = 1, best = 0, gold = false }, clock(NOON - 42), function() end)
+	end,
+	cardfull = function(ctx)
+		places(`{NOON}:4:0,{NOON + 120}:4:0,{NOON + 240}:4:0`)
 		Cards.runCard(ctx, { medal = 1, best = 0, gold = false }, clock(NOON - 42), function() end)
 	end,
 	cardcalm = function(ctx)

@@ -189,6 +189,63 @@ return function(test)
 		end
 		assert(s:join(99, t) == nil, "pushed a first-timer out")
 		assert(E.after(t) == NOON + 1800, "the next eruption's at half past")
+		-- (Asking just as a wave's cars are being put on the line: the wave after.)
+		local late = setmetatable({ down = {}, tried = {}, runs = {}, long = {} }, { __index = Server })
+		late:join(1, NOON - 30)
+		for k = 65, 1, -1 do
+			late:called(NOON - k / 10)
+			assert(late:join(2, NOON - k / 10) == NOON + E.WAVES[2], `into a taken box {k / 10} s before`)
+			late.down[2] = nil
+		end
+	end)
+
+	test("eruption: every screen counts the places left", function()
+		local s = setmetatable({ down = {}, tried = {}, runs = {}, long = {} }, { __index = Server })
+		local t = NOON - 30
+		local go, left, all = E.free(s:places(t), t, true)
+		assert(go == NOON and left == E.SLOTS and all == 3 * E.SLOTS, "not all free")
+		s:join(1, t)
+		go, left, all = E.free(s:places(t), t, true)
+		assert(go == NOON and left == E.SLOTS - 1 and all == 3 * E.SLOTS - 1, "one's gone")
+		for uid = 2, E.SLOTS do
+			s:join(uid, t)
+		end
+		go, left = E.free(s:places(t), t, true)
+		assert(go == NOON + E.WAVES[2] and left == E.SLOTS, "a full wave's still offered")
+		for uid = E.SLOTS + 1, 3 * E.SLOTS do
+			s:join(uid, t)
+		end
+		go, left, all = E.free(s:places(t), t, true)
+		assert(go == nil and left == 0 and all == 0, "full, and it doesn't say")
+		-- (A first-timer can have the place of somebody who's had a go; somebody else who has can't.)
+		s.tried[1] = NOON
+		assert(E.free(s:places(t), t, true) == NOON and E.free(s:places(t), t, false) == nil, "first-timers")
+	end)
+
+	test("eruption: each car in the car park has a space of its own, clear of what stands there", function()
+		local Ember = require("../src/shared/IslandEmber") :: any
+		local P = Island.EMBER_PARK
+		local cars = {}
+		for i = 1, #E.PARK do
+			local at = E.parkAt(cars)
+			local x, _, z = E.parking(at)
+			for _, c in cars do
+				assert(math.abs(c.u - E.PARK[at][1]) > 10.15 or math.abs(c.v - E.PARK[at][2]) > 15.6, `{i} cars in, two in one space`)
+			end
+			table.insert(cars, { x = x, z = z, u = E.PARK[at][1], v = E.PARK[at][2] })
+		end
+		for _, s in Ember.spots() do
+			if s.kind == "emberpark" then
+				for _, p in s.make() do
+					local long = math.max(p.w, p.d)
+					if p.y + p.h / 2 > P.y + 0.7 and p.y - p.h / 2 < P.y + 8 and long < 30 then
+						for _, c in cars do
+							assert(math.abs(p.u - c.u) > 4.6 + math.min(p.w, p.d) / 2 or math.abs(p.v - c.v) > 8.2 + math.min(p.w, p.d) / 2, `a {p.n} stands in the space at {c.u}, {c.v}`)
+						end
+					end
+				end
+			end
+		end
 	end)
 
 	test("eruption: a clean drive beats the lava; Gold takes boost and nerve; a tongue saves seconds", function()

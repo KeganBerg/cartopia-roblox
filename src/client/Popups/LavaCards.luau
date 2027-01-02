@@ -51,6 +51,15 @@ local function goalWords(i: number): string
 	return if i == 1 then "Escape" else `{Eruption.GOALS[i]} s ahead`
 end
 
+-- The first wave with a place for you, how many it has, and how many are left this eruption
+-- (shared/Eruption.free). tried: the eruption you last had a go in (client/Eruption).
+LavaCards.tried = nil :: number?
+function LavaCards.free(unix: number): (number?, number, number)
+	local board = game:GetService("ReplicatedStorage"):FindFirstChild("LavaRunBoard")
+	local places = board and board:GetAttribute("Places")
+	return Eruption.free(if type(places) == "string" then places else "", unix, LavaCards.tried ~= Eruption.next(unix))
+end
+
 -- The start's card. now(): the server's clock. go: puts their name down.
 function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (), after: (() -> ())?)
 	local W, H = 640, 470
@@ -105,13 +114,18 @@ function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (),
 	up = close
 	overlay.Destroying:Connect(close)
 	local soon = Eruption.nextWave(now()) - now() < 1500
-	Kit.buttons(face, H - 66, if soon then { { text = "Close", kind = "grey", go = close }, { text = "I'm in!", kind = "green", go = function()
+	local full = soon and LavaCards.free(now()) == nil
+	Kit.buttons(face, H - 66, if soon and not full then { { text = "Close", kind = "grey", go = close }, { text = "I'm in!", kind = "green", go = function()
 		close()
 		go()
 	end } } else { { text = "Close", kind = "green", go = close } }, 48)
 	local function count()
 		local wave = Eruption.nextWave(now())
-		local words = if soon then `Next wave in {LavaCards.clock(wave - now())}` else `Erupts {LavaCards.when(wave)}`
+		local words = `Erupts {LavaCards.when(wave)}`
+		if soon then
+			local go, left = LavaCards.free(now())
+			words = if go then `{left} place{if left == 1 then "" else "s"} left, goes in {LavaCards.clock(go - now())}` else `Full! Next eruption in {LavaCards.clock(Eruption.after(now()) - now())}`
+		end
 		clock.Text = words
 		chip.Size = UDim2.fromOffset(Ui.textWidth(words, 23) + 48, 38)
 	end
