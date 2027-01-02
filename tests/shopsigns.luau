@@ -186,4 +186,29 @@ return function(test)
 			end
 		end
 	end)
+
+	test("shop signs: the signs inside a shop are lettered inside their boards, OPEN among them", function()
+		local boards, left = 0, 0
+		for kind in Interiors.KINDS do
+			for _, w in { 23, 42 } do
+				local ok, pieces = pcall(Interiors.unit, kind, w, 777)
+				for _, p in if ok then pieces else {} do
+					if p.text then
+						local board, marks = ShopSigns.panel(p, 777)
+						assert(board or p.n ~= "OpenSign", `{kind}: OPEN isn't lettered`)
+						if board then
+							boards += 1
+							assert(board.text == nil, "both lettered and written on")
+							for _, q in marks do
+								assert(math.abs(q.x) + q.w / 2 <= p.w / 2 and math.abs(q.y) + q.h / 2 <= p.h / 2, `{kind}: {p.text} runs off its board`)
+							end
+						else
+							left += 1
+						end
+					end
+				end
+			end
+		end
+		assert(boards > left, `only {boards} boards lettered, {left} left as text`)
+	end)
 end

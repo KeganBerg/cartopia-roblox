@@ -1176,14 +1176,15 @@ function Storefront.ownSign(u: { kind: string, seed: number, w: number, district
 end
 
 -- A lot's shops in world space, for client/Interiors: the lot's middle (x, z), its frame's turn
--- yaw (u = its frame's x), the shops' floor y. Each: { x, y, z, yaw, w, kind, seed }.
+-- yaw (u = its frame's x), the shops' floor y. Each: { x, y, z, yaw, w, kind, seed, city (its inside
+-- signs are shared/ShopSigns') }.
 -- list: those shops (Storefront.corners) rather than the runs'.
 function Storefront.world(l: Lot, x: number, z: number, yaw: number, y: number, list: { Unit }?): { { [string]: any } }
 	local out = {}
 	local c, s = math.cos(yaw), math.sin(yaw)
 	for _, u in list or Storefront.units(l) do
 		local fu, fv = u.front[1], u.front[2]
-		table.insert(out, { x = x + fu * c + fv * s, y = y, z = z - fu * s + fv * c, yaw = yaw + u.theta, w = u.w, kind = u.kind, seed = u.seed, nth = u.nth, district = u.district, name = Storefront.name(u.kind, u.seed, u.nth) })
+		table.insert(out, { x = x + fu * c + fv * s, y = y, z = z - fu * s + fv * c, yaw = yaw + u.theta, w = u.w, kind = u.kind, seed = u.seed, nth = u.nth, district = u.district, name = Storefront.name(u.kind, u.seed, u.nth), city = true })
 	end
 	return out
 end

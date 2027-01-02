@@ -118,6 +118,65 @@ function ShopSigns.down(put: (any, number, number) -> (), word: string, a: numbe
 	end
 end
 
+-- A board inside a city shop (shared/Interiors' pieces with text) in the same raised letters: the
+-- board as it should be now, and what goes on its face, each { mesh?, n, x, y, w, h, d, out, c, m } from
+-- the board's middle as you read it (x to the right, `out` its middle's way off the face). Nil for a
+-- board that stays as text: a menu's small print, or a mark the letters haven't got.
+ShopSigns.PANEL_MOST = 26
+function ShopSigns.panel(p: any, seed: number): (any?, { any }?)
+	local text = string.upper(p.text)
+	local open = p.n == "OpenSign"
+	local font, look = "poppins", { c = p.tc or "#ffffff", m = "SmoothPlastic", d = 0.07, track = 0.06 }
+	local board = table.clone(p)
+	board.text = nil
+	if open then
+		-- Script in glass tube on a dark backing, a line of tube over it and under it.
+		text, font = "Open", "pacifico"
+		look = { c = pick({ "#ff3d7f", "#19d3f0", "#ffb01f", "#58e04a", "#ff5a36" }, seed, 81), m = "Neon", d = 0.08, track = 0 }
+		board.c, board.m = "#17171d", "SmoothPlastic"
+	end
+	local lines, letters = string.split(text, "\n"), 0
+	for _, l in lines do
+		for ch in string.gmatch(l, ".") do
+			local g = Letters[font][ch]
+			if not g then
+				return nil, nil
+			end
+			letters += if g[4] > 0 then 1 else 0
+		end
+	end
+	if letters == 0 or letters > ShopSigns.PANEL_MOST then
+		return nil, nil
+	end
+	local foot, top, widest = 0, 1, 0
+	for _, l in lines do
+		local a, b = ShopSigns.reach(font, l)
+		foot, top = math.min(foot, a), math.max(top, b)
+		widest = math.max(widest, ShopSigns.width(font, l, look.track))
+	end
+	-- (Clear of the board's edges all round, the lines half a capital apart.)
+	local step = top - foot + 0.5
+	local cap = math.min(p.h * (if open then 0.84 else 0.6) / (step * #lines - 0.5), p.w * 0.84 / widest)
+	local out: { any } = {}
+	for i, l in lines do
+		local y = ((#lines - 1) / 2 - (i - 1)) * step * cap - (top + foot) / 2 * cap
+		local x = -ShopSigns.width(font, l, look.track) / 2
+		for ch in string.gmatch(l, ".") do
+			local g = Letters[font][ch]
+			if g[4] > 0 then
+				table.insert(out, { n = "Letter", mesh = `letters:{font}:{string.byte(ch)}`, x = (x + g[2] + g[4] / 2) * cap, y = y + (g[3] + g[5] / 2) * cap, w = g[4] * cap, h = g[5] * cap, d = look.d, out = look.d / 2, c = look.c, m = look.m })
+			end
+			x += g[1] + look.track
+		end
+	end
+	if open then
+		for _, e in { -1, 1 } do
+			table.insert(out, { n = "Tube", x = 0, y = e * (p.h / 2 - 0.12), w = p.w - 0.3, h = 0.07, d = 0.07, out = 0.035, c = look.c, m = "Neon" })
+		end
+	end
+	return board, out
+end
+
 -- o: the front's put, box and sizes (Storefront.front).
 function ShopSigns.dress(o: any)
 	local seed, style, kind = o.seed, o.style, o.kind
