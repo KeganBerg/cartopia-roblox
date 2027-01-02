@@ -252,6 +252,8 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	local up = humanoid.HipHeight + root.Size.Y / 2
 	character:PivotTo(CFrame.new(cf.Position + Vector3.new(0, up + 0.1, 0)) * CFrame.Angles(0, turn + math.pi, 0))
 	m:SetAttribute("Door", "in")
+	-- (Where they sit in it: word of that reaches the others' screens later than the car does, client/OtherCars.)
+	m:SetAttribute("At", root.CFrame)
 	Drive.set(player, m)
 	riding[player] = if type(spec.uid) == "string" then spec.uid else nil
 	whenBuilt(player, character, car, m)

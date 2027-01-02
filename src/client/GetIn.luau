@@ -541,9 +541,16 @@ function GetIn.exit()
 		return
 	end
 	busy = true
+	-- (In it only just now: till it's the one that's drawn. Straight out again there was no car to be seen for a
+	-- moment: Studio, 2027-01-02.)
+	local since = os.clock()
+	while CarDrive.waiting() and driving() and os.clock() - since < 2 do
+		task.wait()
+	end
 	-- The car as it is, taken before the server takes it off the avatar.
 	local copy = snapshot()
 	local reveal: (() -> ())? = nil
+	local up = 0 -- when the copy was put up
 	local watch: RBXScriptConnection? = nil
 	local id = copy and copy:GetAttribute("Model")
 	local drawn = CarDrive.drawn()
@@ -559,6 +566,7 @@ function GetIn.exit()
 				lying = copy:GetPivot()
 			end)
 			local show = ready(copy)
+			up = os.clock()
 			local shown = false
 			local function appear()
 				if not shown then
@@ -586,12 +594,15 @@ function GetIn.exit()
 			local climb = CarDrive.climbOut()
 			if climb > 0 then
 				task.wait(climb)
-			elseif reveal and not CarDoor.isOpen() then
-				-- (Nothing to do but stand up: till the copy that stays behind is drawn, or the car blinks out.)
-				task.wait(CarDrive.DRAWN)
+			end
+			-- (And not till the copy that stays behind is drawn, or the car blinks out: the door can be open already.)
+			local rest = if reveal then CarDrive.DRAWN - (os.clock() - up) else 0
+			if rest > 0 then
+				task.wait(rest)
 			end
 		end
 	end
+	CarDrive.going()
 	local ok, good, at, uid = pcall(function()
 		return rem:InvokeServer("exit", { cf = lying })
 	end)

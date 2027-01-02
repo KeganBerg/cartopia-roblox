@@ -263,11 +263,18 @@ local function keepHidden()
 	end
 end
 
+-- Getting out of `going`: it's put away unseen whatever gets here first, the server's word, their move or the car's.
+-- (It was seen for a moment round the player standing beside it: Studio, 2027-01-02.)
+local going: Model? = nil
+local lastHere: CFrame? = nil
+local cars: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function dropBody()
 	if not body then
 		return
 	end
-	for _, d in body.hidden do
+	local stays = body.car ~= going and body.car.Parent == player.Character
+	for _, d in if stays then body.hidden else {} do
 		(d :: any).LocalTransparencyModifier = 0
 	end
 	for _, d in body.switched do
@@ -317,6 +324,24 @@ function CarDrive.over(gone: () -> (), model: Model?): () -> ()
 	end
 	over = go
 	return go
+end
+
+-- Their screen's asked the server to let them out.
+function CarDrive.going()
+	local character = player.Character
+	local real = character and character:FindFirstChild("Car")
+	going = if real and real:IsA("Model") then real else nil
+end
+
+-- Whether `car` is, or was, the one welded round this player.
+function CarDrive.mine(car: Instance): boolean
+	return cars[car] == true
+end
+
+-- The one they've just got in is still to be drawn (what stood there is what's to be seen), or they're still
+-- on their way into its seat.
+function CarDrive.waiting(): boolean
+	return sitting ~= nil or (body == nil and (over ~= nil or coming ~= nil))
 end
 
 -- (It isn't got in after all.)
@@ -628,6 +653,8 @@ local function begin()
 		return
 	end
 	active = true
+	going, lastHere = nil, nil
+	cars[car] = true
 	humanoid.AutoRotate = false
 	yaw = headingOf(root.CFrame)
 	state = CarFeel.new()
@@ -665,6 +692,13 @@ end
 -- (They stay in it after all.)
 function CarDrive.stayIn()
 	climbing, leavingFor = nil, nil
+	local real = going
+	going = nil
+	for _, d in if real and real.Parent and not body then real:GetDescendants() else {} do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = 0
+		end
+	end
 end
 
 function CarDrive.drawn(): Model?
@@ -903,6 +937,13 @@ end
 
 -- Each frame before drawing: the leaning body and the chase camera.
 local function renderStep(dt: number)
+	if going and not body then
+		if going.Parent then
+			CarDrive.show(going, false)
+		else
+			going = nil
+		end
+	end
 	if not active then
 		return
 	end
@@ -917,6 +958,11 @@ local function renderStep(dt: number)
 	if carried and CarDrive.hooks and CarDrive.hooks.at then
 		here = CarDrive.hooks.at(root) or here
 	end
+	-- (Stood beside it by the server before word that they're out of it is here: it stays where it is.)
+	if going and lastHere and (here.Position - lastHere.Position).Magnitude > math.max(3, (math.abs(state.speed) + 30) * dt * 1.5) then
+		here = lastHere
+	end
+	lastHere = here
 	if titleMount then
 		titleMount.CFrame = here
 	end

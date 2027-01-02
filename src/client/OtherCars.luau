@@ -73,6 +73,11 @@ type Car = {
 	ahead: number,
 	side: number,
 	look: Vector3?,
+	-- Where it's drawn while the avatar it goes by isn't there yet, or has gone from it already (see `place`).
+	pin: CFrame?,
+	from: Vector3, -- where the avatar was as the car came
+	age: number,
+	last: CFrame?,
 	stale: boolean, -- more of the car has arrived (its driver) since it was measured
 	added: RBXScriptConnection,
 }
@@ -83,7 +88,7 @@ type Loose = { parts: { BasePart }, rest: { CFrame }, welds: { WeldConstraint },
 local cars: { [Player]: Car } = {}
 
 -- Welds pieces back where they belong, wheels straight, so the car looks as the server built it.
-local function hold(l: Loose, root: BasePart)
+local function hold(l: Loose, root: BasePart, here: CFrame)
 	if not l.on then
 		return
 	end
@@ -94,7 +99,7 @@ local function hold(l: Loose, root: BasePart)
 		for i, rel in l.rest do
 			if l.parts[i].Parent then
 				table.insert(list, l.parts[i])
-				table.insert(cfs, root.CFrame * rel)
+				table.insert(cfs, here * rel)
 			end
 		end
 		workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
@@ -132,18 +137,30 @@ local function settle(c: Car)
 		c.wheels.on, c.shell.on = false, false
 		return
 	end
-	hold(c.shell, c.root)
+	local here = c.pin or c.root.CFrame
+	hold(c.shell, c.root, here)
 	if c.wheels.on then
-		hold(c.wheels, c.root)
+		hold(c.wheels, c.root, here)
 		if c.rig then
 			c.rig.last = nil
 		end
 	end
 end
 
+-- Where the avatar stands for a car whose pieces are where they are: their own place can get here well after the
+-- car does, and measured from there it was drawn beside itself. (server/GetIn says how its first piece is held.)
+local function carried(model: Model, root: BasePart): CFrame
+	local held, first = model:GetAttribute("Held"), model:FindFirstChild("1")
+	if typeof(held) == "CFrame" and first and first:IsA("BasePart") then
+		return first.CFrame * (held :: CFrame):Inverse()
+	end
+	return root.CFrame
+end
+
 local function setUp(model: Model, root: BasePart): Car
 	local id = model:GetAttribute("Model")
-	local frame = root.CFrame * FLIP
+	local here = carried(model, root)
+	local frame = here * FLIP
 	local rig = if type(id) == "string" then Wheels.rig(model, id, frame) else nil
 	local all: { BasePart } = {}
 	if rig then
@@ -164,6 +181,7 @@ local function setUp(model: Model, root: BasePart): Car
 			end
 		end
 	end
+	local driver = model:FindFirstChild("Driver")
 	local wheels: Loose = { parts = {}, rest = {}, welds = {}, on = false }
 	local shell: Loose = { parts = {}, rest = {}, welds = {}, on = false }
 	for i, p in all do
@@ -178,7 +196,13 @@ local function setUp(model: Model, root: BasePart): Car
 		-- (Something that moves on its own, not welded on, is left alone.)
 		if welded or l == wheels then
 			table.insert(l.parts, p)
-			table.insert(l.rest, root.CFrame:ToObjectSpace(p.CFrame))
+			local rel = here:ToObjectSpace(p.CFrame)
+			if driver and p:IsDescendantOf(driver) then
+				-- (The driver comes later, and is still held by the avatar, wherever that is.)
+				local held = root.CFrame:ToObjectSpace(p.CFrame)
+				rel = if held.Position.Magnitude < rel.Position.Magnitude then held else rel
+			end
+			table.insert(l.rest, rel)
 		end
 	end
 	local ray = RaycastParams.new()
@@ -201,6 +225,10 @@ local function setUp(model: Model, root: BasePart): Car
 		speed = 0,
 		ahead = 0,
 		side = 0,
+		pin = nil,
+		from = root.CFrame.Position,
+		age = 0,
+		last = nil,
 		stale = false,
 		added = model.DescendantAdded:Connect(function(d: Instance)
 			if d:IsA("WeldConstraint") or d:IsA("BasePart") then
@@ -232,9 +260,8 @@ end
 
 -- Puts a car's body on its springs for this frame. Returns where its wheels' ground is, from the
 -- root's place.
-local function ride(c: Car, root: BasePart, dt: number): CFrame
+local function ride(c: Car, root: BasePart, here: CFrame, dt: number): CFrame
 	local humanoid = (c.model.Parent :: Instance):FindFirstChildOfClass("Humanoid")
-	local here = root.CFrame
 	local foot = CFrame.new(0, -(root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2)), 0)
 	local at = here * foot
 	-- How hard it's pulling, ahead and round the bend, from how it's moving.
@@ -263,6 +290,33 @@ local function ride(c: Car, root: BasePart, dt: number): CFrame
 	return plane * foot:Inverse()
 end
 
+-- Where the avatar is, for the car round it. The server's move of somebody and the car they're given or got out
+-- of don't get here together: the car stood where they'd been standing for half a second as they got in, and went
+-- with them out onto the pavement as they got out (Studio, 2027-01-02). Till both are here the car stays put.
+local LATE = 1.5
+local LEAP = 3 -- studs, and more than 120 a second: nobody drives that fast
+local function place(c: Car, root: BasePart, dt: number): CFrame
+	local here = root.CFrame
+	c.age += dt
+	local out = c.model:GetAttribute("Door") == "out"
+	if c.pin then
+		local there = (here.Position - c.pin.Position).Magnitude < LEAP
+		local gone = (here.Position - c.from).Magnitude
+		-- (Or it has moved off from where it was: they drove away meanwhile.)
+		if there or (if out then c.age > LATE else gone > LEAP * 4 or (c.age > LATE and gone > 1)) then
+			c.pin = nil
+		end
+	elseif out and c.last then
+		local far = (here.Position - c.last.Position).Magnitude
+		if far > LEAP and far > 120 * dt then
+			c.pin, c.age = c.last, 0
+		end
+	end
+	here = c.pin or here
+	c.last = here
+	return here
+end
+
 local function step(dt: number)
 	if dt <= 0 then
 		return
@@ -286,11 +340,15 @@ local function step(dt: number)
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local c = cars[player]
 		local known: Model? = nil -- (the same car, measured again)
+		local pin, from, age, last = nil, nil, 0, nil
 		if c and (c.model ~= model or c.root ~= root or not c.model.Parent or c.stale) then
 			if c.model ~= model then
 				OtherBoarding.left(player, c.model)
 			end
 			known = if c.model == model then model else nil
+			if known then
+				pin, from, age, last = c.pin, c.from, c.age, c.last
+			end
 			forget(player)
 			c = nil
 		end
@@ -302,18 +360,22 @@ local function step(dt: number)
 		end
 		if not c then
 			if known ~= model then
-				OtherBoarding.arrive(player, character :: Model, root, model, (root.CFrame.Position - eye).Magnitude)
+				local at = model:GetAttribute("At")
+				pin = if typeof(at) == "CFrame" and model:GetAttribute("Door") == "in" and ((at :: CFrame).Position - root.CFrame.Position).Magnitude < 30 then at :: CFrame else nil
+				OtherBoarding.arrive(player, character :: Model, root, model, (root.CFrame.Position - eye).Magnitude, pin or root.CFrame)
 			end
 			-- Measured once, as the server welded it (straight wheels).
 			local made = setUp(model, root)
+			made.pin, made.from, made.age, made.last = pin, from or made.from, age, last
 			cars[player] = made
 			c = made
 		end
 		local car = c :: Car
-		local d = (root.CFrame.Position - eye).Magnitude
+		local here = place(car, root, dt)
+		local d = (here.Position - eye).Magnitude
 
 		-- How it's moving: smoothed so a jittery network update doesn't read as a slide.
-		local pos = root.CFrame.Position
+		local pos = here.Position
 		local prev = car.lastPos
 		car.lastPos = pos
 		if prev and (pos - prev).Magnitude < 60 then
@@ -325,14 +387,15 @@ local function step(dt: number)
 
 		-- Its body on its springs, close by.
 		local bodyNear = if low then BODY_NEAR_LOW else BODY_NEAR
-		local sprung = bodies < (if low then BODY_MAX_LOW else BODY_MAX) and d < (if car.shell.on then bodyNear * 1.2 else bodyNear) and #car.shell.parts <= MAX_PARTS
-		local stand = root.CFrame
+		-- (Not welded to them, either, while it isn't where they are.)
+		local sprung = (bodies < (if low then BODY_MAX_LOW else BODY_MAX) and d < (if car.shell.on then bodyNear * 1.2 else bodyNear) and #car.shell.parts <= MAX_PARTS) or car.pin ~= nil
+		local stand = here
 		if sprung then
 			bodies += 1
 			free(car.shell)
-			stand = ride(car, root, dt)
+			stand = ride(car, root, here, dt)
 		elseif car.shell.on then
-			hold(car.shell, root)
+			hold(car.shell, root, here)
 			car.speed, car.ahead, car.side = 0, 0, 0
 			car.sway = Suspension.new(car.sway.wheels)
 		end
@@ -341,6 +404,7 @@ local function step(dt: number)
 		if car.rig then
 			if d < near then
 				free(car.wheels)
+				car.rig.last = car.rig.last or stand * FLIP -- (put there from the first frame on)
 				Wheels.follow(car.rig, car.model, stand * FLIP, dt, if sprung then car.sway.lift else nil)
 			elseif d > near + FAR_EXTRA then
 				if car.wheels.on then
@@ -351,12 +415,12 @@ local function step(dt: number)
 			end
 		end
 
-		OtherBoarding.step(player, model, root, dt, d, car.vel.Magnitude, car.shell.on)
+		OtherBoarding.step(player, model, root, dt, d, car.vel.Magnitude, car.shell.on, here)
 
 		-- Drift: the angle between the nose and the way it's going.
 		local key = tostring(player.UserId)
 		local speed = car.vel.Magnitude
-		local nose = flat(root.CFrame.LookVector)
+		local nose = flat(here.LookVector)
 		local slip = 0
 		if speed > MIN_SPEED and nose.Magnitude > 0.1 then
 			local n = nose.Unit
@@ -377,10 +441,10 @@ local function step(dt: number)
 		else
 			DriftFx.other(key, root, 0, car.rig)
 		end
-		DustFx.other(key, root.CFrame, speed, d, car.rig)
-		SpeedWake.other(key, root.CFrame, car.vel, d, dt, root.Parent)
-		SnowTracks.car(key, car.rig, root.CFrame, d)
-		WetRoads.car(key, car.rig, root.CFrame, speed, d)
+		DustFx.other(key, here, speed, d, car.rig)
+		SpeedWake.other(key, here, car.vel, d, dt, root.Parent)
+		SnowTracks.car(key, car.rig, here, d)
+		WetRoads.car(key, car.rig, here, speed, d)
 		RainGlass.car(key, car.model, speed, d)
 	end
 	for player in cars do

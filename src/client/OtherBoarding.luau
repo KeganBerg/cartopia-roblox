@@ -53,7 +53,12 @@ local arrivals: { [Player]: Arrival } = {}
 -- Someone sliding out: a copy of them at the wheel, waiting there unseen from when the door starts to open.
 type Ghost = { model: Model, parts: { BasePart }, at: { CFrame }, base: CFrame, side: number, id: any, t: number, climb: Climb.Figure?, from: CFrame }
 
-local leaving: { [Player]: { car: Model, door: any, ghost: Ghost? } } = {}
+-- The car they leave, drawn by a copy of it while Roblox draws the real one anew: taken off its driver, its wheels,
+-- paint and load were missing for a moment (Studio, 2027-01-02). Put up unseen as the door starts to open.
+type Twin = { model: Model, parts: { BasePart }, real: { BasePart }, sunk: { [number]: boolean }, car: Model, door: any, t: number }
+local twins: { [Player]: Twin } = {}
+
+local leaving: { [Player]: { car: Model, door: any, ghost: Ghost?, twin: Twin? } } = {}
 local outs: { [Player]: { ghost: Ghost, character: Model, door: any, held: number } } = {}
 local stood: { [Player]: CFrame } = {} -- where each was last on foot
 -- The server moves someone getting in to the car's place, and that gets here before their new car does: where they
@@ -224,11 +229,97 @@ local function endOut(player: Player)
 	end
 end
 
+local SINK = CFrame.new(0, -1.5, 0) -- (windows exactly on windows flicker: client/CarDrive)
+
+local function twinOf(car: Model): Twin?
+	local real: { BasePart } = {}
+	local driver = car:FindFirstChild("Driver")
+	for _, d in car:GetDescendants() do
+		if d:IsA("BasePart") and not (driver and d:IsDescendantOf(driver)) then
+			table.insert(real, d)
+			d:SetAttribute("Twin", #real)
+		end
+	end
+	local ok, copy = pcall(function()
+		return car:Clone()
+	end)
+	for _, p in real do
+		p:SetAttribute("Twin", nil)
+	end
+	if not ok or not copy then
+		return nil
+	end
+	copy.Name = "LeavingCar"
+	local w: Twin = { model = copy, parts = table.create(#real), real = {}, sunk = {}, car = car, door = nil, t = 0 }
+	local rig = copy:FindFirstChild("Driver")
+	if rig then
+		rig:Destroy()
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			local n = d:GetAttribute("Twin")
+			d.Anchored = true
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			if type(n) == "number" then
+				table.insert(w.parts, d)
+				table.insert(w.real, real[n])
+				w.sunk[#w.parts] = d.Transparency > 0.05
+			end
+		end
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Light") or d:IsA("LayerCollector") or d:IsA("Highlight") then
+			d:Destroy()
+		end
+	end
+	CarDrive.show(copy, false)
+	copy.Parent = workspace
+	return w
+end
+
+-- Puts the copy where the car is (its windows down inside its doors, while it isn't the one to be seen).
+local function over(w: Twin, seen: boolean)
+	local cfs = table.create(#w.parts)
+	for i, p in w.real do
+		cfs[i] = (if w.sunk[i] and not seen then SINK else CFrame.identity) * p.CFrame
+	end
+	workspace:BulkMoveTo(w.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- The real car's drawn: it's the one to be seen again, its windows back up in it.
+local function untwin(player: Player)
+	local w = twins[player]
+	twins[player] = nil
+	if not w then
+		return
+	end
+	local ref = nil
+	for i in w.parts do
+		ref = ref or (if w.sunk[i] then nil else i)
+	end
+	if w.car.Parent and ref then
+		local was, now = w.parts[ref].CFrame, w.real[ref].CFrame
+		for i in w.sunk do
+			if w.sunk[i] and w.real[i].Parent then
+				w.real[i].CFrame = now * was:ToObjectSpace(w.parts[i].CFrame)
+			end
+		end
+		CarDrive.show(w.car, true)
+		if w.door then
+			CarDoor.rideOther(w.door, w.car)
+		end
+	end
+	putAway(w.model)
+end
+
 local function dropLeaving(player: Player)
 	local l = leaving[player]
 	leaving[player] = nil
 	if l and l.ghost then
 		putAway(l.ghost.model)
+	end
+	if l and l.twin then
+		putAway(l.twin.model)
 	end
 end
 
@@ -263,6 +354,13 @@ end
 function OtherBoarding.foot(player: Player, root: BasePart, dt: number)
 	if arrivals[player] then
 		finish(player, 0)
+	end
+	local w = twins[player]
+	if w then
+		w.t += dt
+		if w.t > DRAWN or not w.car.Parent then
+			untwin(player)
+		end
 	end
 	local o = outs[player]
 	local was, here = stood[player], root.CFrame
@@ -313,15 +411,16 @@ function OtherBoarding.foot(player: Player, root: BasePart, dt: number)
 	end
 end
 
--- They're in a car that wasn't here before, `d` studs from the camera.
-function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, car: Model, d: number)
+-- They're in a car that wasn't here before, `d` studs from the camera (`here`: where they'll sit).
+function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, car: Model, d: number, here: CFrame)
 	finish(player, 0)
 	endOut(player)
 	dropRest(player)
+	untwin(player)
 	local at = stood[player]
 	stood[player] = nil
 	local j = land(player, false)
-	if j and at and j.t < HELD and (at.Position - root.CFrame.Position).Magnitude < 3 then
+	if j and at and j.t < HELD and (at.Position - here.Position).Magnitude < 3 then
 		at = j.from
 	end
 	if j then
@@ -330,7 +429,7 @@ function OtherBoarding.arrive(player: Player, character: Model, root: BasePart, 
 			CarDrive.show(j.character, true) -- (The server's hidden them by now: this only lets go.)
 		end
 	end
-	if car:GetAttribute("Door") ~= "in" or not at or d > (if Detail.low() then NEAR_LOW else NEAR) or (at.Position - root.CFrame.Position).Magnitude > 30 then
+	if car:GetAttribute("Door") ~= "in" or not at or d > (if Detail.low() then NEAR_LOW else NEAR) or (at.Position - here.Position).Magnitude > 30 then
 		return
 	end
 	local f = folder()
@@ -394,7 +493,7 @@ end
 
 -- Each frame while they drive: after client/OtherCars has placed the car (`loose`: its body's placed by it,
 -- so whoever's in it can be moved too).
-function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: number, d: number, speed: number, loose: boolean)
+function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: number, d: number, speed: number, loose: boolean, here: CFrame)
 	-- Getting out: their screen has told the server so.
 	local l = leaving[player]
 	if car:GetAttribute("Door") == "out" then
@@ -415,13 +514,16 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 				driver = nil
 			end
 			leaving[player] = {
-				car = car, door = door,
-				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, root.CFrame * CFrame.Angles(0, math.pi, 0), car, root.Parent) else nil,
+				car = car, door = door, twin = twinOf(car),
+				ghost = if driver and not arrivals[player] then ghostOf(driver, if door then door.entry.side else 1, here * CFrame.Angles(0, math.pi, 0), car, root.Parent) else nil,
 			}
-		elseif l and l.car == car and l.ghost then
+		elseif l and l.car == car and l.twin then
+			over(l.twin, false)
+		end
+		if l and l.car == car and l.ghost then
 			-- (It rides along with them, till they've gone from the seat.)
 			local g = l.ghost
-			g.base = root.CFrame * CFrame.Angles(0, math.pi, 0)
+			g.base = here * CFrame.Angles(0, math.pi, 0)
 			slide(g, 0)
 			if not car:FindFirstChild("Driver") then
 				CarDrive.show(g.model, true)
@@ -468,7 +570,7 @@ function OtherBoarding.step(player: Player, car: Model, root: BasePart, dt: numb
 		if driver and loose and a.climb and rest > 0 then
 			Climb.move(a.climb, Climb.base(a.climb), a.sitting)
 		elseif driver and loose and rest > 0 then
-			local base = root.CFrame * CFrame.Angles(0, math.pi, 0)
+			local base = here * CFrame.Angles(0, math.pi, 0)
 			local from = CarDoor.way(rest, a.sitting, a.car:GetAttribute("Model"), if a.door then a.door.entry.side else 1)
 			local parts: { BasePart }, cfs: { CFrame } = {}, {}
 			for _, p in driver:GetDescendants() do
@@ -518,7 +620,7 @@ local function came(car: Instance)
 	end
 	local owner = car:GetAttribute("Owner")
 	local me = Players.LocalPlayer
-	if me and owner == me.UserId then
+	if CarDrive.mine(car) or (me and owner == me.UserId) then
 		car:Destroy()
 		return
 	end
@@ -536,6 +638,26 @@ function OtherBoarding.left(player: Player, car: Model)
 	leaving[player] = nil
 	if l and l.door then
 		CarDoor.shutOther(l.door, 0.5)
+	end
+	if l and l.twin then
+		local w = l.twin
+		if l.car == car and car.Parent == folder() and car.Parent then
+			over(w, true)
+			w.door = l.door
+			if l.door then
+				CarDoor.rideOther(l.door, w.model)
+			end
+			CarDrive.show(w.model, true)
+			CarDrive.show(car, false)
+			for i, p in w.real do
+				if w.sunk[i] then
+					p.CFrame = SINK * p.CFrame
+				end
+			end
+			twins[player] = w
+		else
+			putAway(w.model)
+		end
 	end
 	if l and l.ghost then
 		local character = player.Character
@@ -556,6 +678,7 @@ end
 function OtherBoarding.forget(player: Player)
 	finish(player, 0)
 	endOut(player)
+	untwin(player)
 	dropLeaving(player)
 	dropRest(player)
 	land(player, true)

@@ -73,7 +73,7 @@ _G.carAdded = {
 		return { Disconnect = function() end }
 	end,
 }
-for _, name in { "CarDrive", "CarDoor", "GetIn" } do
+for _, name in { "CarDrive", "CarDoor", "GetIn", "OtherBoarding" } do
 	local module = Client[name]
 	module.Source = string.gsub(string.gsub(module.Source, ":Destroy%(%)", ".Parent = nil"), "copy%.PrimaryPart = nil", "")
 	module.Source = string.gsub(module.Source, "UserInputService%.MouseBehavior == Enum", "nil == Enum")
@@ -100,6 +100,7 @@ end
 local players = game:GetService("Players")
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
+player.UserId = 3
 player.Parent = players
 players.LocalPlayer = player
 local character = Instance.new("Model")
@@ -232,12 +233,24 @@ local function sitter(id, at, scale)
 	return rig
 end
 local WHEELS = emu.require(RS.Shared.Models.Catalog).WHEELS
+local OtherBoarding = emu.require(Client.OtherBoarding)
+local LeftCars = Instance.new("Folder")
+LeftCars.Name = "LeftCars"
+LeftCars.Parent = game.Workspace
+-- Getting out, the server's news comes in any order.
+local ORDERS = { "all at once", "their move first", "the car first", "that they're out first" }
+local turnOut = 0
 local ids = string.split(process.args[2] or "civic,stallion", ",")
 for _, id in ids do
 	Builder.loadDoor(id)
 	local hasDoor, climb = CarDoor.has(id), Climb.of(id)
 	assert(CarDoor.ready(id) or not hasDoor and climb, `{id}'s door isn't in`)
-	for _, slow in { { 0.05, 0 }, { 0.3, 0 }, { 0.05, 0.6 }, { 0.05, 0, 0.2 }, { 0.05, 0, 0.7 }, { 0.05, 0, 1.3 } } do
+	for nth, slow in { { 0.05, 0 }, { 0.3, 0 }, { 0.05, 0.6 }, { 0.05, 0, 0.2 }, { 0.05, 0, 0.7 }, { 0.05, 0, 1.3 } } do
+		-- (One of them alone, to run them side by side: CASE=1 to 6.)
+		if process.env.CASE and tonumber(process.env.CASE) ~= nth then
+			continue
+		end
+		turnOut = nth
 		local answer, late, driver = slow[1], slow[2], slow[3]
 		local how = `{id}, answer after {answer} s, its parts {late} s later{if driver then `, its driver after {driver} s` else ""}`
 		local function build()
@@ -259,10 +272,32 @@ for _, id in ids do
 			Emu.task.wait(answer)
 			if op == "exit" then
 				local car = character:FindFirstChild("Car")
-				if car then
-					car.Parent = nil
+				turnOut += 1
+				local order = ORDERS[turnOut % #ORDERS + 1]
+				local beside = CFrame.new(7, 3, 0) * CFrame.Angles(0, math.pi, 0)
+				local function leave()
+					car.Parent = LeftCars
+					local ok, err = pcall(OtherBoarding._came, car)
+					if not ok then
+						print("  came:", err)
+					end
+				end
+				if order == "their move first" then
+					stand(beside)
+					Emu.task.wait(0.1)
+					leave()
+				elseif order == "the car first" then
+					leave()
+					Emu.task.wait(0.1)
+				elseif order == "that they're out first" then
+					player:SetAttribute("Driving", nil)
+					Emu.task.wait(0.1)
+					leave()
+				else
+					leave()
 				end
 				player:SetAttribute("Driving", nil)
+				stand(beside)
 				return true, ground, "own"
 			end
 			stand(ground * CFrame.new(0, 3.1, 0) * CFrame.Angles(0, math.pi, 0))
@@ -314,6 +349,7 @@ for _, id in ids do
 		local phase = "standing"
 		local empty, copies = 0, {}
 		local wheel, rose = nil, 0
+		local stoodAt = nil
 		local hip, leap, climbed = nil, 0, {} -- how they go over its side: the furthest from their seat, by phase
 		local function fault(what)
 			local k = `{phase}: {what}`
@@ -365,6 +401,17 @@ for _, id in ids do
 				hip = p
 			else
 				hip = nil
+			end
+			-- (Nor does it go anywhere as they get out.)
+			local drawn = string.find(phase, "getting out") and CarDrive.drawn()
+			if drawn and drawn:FindFirstChild(tostring(WHEELS[id][1])) then
+				local w = drawn[tostring(WHEELS[id][1])].CFrame.Position
+				if stoodAt and (w - stoodAt).Magnitude > 1 then
+					fault("the car went with them")
+				end
+				stoodAt = stoodAt or w
+			else
+				stoodAt = nil
 			end
 			-- (Its pieces stand over the shut side for a moment before it swings.)
 			opened = if CarDoor.isOpen() then opened or clock else nil
@@ -437,6 +484,31 @@ for _, id in ids do
 			wheel = nil
 			assert(#game.Workspace.ParkedCar:GetChildren() == 0, `{how}: the old car's still standing`)
 		end
+		-- (In and straight out again.)
+		run(3, "getting out before a hop", function()
+			GetIn.exit()
+		end)
+		do
+			local parked = game.Workspace.ParkedCar:FindFirstChild("own")
+			stand(CFrame.new(6, 3, 0))
+			beside = parked
+			run(1, "standing by it")
+			run(5, "a hop in and out", function()
+				beside = nil
+				GetIn.enter("own", parked)
+				GetIn.exit()
+			end)
+			parked = game.Workspace.ParkedCar:FindFirstChild("own")
+			assert(parked and not CarDrive.isActive(), `{how}: after a hop it isn't parked`)
+			stand(CFrame.new(6, 3, 0))
+			beside = parked
+			run(1, "standing by it")
+			run(4, "back in after a hop", function()
+				beside = nil
+				GetIn.enter("own", parked)
+			end)
+			assert(CarDrive.drawn(), `{how}: after a hop the car isn't driven`)
+		end
 		-- (A driver who's there before the car is drawn is in it from the first.)
 		if driver and driver < 1 and empty > 0 then
 			fault(`nobody in or by the car, {empty} frames`)
@@ -460,8 +532,8 @@ for _, id in ids do
 		for _ in copies do
 			n += 1
 		end
-		if n > 3 then
-			fault(`the car was made {n} times over in 3 drives`)
+		if n > 5 then
+			fault(`the car was made {n} times over in 5 drives`)
 		end
 		if driver then
 			assert(CarDrive.drawn():FindFirstChild("Driver"), `{how}: nobody's at the wheel`)
