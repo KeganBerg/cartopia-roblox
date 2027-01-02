@@ -1461,6 +1461,8 @@ local function syncCrewChat(player: Player)
 	-- (The store didn't answer: they stay in the channel they're in.)
 	if player.Parent and okId and okCrew then
 		crewChat:set(player.UserId, if c then c.id else nil, if c then c.tag else nil)
+		;(QuestHooks :: any).crewTags:show(player, c, (QuestHooks :: any).hq:title(player.UserId))
+		;(QuestHooks :: any).crewTags:sync(player.UserId, c)
 		tellInvites(player, c ~= nil)
 		-- (Crew Row: their headquarters takes a warehouse while one of them is here.)
 		local row = (QuestHooks :: any).crewRow
@@ -1718,8 +1720,40 @@ homes:start()
 		end
 		return nil
 	end,
+	-- The Rooftop's car, in their crew's colours, once the game has its model.
+	car = function(userId: number, model: string, crewId: string): boolean
+		local def = (require(Game.data) :: any).carDef(model)
+		if not def or def.parked or not towns:isOpen(userId) then
+			return false
+		end
+		local c = crews:crew(crewId)
+		towns:_with(userId, function(st: any)
+			local cars = table.clone(st.cars or {})
+			local uid = "h" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+			local car: any = { uid = uid, model = model, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } }
+			if c then
+				car = (require(ReplicatedStorage.Shared.CrewPaint) :: any).put(car, c)
+			end
+			table.insert(cars, car)
+			require(Game.store).useGame.setState({ cars = cars })
+			st.toast(`🚗 New car: {def.name}!`)
+		end)
+		return true
+	end,
 })
 Boosts.KNOWS.hq = (require(script.HQDesk) :: any).KNOWS
+-- A crew's tag over its members' heads, and its colours on their cars (server/CrewTags).
+;(QuestHooks :: any).crewTags = (require(script.CrewTags) :: any).new({
+	towns = towns,
+	store = require(Game.store),
+	save = function(userId: number)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			push(player)
+		end
+		task.spawn(saveId, userId)
+	end,
+})
 -- Crew Row in Velora (server/CrewRow): the crews' warehouses, and hanging out in them.
 ;(QuestHooks :: any).crewRow = (require(script.CrewRow) :: any).new({
 	hq = (QuestHooks :: any).hq.deps.hq,
@@ -2203,9 +2237,11 @@ local function joinPlayer(player: Player)
 		player:SetAttribute("NeedsPlot", true)
 	end
 	spawnAt(player)
-	player.CharacterAdded:Connect(function()
+	player.CharacterAdded:Connect(function(character)
 		task.wait()
 		spawnAt(player)
+		character:WaitForChild("Head", 10)
+		pcall((QuestHooks :: any).crewTags.again, (QuestHooks :: any).crewTags, player)
 	end)
 end
 Players.PlayerAdded:Connect(function(player)
@@ -2266,6 +2302,7 @@ Players.PlayerRemoving:Connect(function(player)
 	if homes then
 		homes:forget(player.UserId)
 		;(QuestHooks :: any).hq:forget(player.UserId)
+		;(QuestHooks :: any).crewTags:forget(player.UserId)
 	end
 	policies:forget(player.UserId)
 	if views[player] then
@@ -2374,10 +2411,15 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	end
 	local collecting = name == "collectAll" or name == "tapBuilding"
 	local coinsBefore = if collecting then (towns.states[player.UserId] or {}).coins else nil
+	local carsBefore = (towns.states[player.UserId] or {}).cars
 	local ran, result = pcall(towns.run, towns, player.UserId, name, table.unpack(args, 1, args.n))
 	if not ran then
 		warn(`[Cartopia] {player.Name} {name}: {result}`)
 		return false, "error"
+	end
+	-- (A car in crew colours that's had work done: shared/CrewPaint.after.)
+	if carsBefore and carsBefore ~= (towns.states[player.UserId] or {}).cars then
+		pcall((QuestHooks :: any).crewTags.after, (QuestHooks :: any).crewTags, player.UserId, carsBefore)
 	end
 	-- Collecting from businesses counts for the events (shared/EventDefs).
 	if collecting and (QuestHooks :: any).events and type(coinsBefore) == "number" and ((towns.states[player.UserId] or {}).coins or 0) > coinsBefore then
@@ -7606,6 +7648,14 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			local page, no = (QuestHooks :: any).hq:handle(player.UserId, op, arg)
 			push(player)
 			return page, no
+		elseif op == "crewPaint" and type(arg) == "table" then
+			-- Crew colours on one of their cars, or off it (the garage's Paint tab).
+			local mine, no = crews:mine(player.UserId)
+			if no or tradeLock[player.UserId] then
+				return nil, no or "try again"
+			end
+			local done, why = (QuestHooks :: any).crewTags:dress(player.UserId, mine and mine.crew, arg.uid, arg.on == true)
+			return if done then true else nil, why
 		elseif op == "hqGo" then
 			-- GO IN: to their own crew's headquarters on Crew Row (server/CrewRow).
 			local mine, no = crews:mine(player.UserId)

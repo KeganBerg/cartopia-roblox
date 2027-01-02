@@ -325,8 +325,17 @@ local function hang(o: Open, car: Model): boolean
 			table.insert(names, `{bit.name}/{bit.k}`)
 		end
 	end
+	-- (The crew's emblem on it, shared/Models/Trim, swings with the door.)
+	local badge: BasePart? = nil
+	for _, p in car:GetChildren() do
+		if p.Name == "CrewBadge" and p:IsA("BasePart") and p:GetAttribute("Side") == o.entry.side then
+			badge = p
+		end
+	end
+	local emblem = badge and badge:FindFirstChildOfClass("Decal")
+	table.insert(names, if emblem then emblem.Texture else "")
 	local key = table.concat(names, " ")
-	local same = o.key == key and #o.door == #plan.door and #o.shell == #plan.shell
+	local same = o.key == key and #o.door == #plan.door + (if badge then 1 else 0) and #o.shell == #plan.shell
 	for _, pair in { { plan.door, o.door }, { plan.shell, o.shell } } :: { any } do
 		for i, bit in pair[1] do
 			same = same and alike(pair[2][i].part, bit.from)
@@ -369,6 +378,21 @@ local function hang(o: Open, car: Model): boolean
 		for _, m in built do
 			m:Destroy()
 		end
+		if badge then
+			local part = badge:Clone()
+			part.Anchored = true
+			for _, d in part:GetChildren() do
+				if not d:IsA("Decal") then
+					d:Destroy()
+				end
+			end
+			local base = plan.ref.CFrame * turned(at(plan.refSpec), plan.ref):Inverse()
+			part.Parent = o.folder
+			table.insert(o.door, { part = part, at = base:ToObjectSpace(badge.CFrame), from = nil, shade = false, tiles = part:GetChildren() :: any })
+		end
+	end
+	if badge then
+		table.insert(plan.hide, badge)
 	end
 	o.car, o.ref, o.refAt, o.size = car, plan.ref, turned(at(plan.refSpec), plan.ref), size
 	for _, p in plan.hide do

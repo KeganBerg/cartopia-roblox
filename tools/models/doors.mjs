@@ -174,6 +174,25 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   return { side, view, lower, upper, inLow, inHigh, d0, d1, sill, belt, open }
 }
 
+// Where a round badge lies flat on the door (a crew's emblem, shared/Models/Trim): its middle on the
+// paint, how the paint leans there (out = x + ny * up + nz * forward) and the badge's half width. As
+// big as the door allows, smaller where its side is too curved to lie on.
+export function badgeOn(out, d0, d1, sill, belt) {
+  const y = (sill + belt) / 2 + (belt - sill) * 0.02, z = (d0 + d1) / 2
+  for (let r = Math.min((belt - sill) * 0.4, (d0 - d1) * 0.36, 0.1); r >= 0.045; r -= 0.005) {
+    const at = []
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (i * i + j * j <= 36) at.push([(i / 6) * r, (j / 6) * r, out(z + (j / 6) * r, y + (i / 6) * r)])
+    if (at.some((p) => p[2] < 0)) continue
+    // (The spots are even about the middle, so each slope stands alone.)
+    const n = at.length, mean = at.reduce((s, p) => s + p[2], 0) / n
+    const uu = at.reduce((s, p) => s + p[0] * p[0], 0), vv = at.reduce((s, p) => s + p[1] * p[1], 0)
+    const ny = at.reduce((s, p) => s + p[0] * p[2], 0) / uu, nz = at.reduce((s, p) => s + p[1] * p[2], 0) / vv
+    const off = at.map((p) => p[2] - mean - ny * p[0] - nz * p[1]), high = Math.max(...off), low = Math.min(...off)
+    if (high - low <= 0.013 || r - 0.005 < 0.045) return high - low <= 0.03 ? { x: mean + high + 0.0015, y, z, ny, nz, r } : null
+  }
+  return null
+}
+
 // A polygon parted by a line: what lies on the wanted side, and the rest.
 function part(poly, dist) {
   const d = poly.map(dist), yes = [], no = []
@@ -380,7 +399,7 @@ export function cutDoors(data, only) {
       })
     }
     if (pdoor.length) data.models.push({ id: `door:${car}:panels`, kind: 'piece', pieces: pdoor, paint: pdoor.map((_, k) => k) }, { id: `shell:${car}:panels`, kind: 'piece', pieces: pshell, paint: pshell.map((_, k) => k) })
-    data.doorsOf[car] = { open: d.open, height: (d.upper ? d.upper[2][1] : d.belt) - d.sill, panels: pdoor.length ? panels : null, side, hinge: [side * (Math.max(d.inLow + 0.03, d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2)) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
+    data.doorsOf[car] = { badge: badgeOn(d.view.skin, d.d0, d.d1, d.sill, d.belt), open: d.open, height: (d.upper ? d.upper[2][1] : d.belt) - d.sill, panels: pdoor.length ? panels : null, side, hinge: [side * (Math.max(d.inLow + 0.03, d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2)) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
   }
   return data
 }

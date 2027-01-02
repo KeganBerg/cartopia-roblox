@@ -3,7 +3,8 @@
 -- the headquarters, shared/CrewHQ the rules). Coins leave the player's town here, prizes come in.
 --
 -- A player's own part is saved inside the record's boosts table, under "hq" (as server/Homes' is):
---   got    { ["1"] = true }: the level prizes they've had, once ever in any crew
+--   got    { ["1"] = true }: the level prizes they've had, once ever in any crew; c4 the car of
+--          level 4's, which waits until the car can be handed over
 --   hang   the day (UTC, "2027-01-02") they last had the hanging-out prize
 --   owed   { id, n, crew, item? }: a chip-in on its way from their town to the fund (item: the gem
 --          piece n gems of theirs are buying the crew instead). It's saved with the
@@ -39,6 +40,8 @@ export type Deps = {
 	gave: ((userId: number, crew: any, item: any) -> ())?,
 	-- A garage car's look, or nil when it isn't theirs.
 	look: (userId: number, uid: string) -> any?,
+	-- Puts a prize car in their garage; false when it can't yet.
+	car: ((userId: number, model: string, crewId: string) -> boolean)?,
 }
 
 function Desk.new(deps: Deps): any
@@ -143,6 +146,7 @@ function Desk.pay(self: any, userId: number, crewId: string): { number }
 	end
 	local due = Rules.due(hq, userId, s.got)
 	if #due == 0 then
+		self:_cars(userId, s, crewId)
 		return {}
 	end
 	local gems = 0
@@ -155,8 +159,25 @@ function Desk.pay(self: any, userId: number, crewId: string): { number }
 			s.got[tostring(n)] = true
 		end
 	end)
-	self.deps.save(userId)
+	if not self:_cars(userId, s, crewId) then
+		self.deps.save(userId)
+	end
 	return due
+end
+
+-- The cars of the prizes they've had, handed over once each. True when one was.
+function Desk._cars(self: any, userId: number, s: any, crewId: string): boolean
+	local any = false
+	for n, l in Rules.LEVELS do
+		if l.car and s.got[tostring(n)] and not s.got[`c{n}`] and self.deps.car and self.deps.car(userId, l.car, crewId) then
+			s.got[`c{n}`] = true
+			any = true
+		end
+	end
+	if any then
+		self.deps.save(userId)
+	end
+	return any
 end
 
 -- Whether today's hanging-out prize is still to be had, and paying it. True when it was paid.

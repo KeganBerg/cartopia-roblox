@@ -1369,7 +1369,8 @@ export function convert(data) {
     // (And of a car in custom paint, by panel and the part of that.)
     const zoned = (id, list) => list.flatMap(([zone, k], n) => toParts(id, [n]).map(() => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]))
     const panels = d.panels && { cut: d.panels.cut.map(([zone, k]) => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]), door: zoned(`door:${car}:panels`, d.panels.door), shell: zoned(`shell:${car}:panels`, d.panels.shell) }
-    doors[car] = { panels, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
+    const b = d.badge && { x: d.badge.x * SCALE, y: d.badge.y * SCALE, z: d.badge.z * SCALE, ny: d.badge.ny, nz: d.badge.nz, r: d.badge.r * SCALE }
+    doors[car] = { badge: b, panels, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
   }
   const trim = {}
   for (const [car, byKind] of Object.entries(data.trimOf ?? {}))
@@ -1596,9 +1597,9 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.panelDrops ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s trim parts (game/trim.ts): its glass (tint), headlights and door handles.\nCatalog.TRIM = {\n'
   for (const [car, byKind] of Object.entries(result.trim ?? {})) cat += `\t[${str(car)}] = { ${lists(byKind)} },\n`
-  cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining). `panels`: the same\n-- for a car in custom paint, its paint in panels ("door:<car>:panels"): { panel, part of it }.\nCatalog.DOORS = {\n'
+  cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining). `panels`: the same\n-- for a car in custom paint, its paint in panels ("door:<car>:panels"): { panel, part of it }.\n-- `badge`: where a round badge lies on it: x, y, z, how the paint leans (out by ny for each stud up, nz\n-- for each forward) and its half width.\nCatalog.DOORS = {\n'
   for (const [car, d] of Object.entries(result.doors ?? {}))
-    cat += `\t[${str(car)}] = { side = ${d.side}, hinge = V3(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''} },\n`
+    cat += `\t[${str(car)}] = { side = ${d.side}, hinge = V3(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''}${d.badge ? `, badge = { ${['x', 'y', 'z', 'ny', 'nz', 'r'].map((k) => num(d.badge[k])).join(', ')} }` : ''} },\n`
   cat += '}\n\n-- Each fly-over\'s turning parts (rotors, props, FlyByModels.tsx): the point and axis they turn\n-- about from the model\'s middle, in studs, radians a second, and the parts (indices into MODELS).\nCatalog.SPINS = {\n'
   for (const [id, list] of Object.entries(result.spins ?? {}))
     cat += `\t[${str(id)}] = {\n${list.map((s) => `\t\t{ at = { ${s.at.map(num).join(', ')} }, axis = { ${s.axis.map(num).join(', ')} }, speed = ${num(s.speed)}, parts = { ${s.parts.map(num).join(', ')} } },\n`).join('')}\t},\n`

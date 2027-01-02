@@ -6,7 +6,7 @@
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle", "ChaseTitle", "JobTitle", "HeistTitle", "TrackTitle", "NightTitle", "SpeedTitle", "LeapTitle", "RushTitle", "KingTitle", "LavaTitle", "MayorTitle" }
+HeadTitles.ORDER = { "CrewTag", "CrewTitle", "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle", "ChaseTitle", "JobTitle", "HeistTitle", "TrackTitle", "NightTitle", "SpeedTitle", "LeapTitle", "RushTitle", "KingTitle", "LavaTitle", "MayorTitle" }
 -- The event trophy a player shows off (client/EventBadges) floats over the whole stack, this
 -- many studs square.
 HeadTitles.TOP = "EventTrophy"
@@ -58,7 +58,8 @@ function HeadTitles.shown(present: { string }, choice: any): { [string]: boolean
 	end
 	local only = c ~= "all" and table.find(present, c) ~= nil
 	for _, n in present do
-		if RANK[n] and (not only or n == c) then
+		-- (Their crew's tag isn't a title they picked: it stays beside any one.)
+		if RANK[n] and (not only or n == c or n == "CrewTag") then
 			out[n] = true
 		end
 	end

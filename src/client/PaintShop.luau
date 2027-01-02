@@ -13,6 +13,7 @@ local paintRivals = require(Game.paintRivals) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local ColourPicker = require(script.Parent.ColourPicker)
 local Remote = require(script.Parent.Remote)
+local CrewPaint = require(ReplicatedStorage.Shared:WaitForChild("CrewPaint")) :: any
 local Ui = require(script.Parent.Ui)
 local Kit = require(script.Parent.GarageKit)
 local Story = require(ReplicatedStorage.Shared.Story) :: any
@@ -167,6 +168,38 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 		button.Name = "Go"
 		button.ZIndex = 3
 		Ui.sticky(bar, body)
+	end
+
+	-- Crew colours: the crew's colour all over and its emblem on the doors, on or off, for nothing
+	-- (shared/CrewPaint; the server tells this player's crew's look in "CrewLook").
+	local look = game:GetService("Players").LocalPlayer:GetAttribute("CrewLook")
+	local crew = if type(look) == "string" then string.split(look, "|") else nil
+	if crew and #crew == 3 then
+		local on = CrewPaint.of(car) ~= nil
+		-- (Set in a little, so the list doesn't cut its edge off.)
+		local room = Ui.new("Frame", { Name = "CrewColours", LayoutOrder = -1, Size = UDim2.new(1, -8, 0, 70), BackgroundTransparency = 1, ZIndex = 3, Parent = body })
+		local card = Ui.new("Frame", { Name = "Card", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = room }, {
+			Ui.corner(14),
+			Ui.stroke(if on then 2.5 else 1.5, if on then Ui.BLUE else Color3.fromHex("#dfe5ea")),
+		})
+		local chip = Ui.new("Frame", { Name = "Look", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Color3.fromHex(crew[2]), ZIndex = 3, Parent = card }, { Ui.corner(12) })
+		sheen(chip, job.finish or "gloss")
+		Ui.text({ Name = "Emblem", Text = crew[1], TextSize = 26, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = chip })
+		Ui.text({ Name = "Name", Text = "Crew colours", TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(68, 0), Size = UDim2.new(1, -218, 1, 0), ZIndex = 3, Parent = card })
+		local busy = false
+		local _s, button = Kit.button({ Name = "Crew", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(136, 46), Parent = card }, if on then "white" else "green", { { text = if on then "TAKE OFF" else "PUT ON" } }, function()
+			if busy then
+				return
+			end
+			busy = true
+			local ok = Remote.social("crewPaint", { uid = car.uid, on = not on })
+			busy = false
+			if ok then
+				ctx.toast(if on then "Your own paint is back" else `{crew[1]} In crew colours!`)
+				setJob(nil)
+			end
+		end, 20)
+		button.ZIndex = 3
 	end
 
 	-- Finishes: a chip of the colour in each one, its name, and its price or lock.

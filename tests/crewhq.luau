@@ -163,6 +163,30 @@ return function(test)
 		expectEq(w.towns[2].coins, 4995000, "paid once")
 	end)
 
+	test("crew hq: the Rooftop's car waits until the game has it, then comes once", function()
+		local w = make()
+		w.towns[2].coins = 9000000
+		for n = 1, 4 do
+			w.desk:handle(2, "hqChip", Rules.LEVELS[n].cost)
+			w.desk:handle(1, "hqOpen", n - 1)
+		end
+		expectEq(w.desk.states[2].got["4"] or #w.desk:pay(2, "c") > 0, true, "the Rooftop's prize")
+		local cars, ready = {}, false
+		w.desk.deps.car = function(id, model)
+			if ready then
+				table.insert(cars, `{id} {model}`)
+			end
+			return ready
+		end
+		w.desk:pay(2, "c")
+		expectEq(w.desk:toSave(2).got.c4, nil, "not yet")
+		ready = true
+		w.desk:pay(2, "c")
+		w.desk:load(2, w.desk:toSave(2))
+		w.desk:pay(2, "c")
+		expectEq(table.concat(cars, ","), "2 flagship", "once")
+	end)
+
 	test("crew hq: a server that dies mid chip-in settles it on the next one", function()
 		local w = make()
 		w.store.data["h:c"] = { v = 1, level = 0, fund = 700, ids = { "got" } }

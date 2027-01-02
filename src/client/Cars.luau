@@ -37,6 +37,7 @@ local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local GetIn = require(script.Parent.GetIn) :: any
 local Trade = require(script.Parent.Panels.Trade) :: any
 local RaceUnlocks = require(ReplicatedStorage.Shared:WaitForChild("RaceUnlocks")) :: any
+local CrewPaint = require(ReplicatedStorage.Shared:WaitForChild("CrewPaint")) :: any
 
 local Cars = {}
 
@@ -734,8 +735,17 @@ function Cars.open(ctx: any, tab: any): Instance
 			modSkin = table.clone(modSkin or {})
 			modSkin[tryModSkin.slot] = tryModSkin.skin or nil
 		end
+		-- (A car in crew colours: new trim keeps them on, a new colour, skin or design takes them off.)
+		local job = tryJob or Paint.jobOf(car.c)
+		if CrewPaint.of(car.c) then
+			local want = table.clone(car.c)
+			want.color, want.panels, want.trim, want.skin = job.color, panels, trim, skin
+			local got = (CrewPaint.after({ car.c }, { want }) or { want })[1]
+			job = table.clone(job)
+			job.color, panels, trim, skin = got.color, got.panels, got.trim, got.skin
+		end
 		checkDyno(car.c, car.pi)
-		stage(car.c.model, tryJob or Paint.jobOf(car.c), car.pi, nil, if tryHat == nil then car.c.hat elseif tryHat == false then nil else tryHat, mods, panels, trim, skin, modSkin)
+		stage(car.c.model, job, car.pi, nil, if tryHat == nil then car.c.hat elseif tryHat == false then nil else tryHat, mods, panels, trim, skin, modSkin)
 		-- The car's mod and custom paint meshes, the first time it shows them or opens the Mods or
 		-- Custom tab: drawn again once in.
 		if not asked[car.c.model] and (#mods > 0 or panels ~= nil or garageTab == "mods" or garageTab == "custom") then
