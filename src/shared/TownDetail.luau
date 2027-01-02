@@ -31,11 +31,16 @@ export type Slope = { x: number, y: number, z: number, wide: number, run: number
 export type Piece = {
 	x: number, y: number, z: number, w: number, h: number, d: number,
 	c: string, m: string, s: string?, slope: Slope?, far: boolean?,
+	solid: boolean?, -- something to bump into
 }
+-- What the building stands on: its paved lot, and whether it's a home.
+export type Yard = { lot: Box, home: boolean }
+
+local TownYard = require("./TownYard") :: any
 
 local TownDetail = {}
 
-TownDetail.MAX = 620 -- pieces a building
+TownDetail.MAX = 800 -- pieces a building
 
 local WALL = { Brick = true, WoodPlanks = true, Concrete = true, Limestone = true, SmoothPlastic = true, Cobblestone = true }
 local MASONRY = { Brick = true, Limestone = true, Concrete = true, Cobblestone = true }
@@ -105,7 +110,7 @@ TownDetail.gaps = gaps
 -- grown: how many times its usual size it stands (a merged block drawn as one big building): its detail
 -- is worked out at the usual size and grown with it. rest: called now and then along the way, so a
 -- caller can spread the work over frames.
-function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown: number?, rest: (() -> ())?, season: string?): { Piece }
+function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown: number?, rest: (() -> ())?, season: string?, yard: Yard?): { Piece }
 	local k = grown or 1
 	if k ~= 1 then
 		local small = {}
@@ -125,7 +130,15 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			end
 			table.insert(small, c)
 		end
-		local list = TownDetail.pieces(small, seed, neon, nil, rest, season)
+		local plot: Yard? = nil
+		if yard then
+			local lot: any = table.clone(yard.lot)
+			for _, key in { "x0", "x1", "y0", "y1", "z0", "z1" } do
+				lot[key] /= k
+			end
+			plot = { lot = lot, home = yard.home }
+		end
+		local list = TownDetail.pieces(small, seed, neon, nil, rest, season, plot)
 		for _, p in list :: { any } do
 			for _, key in { "x", "y", "z", "w", "h", "d" } do
 				p[key] *= k
@@ -197,13 +210,13 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		return list
 	end
 	-- A box on a face: middle (u, v), how far out it starts and ends.
-	local function on(f: Face, u0: number, u1: number, v0: number, v1: number, n0: number, n1: number, c: string, m: string, far: boolean?, s: string?)
+	local function on(f: Face, u0: number, u1: number, v0: number, v1: number, n0: number, n1: number, c: string, m: string, far: boolean?, s: string?, hard: boolean?)
 		local n = f.plane + f.sign * (n0 + n1) / 2
 		local across, deep = u1 - u0, n1 - n0
 		if f.axis == "z" then
-			add({ x = (u0 + u1) / 2, y = (v0 + v1) / 2, z = n, w = across, h = v1 - v0, d = deep, c = c, m = m, far = far, s = s })
+			add({ x = (u0 + u1) / 2, y = (v0 + v1) / 2, z = n, w = across, h = v1 - v0, d = deep, c = c, m = m, far = far, s = s, solid = hard })
 		else
-			add({ x = n, y = (v0 + v1) / 2, z = (u0 + u1) / 2, w = deep, h = v1 - v0, d = across, c = c, m = m, far = far, s = s })
+			add({ x = n, y = (v0 + v1) / 2, z = (u0 + u1) / 2, w = deep, h = v1 - v0, d = across, c = c, m = m, far = far, s = s, solid = hard })
 		end
 	end
 	-- (slopes: awnings don't count as in the way.)
@@ -680,6 +693,16 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 	end
 
 	local windowPieces = table.clone(out)
+
+	-- ---- Round the building (shared/TownYard): a back door now, so that it's dressed with the rest
+	local round: any = nil
+	if yard then
+		round = {
+			boxes = boxes, out = out, faces = faces, lot = yard.lot, home = yard.home, winter = winter, seed = seed or 1, ledges = ledges,
+			near = near, clear = clear, on = on, add = add, free = free, rectOn = rectOn, gaps = gaps, mix = mix,
+		}
+		TownYard.backDoor(round)
+	end
 
 	-- ---- Shutters and doors
 	-- Whether an opening is a garage's open bay: as high as the roller shutter beside it.
@@ -1407,6 +1430,12 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			-- (A bucket.)
 			on(f, a + 0.7, a + 1.25, v + 0.18, v + 0.78, 1, 1.55, "2f7fc1", "SmoothPlastic", nil, "Cyl")
 		end
+	end
+	if round then
+		if rest then
+			rest()
+		end
+		TownYard.dress(round)
 	end
 	-- ---- Winter: snow lying on the sills, awnings and lanterns, and icicles under the roof's edge
 	if winter then

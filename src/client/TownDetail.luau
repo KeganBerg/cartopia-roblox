@@ -16,6 +16,8 @@ local Shape = require(Shared:WaitForChild("TownDetail")) :: any
 local Detail = require(script.Parent.Detail)
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
+local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
+
 local TownDetail = {}
 
 -- How far off a building gets everything, and its bigger pieces, in studs as an ordinary camera
@@ -155,9 +157,17 @@ function TownDetail.build(p: any, pivot: CFrame): Part
 		part.Shape = Enum.PartType.Cylinder
 		part.Size = Vector3.new(p.h, p.w, p.d)
 		cf = cf * CFrame.Angles(0, 0, math.pi / 2)
+	elseif p.s == "CylX" or p.s == "CylZ" then
+		-- (Lying down.)
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = if p.s == "CylX" then Vector3.new(p.w, p.h, p.d) else Vector3.new(p.d, p.h, p.w)
+		if p.s == "CylZ" then
+			cf = cf * CFrame.Angles(0, math.pi / 2, 0)
+		end
 	else
 		part.Size = Vector3.new(p.w, p.h, p.d)
 	end
+	part.CanCollide = p.solid == true
 	part.CFrame = pivot * cf
 	part.Color = Color3.fromHex(p.c)
 	if p.s == "Smoke" then
@@ -172,7 +182,20 @@ end
 -- A building's detail as worked out (also for previews, tools/emulate).
 function TownDetail.plan(model: Model, rest: (() -> ())?): { any }
 	local at = model:GetPivot().Position
-	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest, Catalog.SEASON)
+	local yard: any = nil
+	local lot = model:FindFirstChild("Lot")
+	if lot and lot:IsA("BasePart") then
+		local cf = TownDetail.frame(model):ToObjectSpace(lot.CFrame)
+		local s = lot.Size
+		local ex = (math.abs(cf.XVector.X) * s.X + math.abs(cf.ZVector.X) * s.Z) / 2
+		local ez = (math.abs(cf.XVector.Z) * s.X + math.abs(cf.ZVector.Z) * s.Z) / 2
+		local def = data.buildingDef(model:GetAttribute("Def"))
+		yard = {
+			lot = { x0 = cf.X - ex, x1 = cf.X + ex, y0 = cf.Y - s.Y / 2, y1 = cf.Y + s.Y / 2, z0 = cf.Z - ez, z1 = cf.Z + ez, c = "eadfc8", m = "Pavement", block = true },
+			home = def ~= nil and def.kind == "house",
+		}
+	end
+	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest, Catalog.SEASON, yard)
 end
 
 -- ---- Watching ---------------------------------------------------------------------------------
