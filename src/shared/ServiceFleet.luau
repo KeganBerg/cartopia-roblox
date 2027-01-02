@@ -17,7 +17,7 @@ local RED, BLUE, WHITE = "#ff2b2b", "#2f6bff", "#fff4d6"
 local KINDS: { Kind } = {
 	{ model = "svc:bus", count = 2, phone = 1, cruise = { 42, 52 } },
 	{ model = "svc:boxtruck", count = 1, phone = 1, cruise = { 45, 58 } },
-	{ model = "svc:police", count = 2, phone = 1, cruise = { 55, 70 }, bar = { y = 0.721, z = -0.06, w = 0.5, d = 0.08, left = RED, right = BLUE }, siren = true },
+	{ model = "svc:police", count = 4, phone = 2, cruise = { 55, 70 }, bar = { y = 0.721, z = -0.06, w = 0.5, d = 0.08, left = RED, right = BLUE }, siren = true },
 	{ model = "svc:ambulance", count = 1, phone = 1, cruise = { 50, 62 }, bar = { y = 0.977, z = 0.27, w = 0.6, d = 0.07, left = RED, right = WHITE }, siren = true },
 	{ model = "fireline", count = 1, phone = 1, cruise = { 48, 58 }, color = "#d32f2f", bar = { y = 0.749, z = 0.5, w = 0.55, d = 0.06, left = RED, right = WHITE }, siren = true },
 	-- The garbage truck does its rounds, except in winter when the snowplow's out instead.

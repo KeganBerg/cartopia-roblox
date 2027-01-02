@@ -14,6 +14,11 @@ local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local seconds = tonumber(process.args[2] or "") or 90
 local extra = tonumber(process.args[3] or "") or 8
 local game = emu.game
+if not game:GetService("Players").LocalPlayer then
+	local me = roblox.Instance.new("Player")
+	me.UserId = 1
+	game:GetService("Players").LocalPlayer = me
+end
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
 local NOW = 1760000000000

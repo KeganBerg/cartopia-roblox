@@ -248,7 +248,8 @@ for k = 1, steps do
 					problem(`someone still on the road at {cross[1]},{cross[2]} {math.floor(t * 10) / 10}s into the cycle`)
 				end
 				local offX, offZ = math.abs(w.x - cross[1]), math.abs(w.z - cross[2])
-				local onZebra = (math.abs(offZ - CityLife.ZEBRA) < 1.5 and offX <= CityLife.WAIT + 0.1) or (math.abs(offX - CityLife.ZEBRA) < 1.5 and offZ <= CityLife.WAIT + 0.1)
+				-- (Its stripes reach 3 studs either side of its middle.)
+				local onZebra = (math.abs(offZ - CityLife.ZEBRA) < 2.6 and offX <= CityLife.WAIT + 0.1) or (math.abs(offX - CityLife.ZEBRA) < 2.6 and offZ <= CityLife.WAIT + 0.1)
 				if not onZebra then
 					problem(`someone on the road off the zebra at {math.floor(w.x)},{math.floor(w.z)}`)
 				end
