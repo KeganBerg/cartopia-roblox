@@ -64,6 +64,9 @@ function TowerLooks.pieces(look: string, w: number, d: number, h: number, style:
 	if (look == "shafts" or look == "braces") and homes then
 		look = "ribs"
 	end
+	-- (A piece carries on over the roof as one part, unless the roof is somewhere a lift goes: there what's
+	-- over it is a part of its own, which client/Lifts can clear.)
+	local one = not homes
 	local function add(face: number, x: number, y0: number, y1: number, z1: number, pw: number, c: string, m: string, over: boolean?)
 		table.insert(out, { face = face, x = x, y = (y0 + y1) / 2, z = (z1 - 0.3) / 2, w = pw, h = y1 - y0, d = z1 + 0.3, c = c, m = m, over = over })
 	end
@@ -71,8 +74,9 @@ function TowerLooks.pieces(look: string, w: number, d: number, h: number, style:
 	local function rib(face: number, across: number, n: number, i: number, rise: number)
 		local x = -across / 2 + i * across / n
 		local rw = math.max(2, (style.l + 1 - style.r) * across / n * 0.55)
-		add(face, x, 0, h, PROUD + 2.6, rw, main, mat)
-		if top and rise > 0 then
+		local up = top and rise > 0
+		add(face, x, 0, if up and one then h + rise else h, PROUD + 2.6, rw, main, mat)
+		if up and not one then
 			add(face, x, h, h + rise, PROUD + 2.6, rw, main, mat, true)
 		end
 	end
@@ -102,8 +106,9 @@ function TowerLooks.pieces(look: string, w: number, d: number, h: number, style:
 				local function post(y0: number, y1: number, over: boolean?)
 					table.insert(out, { face = face, x = e * (w / 2 + s / 2 - 0.2), y = (y0 + y1) / 2, z = s / 2 - 0.2, w = s + 0.4, h = y1 - y0, d = s + 0.4, c = c, m = m, over = over })
 				end
-				post(0, h)
-				if top and rise > 0 and not low then
+				local up = top and rise > 0 and not low
+				post(0, if up and one then h + rise else h)
+				if up and not one then
 					post(h, h + rise, true)
 				end
 			end
@@ -154,13 +159,14 @@ function TowerLooks.pieces(look: string, w: number, d: number, h: number, style:
 				local wide = if n % 2 == 0 then 2 else 3
 				local pw = wide * cu
 				local c, m = if style.wall == "Metal" then SLATE else hex, if style.wall == "Metal" then "Metal" else style.wall
-				add(face, 0, 0, h, PROUD + 5, pw, c, m)
-				if top then
+				local up = top and one
+				add(face, 0, 0, if up then h + 24 else h, PROUD + 5, pw, c, m)
+				if top and not one then
 					add(face, 0, h, h + 24, PROUD + 5, pw, c, m, true)
 				end
 				for _, e in { -1, 0, 1 } do
-					add(face, e * (pw / 2 - 1.2), 0, h, PROUD + 6, 1.4, PALE, "Metal")
-					if top then
+					add(face, e * (pw / 2 - 1.2), 0, if up then h + 27 else h, PROUD + 6, 1.4, PALE, "Metal")
+					if top and not one then
 						add(face, e * (pw / 2 - 1.2), h, h + 27, PROUD + 6, 1.4, PALE, "Metal", true)
 					end
 				end

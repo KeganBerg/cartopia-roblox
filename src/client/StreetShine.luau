@@ -135,7 +135,7 @@ local function signals(eye: Vector3, budget: any, night: number, wet: number, dt
 			local part, light = StreetGlow.bare("SignalLight"), Instance.new("SpotLight")
 			light.Face, light.Angle, light.Range, light.Shadows = Enum.NormalId.Front, S.angle, S.range, false
 			light.Parent = part
-			part.Parent = f.part.Parent
+			part.Parent = workspace -- (not beside its lamp: that folder goes when the city does)
 			l = { part = part, light = light }
 			lights[i] = l
 		end

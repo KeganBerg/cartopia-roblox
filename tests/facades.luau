@@ -345,14 +345,14 @@ return function(test)
 				for _, p in list do
 					seen[look] = true
 					assert(p.w > 0 and p.h > 0 and p.d > 0 and p.h < 2048 and p.z - p.d / 2 < 0.5 + Facades.PROUD, "a piece off the wall")
-					assert(p.over or p.y + p.h / 2 <= r[5] + 0.01 or p.rz, "over the roof, and not said so")
+					assert(p.over or p.y + p.h / 2 <= r[5] + 0.01 or p.rz or not dress.homes, "over the roof, and not said so")
 					assert(not (dress.homes and p.face <= 4 and p.w > 14 and p.h > 20 and not p.rz), "a slab before a home's windows")
 				end
 			end
 		end
 		assert(seen.ribs and seen.shafts and seen.belts, "a look nobody wears")
-		assert(parts < 3600, `{parts} parts`)
-		assert(few < 2000, `{few} parts on phones`)
+		assert(parts < 3000, `{parts} parts`)
+		assert(few < 1800, `{few} parts on phones`)
 	end)
 
 	test("facades: a face onto an alley keeps its flat picture, and no corner wraps into it", function()
