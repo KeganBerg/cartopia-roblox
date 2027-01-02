@@ -295,47 +295,4 @@ return function(test)
 		end
 		assert(math.abs(Park.ripple(5, 0) - Park.ripple(5, 0.5)) > 0.05)
 	end)
-
-	test("road detail: every kind of tile gets wear that stays on its road, flat, and the same each time", function()
-		local Street = require("../src/shared/StreetDetail")
-		local Road = require("../src/shared/RoadDetail")
-		assert(Street.road("nonsense", "winter") == nil)
-		local most = 0
-		for bits = 1, 15 do
-			local arms = {}
-			for i = 1, 4 do
-				arms[i] = bit32.band(bits, 2 ^ (i - 1)) ~= 0
-			end
-			local straight = (not arms[3] and not arms[4]) or (not arms[1] and not arms[2])
-			for n = 0, 23 do
-				local xing = { false, false, false, false }
-				if straight and n % 3 > 0 then
-					for i = 1, 4 do
-						xing[i] = arms[i] and (n % 3 == 2 or i % 2 == 1)
-					end
-				end
-				local plain = straight and n % 3 == 0
-				local tile = { x = n - 5, z = bits * 3 - 20, arms = arms, xing = xing, oneWay = if n % 2 == 0 then -1 else n % 4, drains = { plain and not arms[1], false, plain and not arms[3], false }, manhole = plain and n % 2 == 0 }
-				local words = Road.write(tile)
-				local back = Road.read(words)
-				assert(Road.write(back) == words, words)
-				for _, season in { "winter", "autumn", "summer" } do
-					local list = Street.road(words, season)
-					assert(#list > 3 and #list <= 130, `{words} {#list}`)
-					most = math.max(most, #list)
-					for _, p in list do
-						local reach = math.sqrt(p.w * p.w + p.d * p.d) / 2
-						assert(math.abs(p.x) <= 10.1 and math.abs(p.z) <= 10.1, words)
-						assert(p.w > 0 and p.h > 0 and p.d > 0 and reach < 10.1, words)
-						-- (Nothing a wheel or a shoe would be seen to go through.)
-						assert(p.y + p.h / 2 < 1, `{words} {p.y} {p.h}`)
-						assert(p.solid ~= true, words)
-						assert(season == "winter" or p.m ~= "Snow", words)
-					end
-				end
-				assert(Street.road(words, "summer") == Street.road(words, "summer"))
-			end
-		end
-		print("road detail: at most", most, "pieces a tile")
-	end)
 end

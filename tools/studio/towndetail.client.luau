@@ -173,38 +173,6 @@ task.spawn(function()
 			shot("park-" .. v[6])
 		end
 	end
-	-- The roads: where they meet, before a crossing, and a plain stretch with a cover.
-	local meet, cross, cover
-	for _, t in workspace.Towns:GetChildren() do
-		if t:GetAttribute("Owner") == player.UserId and t:FindFirstChild("Roads") then
-			for _, tile in t.Roads:GetChildren() do
-				local arms, xing, hole = string.match(tile:GetAttribute("Tile") or "", "^[^,]+,[^,]+,(%d+),(%d+),[^,]+,%d+,(%d)$")
-				local a = tile:FindFirstChild("Asphalt")
-				if arms and a then
-					local _, n = string.gsub(arms, "1", "")
-					local at = a.Position + Vector3.new(0, a.Size.Y / 2, 0)
-					if n >= 3 then
-						meet = meet or at
-					elseif xing ~= "0000" then
-						cross = cross or at
-					elseif hole == "1" then
-						cover = cover or at
-					end
-				end
-			end
-		end
-	end
-	local function roads(tail)
-		for name, at in { meet = meet, cross = cross, cover = cover } do
-			lens = 55
-			for i, off in { Vector3.new(9, 7, 9), Vector3.new(16, 30, 12), Vector3.new(38, 24, 30) } do
-				seeing = CFrame.lookAt(at + off, at)
-				task.wait(3)
-				shot(`road-{name}-{i}{tail}`)
-			end
-		end
-	end
-	roads("")
 	local folk = workspace:FindFirstChild("WindowPeople")
 	print("DETAIL people", folk and #folk:GetChildren())
 	workspace:SetAttribute("SeaPhase", 0.5)
@@ -222,7 +190,6 @@ task.spawn(function()
 	for _, k in { "lampcobra", "lamplantern", "lampglobe", "sign" } do
 		street(k, if k == "sign" then 8 else 16, if k == "sign" then 5 else 12, 30, "-night")
 	end
-	roads("-night")
 	workspace:SetAttribute("SeaPhase", 0.12)
 	for _, i in { 1, 3 } do
 		look(VIEWS[i])
