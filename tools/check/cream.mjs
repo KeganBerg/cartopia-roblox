@@ -34,12 +34,10 @@ const ART = {
   'Popups/Claim.luau': '#fff3b0 #fff4df', // a sparkle, the little houses' walls
   'Popups/DepthsCards.luau': '#efe3c6', // the bone lettering on the board down in the Depths
   'Popups/FathomCards.luau': '#ffe9a8 #ffe3a0 #ffe2a0 #fff0c4', // an amber lamp, brass
-  'Popups/LineZero.luau': '#e2d6b4 #fbe6bf #e8d9b0 #e6cf98', // the 1978 photographs
   'Popups/Mansion.luau': '#fff2b8 #cdb48e #e2cfa8 #d8c6a0 #ecdcb8 #efe3c4 #e4cca4 #e8d0aa #e8dcc4 #f4ecd8 #f0dab6', // a candle flame, the family's sepia photo
   'Popups/MineCards.luau': '#ffe9a8', // a gem's glint
-  'Popups/PastCase.luau': '#e9d9b0 #cdb68a #f6ecd2 #f6f3ea #d8d4c6 #e8e4d8 #e8dfc4 #f1ece0 #cfc8b8 #d8d2c2 #d9d0b6 #f7f2e6 #d8c39a #e9d9b4 #f6ead0 #efe0bd #f3e6c8', // 1955 film and photographs
   'Popups/RankUp.luau': '#fff4c2 #ffd9a0', // the light behind the shield
-  'Popups/Sandglass.luau': '#e9d3a2 #f4e3b8 #fff4cf #fbeecb #ffeaa8', // Dusty Mae's old map
+  'Popups/Sandglass.luau': '#ffeaa8', // Dusty Mae's old map
   'Popups/SecretPrize.luau': '#fff4dc #ffe2a0 #fff3c4 #fff3d0', // aura pictures: a black hole's rim, owl eyes, a spark, a clock hand
   'Popups/StarCircle.luau': '#fff3c4 #fff8dc', // stars
   'Popups/Taxi.luau': '#f7d9a6 #fff8ec', // a cardboard parcel
@@ -58,6 +56,33 @@ const ART = {
   'StationTraps.luau': '#f7efd6 #f1e6c8 #ffdf9f', // the train's enamel gauge
 }
 
+// Brown words on white, or a gold edge round a white pop-up, read as cream as well (Kegan, 2027-01-02:
+// "no more cream cards"). Words on a card are Ui.INK, its edge is Ui.LINE or Ui.EDGE.
+function isBrown(r, g, b) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b)
+  if (max > 0.68 * 255 || max < 0.12 * 255 || r !== max || b !== min || max === min) return false
+  const hue = (60 * (g - b)) / (max - min)
+  return (max - min) / max > 0.3 && hue >= 5 && hue <= 52
+}
+const WORDS = /TextColor3 = |^local (INK|INKY|BROWN|SEPIA|TEXT|WORDS) = /
+// file: brown words that stand on a clear gold or a drawn thing, not on a white card.
+const BROWN_OK = {
+  'Panels/Roll.luau': '#5a3a00',
+  'PlaceBanner.luau': '#3a2300',
+  'Popups/Claim.luau': '#4a2f00 #5c3d00', // BEST on gold
+  'Popups/FathomCards.luau': '#6b4a1c', // stamped in the brass token
+  'Popups/Heist.luau': '#5a3d00', // the money bag's patch
+  'Popups/LavaCards.luau': '#4a2f1b', // being redrawn with Mount Ember's own work: take this line out after
+  'Popups/LineZero.luau': '#3a2a10', // brass number wheels
+  'Popups/RankUp.luau': '#2a1600 #7a4700',
+  'Popups/Sandglass.luau': '#6d4526', // the trail on the old map
+  'Popups/ValeClock.luau': '#2a1c10', // brass pins
+  'Popups/Warp.luau': '#7a4a00',
+  'Social/Crew.luau': '#8a5a00', // a gold star's edge
+  'Social/Towns.luau': '#6d4c00', // changing with the Crews and Social screens: take this line out after
+  'Upgrade.luau': '#4e342e', // the merge bonus on gold
+}
+
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : join(d, f)))
 const files = walk(CLIENT).filter((f) => f.endsWith('.luau'))
 let total = 0
@@ -65,11 +90,22 @@ for (const f of files) {
   const name = relative(CLIENT, f)
   const menu = MENUS.test(name)
   const art = new Set((ART[name] ?? '').split(' '))
-  readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+  const lines = readFileSync(f, 'utf8').split('\n')
+  lines.forEach((line, i) => {
     if (/LightColor|^\s*--/.test(line)) return // a lamp on a 3D picture; a comment
     if (!menu && !DRAWS.test(line)) return
     const colours = [...line.matchAll(/["']#([0-9a-fA-F]{6})["']/g)].map((m) => m[1].toLowerCase())
     for (const m of line.matchAll(/fromRGB\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)) colours.push(m.slice(1).map((v) => (+v).toString(16).padStart(2, '0')).join(''))
+    if (menu && /color = Kit\.PANEL/.test(line) && /strokeColor = Kit\.GOLD/.test(lines.slice(i, i + 3).join(' '))) {
+      console.log(`CREAM src/client/${name}:${i + 1}: a gold edge round a white card`)
+      total++
+    }
+    const okBrown = (BROWN_OK[name] ?? '').split(' ')
+    for (const c of menu && WORDS.test(line) ? new Set(colours) : []) {
+      if (!isBrown(...rgb(c)) || okBrown.includes('#' + c)) continue
+      console.log(`CREAM src/client/${name}:${i + 1}: brown words #${c}`)
+      total++
+    }
     for (const c of new Set(colours)) {
       if (!isCream(...rgb(c)) || art.has('#' + c)) continue
       console.log(`CREAM src/client/${name}:${i + 1}: #${c}`)

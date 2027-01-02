@@ -14,6 +14,7 @@ local Motion = require(script.Parent.Parent.Motion) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local RacewayHud = require(script.Parent.Parent.RacewayHud) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
+local LavaCards = require(script.Parent:WaitForChild("LavaCards")) :: any
 
 local Call = {}
 Call.W, Call.H = 440, 92
@@ -35,7 +36,8 @@ end
 function Call.words(unix: number): string
 	local st = Eruption.state(unix)
 	if st.phase == "warn" then
-		return string.format("Erupts in 0:%02d", math.clamp(math.ceil(st.at - unix), 0, 59))
+		local _, _, left = LavaCards.free(unix)
+		return string.format("0:%02d   ", math.clamp(math.ceil(st.at - unix), 0, 59)) .. (if left == 0 then "Full" else `{left} place{if left == 1 then "" else "s"} left`)
 	end
 	return "Erupting now!"
 end

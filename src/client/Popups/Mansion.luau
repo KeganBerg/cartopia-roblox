@@ -25,7 +25,7 @@ local BRASS = Color3.fromHex("#c9a227")
 local WOOD = Color3.fromHex("#5a3a22")
 local DARKWOOD = Color3.fromHex("#3a2416")
 local PAPER = Ui.WHITE
-local SEPIA = Color3.fromHex("#4a3626")
+local INK = Ui.INK
 local SERIF = Font.fromEnum(Enum.Font.Fondamento)
 
 local NOTE_SEMI = { C = 0, D = 2, E = 4, F = 5, G = 7, A = 9, B = 11, C2 = 12 }
@@ -168,7 +168,7 @@ function Popup.clockCard(ctx: any, remote: RemoteEvent?)
 			Text = tostring(k),
 			FontFace = SERIF,
 			TextSize = 20,
-			TextColor3 = SEPIA,
+			TextColor3 = INK,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(D / 2 + math.sin(a) * r, D / 2 - math.cos(a) * r),
 			Size = UDim2.fromOffset(28, 24),
@@ -178,7 +178,7 @@ function Popup.clockCard(ctx: any, remote: RemoteEvent?)
 	local function hand(len: number, width: number): Frame
 		-- (A frame twice the hand's length, centred on the dial: only its top half is drawn.)
 		local pivot = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(width, len * 2), BackgroundTransparency = 1, Parent = dial })
-		Ui.new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = SEPIA, BorderSizePixel = 0, Parent = pivot }, { Ui.corner(width) })
+		Ui.new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = INK, BorderSizePixel = 0, Parent = pivot }, { Ui.corner(width) })
 		return pivot
 	end
 	local hourHand = hand(48, 7)
@@ -417,7 +417,7 @@ function Popup.sundialCard(ctx: any, remote: RemoteEvent?, state: any?)
 				draw()
 			end, Color3.fromHex(P.SEED_COLOURS[col]), 17)
 			label(b).Text = P.SEED_NAMES[col]
-			label(b).TextColor3 = if col == "white" or col == "gold" then SEPIA else Color3.new(1, 1, 1)
+			label(b).TextColor3 = if col == "white" or col == "gold" then INK else Color3.new(1, 1, 1)
 			local st = b:FindFirstChildOfClass("UIStroke")
 			if st and chosen == col then
 				st.Color = BRASS
@@ -480,7 +480,7 @@ function Popup.codeCard(ctx: any, remote: RemoteEvent?)
 			Ui.stroke(4, Color3.fromHex("#6a5414")),
 			Ui.gradient("#f0d878", "#8a6a1a"),
 		})
-		shown[i] = Ui.text({ Text = "0", FontFace = SERIF, TextSize = 56, TextColor3 = SEPIA, Size = UDim2.fromScale(1, 1), Parent = wheel })
+		shown[i] = Ui.text({ Text = "0", FontFace = SERIF, TextSize = 56, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = wheel })
 		knob(c.face, "▼", x, 240, DW, 46, function()
 			digits[i] = (digits[i] + 9) % 10
 			shown[i].Text = tostring(digits[i])
@@ -524,7 +524,7 @@ function Popup.organCard(ctx: any, remote: RemoteEvent?, tune: { string })
 	for i, s in tune do
 		Ui.new("Frame", { Position = UDim2.fromOffset(sx0 + (i - 1) * (SY + 8), 88), Size = UDim2.fromOffset(SY, SY), BackgroundColor3 = PAPER, Parent = c.face }, {
 			Ui.corner(10),
-			Ui.stroke(2, SEPIA),
+			Ui.stroke(2, INK),
 			Ui.text({ Text = P.SYMBOL_ICONS[s] or "?", TextSize = 28, Size = UDim2.fromScale(1, 1) }),
 		})
 	end
@@ -553,7 +553,7 @@ function Popup.organCard(ctx: any, remote: RemoteEvent?, tune: { string })
 			Ui.corner(6),
 			Ui.gradient("#ffffff", "#ccd6e3"),
 		}) :: TextButton
-		Ui.text({ Text = if n == "C2" then "High\nC" else n, FontFace = SERIF, TextSize = if n == "C2" then 18 else 26, TextColor3 = SEPIA, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(KW - 8, 44), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = key })
+		Ui.text({ Text = if n == "C2" then "High\nC" else n, FontFace = SERIF, TextSize = if n == "C2" then 18 else 26, TextColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(KW - 8, 44), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = key })
 		key.Activated:Connect(function()
 			note(n)
 			if #played < #tune then
@@ -787,14 +787,14 @@ function Popup.boardCard(ctx: any, remote: RemoteEvent?, question: string?)
 	local W, H = 600, 520
 	local c = card(ctx, remote, W, H, "The Talking Board", nil)
 	local qid: string? = question
-	local asked = Ui.text({ Text = "The planchette trembles...", FontFace = SERIF, TextSize = 26, TextColor3 = SEPIA, TextWrapped = true, Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 64), Parent = c.face })
+	local asked = Ui.text({ Text = "The planchette trembles...", FontFace = SERIF, TextSize = 26, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 64), Parent = c.face })
 	local count = Ui.text({ Text = "", Body = true, TextSize = 16, TextColor3 = Puzzle.INK, Position = UDim2.fromOffset(20, 118), Size = UDim2.new(1, -40, 0, 20), Parent = c.face })
 	local answer = ""
 	local slot = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 142), Size = UDim2.fromOffset(320, 44), BackgroundColor3 = PAPER, Parent = c.face }, {
 		Ui.corner(10),
-		Ui.stroke(2, SEPIA),
+		Ui.stroke(2, INK),
 	})
-	local typed = Ui.text({ Text = "", FontFace = SERIF, TextSize = 30, TextColor3 = SEPIA, Size = UDim2.fromScale(1, 1), Parent = slot })
+	local typed = Ui.text({ Text = "", FontFace = SERIF, TextSize = 30, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = slot })
 	local answered = 0
 	local function show()
 		local q = qid and P.question(qid)
@@ -900,7 +900,7 @@ function Popup.noteCard(ctx: any, title: string, body: string, signed: string?)
 		Text = body,
 		FontFace = SERIF,
 		TextSize = 24,
-		TextColor3 = SEPIA,
+		TextColor3 = INK,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Position = UDim2.fromOffset(18, 14),
@@ -910,7 +910,7 @@ function Popup.noteCard(ctx: any, title: string, body: string, signed: string?)
 	text.TextScaled = true
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 15, Parent = text })
 	if signed then
-		Ui.text({ Text = signed, FontFace = SERIF, TextSize = 22, TextColor3 = SEPIA, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -10), Size = UDim2.new(1, -36, 0, 28), Parent = paper })
+		Ui.text({ Text = signed, FontFace = SERIF, TextSize = 22, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -10), Size = UDim2.new(1, -36, 0, 28), Parent = paper })
 	end
 	Kit.buttons(c.face, H - 62, { { text = "Close", kind = "grey", go = c.close } })
 end

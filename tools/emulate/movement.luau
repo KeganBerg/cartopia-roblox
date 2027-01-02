@@ -135,6 +135,22 @@ local queue = { n = 0, sum = 0, min = 99, max = 0 }
 local speeds = { n = 0, still = 0 }
 local player = nil
 local block = { ahead = 0, through = 0 }
+-- Turn signals: the side a car signals, and the way it had turned by the time it stopped.
+local blinking, turns = {}, { right = 0, wrong = 0, straight = 0 }
+local function signals(c)
+	local face = c.shown.ZVector
+	local yaw, side, b = math.atan2(face.X, face.Z), c.detail.signal or 0, blinking[c]
+	if side ~= 0 and not b then
+		blinking[c] = { from = yaw, side = side }
+	elseif b and side ~= b.side then
+		local by = math.deg((yaw - b.from + math.pi) % (2 * math.pi) - math.pi)
+		if process.env.LIST and not (math.abs(by) >= 30 and (by < 0) == (b.side == 1)) then
+			print(`  signal {c.uid} side {b.side} now {side} turned {f1(by)} bend {c.bend ~= nil} v{f1(c.v)} plan {c.plan} s {f1(c.s)} turn {c.turn}`)
+		end
+		turns[if math.abs(by) < 30 then "straight" elseif (by < 0) == (b.side == 1) then "right" else "wrong"] += 1
+		blinking[c] = nil
+	end
+end
 for k = 1, math.floor(SECONDS / DT) do
 	clock += DT
 	Crashes._tick()
@@ -183,6 +199,7 @@ for k = 1, math.floor(SECONDS / DT) do
 		local hl, hw = WorldLife.sizeOf(c)
 		local face = at.ZVector
 		table.insert(boxes, { c = c, x = at.X, z = at.Z, face = face, hl = hl, hw = hw })
+		signals(c)
 		if player and Crash.hit(Crash.box(at.X, at.Z, face.X, face.Z, hl, hw), Crash.box(player.X, player.Z, player.ZVector.X, player.ZVector.Z, 5.5, 3)) then
 			note("car drives through the player's stopped car", 1, `{c.uid} v{f1(c.v)}`, c.uid)
 		end
@@ -223,7 +240,7 @@ for k = 1, math.floor(SECONDS / DT) do
 		if lv then
 			local a = (v - lv) / DT
 			if a < -75 and lv > 8 then
-				note("car stamps on the brakes (over 75)", -a, `{c.uid} {f1(lv)} to {f1(v)} hold {c.hold} t{f1(k * DT)}`, c.uid)
+				note("car stamps on the brakes (over 75)", -a, `{c.uid} {f1(lv)} to {f1(v)} hold {c.hold} now {f1(c.v)} bend {c.bend ~= nil} back {f1(c.back)} s {f1(c.s)} {c.along}{c.line} t{f1(k * DT)}`, c.uid)
 			elseif a > 45 then
 				note("car leaps off (over 45)", a, `{c.uid} {f1(lv)} to {f1(v)} t{f1(k * DT)}: {before[c]} -> {c.net.name} {c.along}{c.line} s{math.floor(c.s)} d{c.dir} bend{c.bend ~= nil}`, c.uid)
 			end
@@ -294,6 +311,7 @@ for k = 1, math.floor(SECONDS / DT) do
 	end
 end
 print(`{WHERE} spot {SPOT}, {SECONDS} s: cars still {math.floor(speeds.still / math.max(1, speeds.n) * 100)}% of the time; queues {f1(queue.sum / math.max(1, queue.n))} studs bumper to bumper ({f1(queue.min)} to {f1(queue.max)})`)
+print(`  turn signals: {turns.right} turned the way they blinked, {turns.wrong} the other way, {turns.straight} didn't turn`)
 for _, kind in order do
 	local f = found[kind]
 	print(`  {kind}: {f.count} times, {f1(f.n * DT)} s, worst {f1(f.worst)}`)

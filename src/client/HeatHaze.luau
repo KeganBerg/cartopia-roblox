@@ -566,8 +566,9 @@ local function stepFires(camPos: Vector3, flat: Vector3, low: boolean, now: numb
 		local top = src.Position.Y + ext.Y
 		local rate: number
 		if wide > HeatHaze.WIDE then
-			-- A lava bed: off a patch of it about 26 studs ahead of you (kept inside its edges).
-			local c = nearestIn(src, camPos + flat * 26)
+			-- A lava bed: off a patch of it about 26 studs ahead of you (kept inside its edges); from a car,
+			-- further on, or the strands rise over your own boot. (Kegan's picture, 2027-01-02.)
+			local c = nearestIn(src, camPos + flat * (if CarDrive.isActive() then 60 else 26))
 			widen(v, 5)
 			v.part.Size = Vector3.new(math.min(30, ext.X), 0.2, math.min(30, ext.Z))
 			v.part.CFrame = CFrame.new(c.X, top + 1.5, c.Z)

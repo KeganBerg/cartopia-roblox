@@ -13,7 +13,7 @@ local files = {
 	"./pictureids",
 	"./onequeue",
 	"./avatars",
-	"./maphints",
+	"./maphints", "./mapsearch",
 	"./foundareas",
 	"./worldroute",
 	"./routeline",

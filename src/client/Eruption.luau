@@ -118,7 +118,8 @@ function Client.pill(o: Pill?)
 end
 
 local big: TextLabel? = nil
-local function bigText(text: string, colour: Color3?, size: number?)
+-- line: on the start line, between the gate's sign and your own car, covering neither.
+local function bigText(text: string, colour: Color3?, size: number?, line: boolean?)
 	local root = SandKit.hud()
 	if not root then
 		return
@@ -126,7 +127,7 @@ local function bigText(text: string, colour: Color3?, size: number?)
 	if big then
 		big:Destroy()
 	end
-	local l = Ui.text({ Name = "LavaBig", Text = text, TextSize = size or 120, ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 150), Size = UDim2.fromOffset(640, 140), TextColor3 = colour or Ui.WHITE, Stroke = 4, Shadow = 8, Parent = root })
+	local l = Ui.text({ Name = "LavaBig", Text = text, TextSize = size or 120, ZIndex = 45, AnchorPoint = Vector2.new(0.5, if line then 0.5 else 0), Position = if line then UDim2.fromScale(0.5, 0.445) else UDim2.new(0.5, 0, 0, 150), Size = UDim2.fromOffset(640, 140), TextColor3 = colour or Ui.WHITE, Stroke = 4, Shadow = 8, Parent = root })
 	if not Motion.reduced() then
 		local scale = Ui.new("UIScale", { Scale = 1.5, Parent = l })
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -150,6 +151,26 @@ local function carRoot(): BasePart?
 	local _, root = SandKit.body()
 	return if root and player:GetAttribute("Driving") == true then root else nil
 end
+-- How far the driven car's nose is ahead of its middle, and how long it is.
+local function carNose(): (number, number?)
+	local root = carRoot()
+	local car = workspace:FindFirstChild("DrivenCar")
+	local nose, tail = 0, 0
+	if root and car then
+		for _, p in car:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				local cf, h = root.CFrame:ToObjectSpace(p.CFrame), p.Size / 2
+				local reach = math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z
+				nose, tail = math.max(nose, reach - cf.Position.Z), math.max(tail, reach + cf.Position.Z)
+			end
+		end
+	end
+	if nose > 2 and nose < 14 then
+		return nose, nose + tail
+	end
+	return 7.7, nil
+end
+Client._nose = carNose
 
 -- While they count down the view's round in front of the car, looking back over it at the lake coming up
 -- over the rim behind them; then it swings round to the chase view before "GO!".
@@ -190,7 +211,7 @@ local function finish()
 	Client.pill(nil)
 end
 local function join()
-	send("join")
+	send("join", (select(2, carNose())))
 end
 Client.join = join
 local function openCard()
@@ -206,6 +227,10 @@ local WHY_NO = {
 	late = "🌋 You left the start gate",
 	car = "🌋 Can't start the run here",
 }
+-- How long till the eruption after this one.
+local function nextOne(): string
+	return Cards.clock(Eruption.after(now()) - now())
+end
 local WHY_OVER = { car = "🌋 Run over: you left your car", off = "🌋 Run over: stay on the mountain road", warp = "🌋 Run over" }
 
 local function onEvent(e: any)
@@ -221,12 +246,24 @@ local function onEvent(e: any)
 		end
 		-- (Gone off somewhere else, or down in the forge: they know they've left.)
 		if e.why ~= "late" or player:GetAttribute("OnIsland") == true then
-			SandKit.toast(WHY_NO[e.why] or WHY_NO.car)
+			SandKit.toast(if e.why == "full" then `🌋 This eruption's full! Next one in {nextOne()}` else WHY_NO[e.why] or WHY_NO.car)
+		end
+	elseif e.op == "moved" then
+		-- (Somebody who hasn't had a go yet has their place.)
+		down = e.go
+		if e.go then
+			SandKit.toast(`🌋 First-timers go first! Your next go is in {Cards.clock(e.go - now())}`)
+		else
+			Client.pill(nil)
+			SandKit.toast(`🌋 First-timers go first! Next eruption in {nextOne()}`)
 		end
 	elseif e.op == "grid" then
 		down = nil
+		Cards.tried = Eruption.next(e.go)
 		Cards.close()
 		local d, u = Eruption.slot(e.slot)
+		-- (Its nose at the front of its box, however long it is.)
+		d -= Eruption.BOX.nose + carNose()
 		local x, y, z = Eruption.beside(d, u)
 		local _, _, _, dx, dz = Eruption.at(d)
 		CarDrive.held = true
@@ -244,10 +281,10 @@ local function onEvent(e: any)
 		if e.go then
 			down = e.go
 			bigText("CAUGHT!", HOT, 92)
-			SandKit.toast("🌋 The lava got you! You're in the next wave")
+			SandKit.toast(`🌋 The lava got you! Your next go is in {Cards.clock(e.go - now())}`)
 		else
 			bigText("CAUGHT!", HOT, 92)
-			SandKit.toast(`🌋 The lava got you! Next eruption in {Cards.clock(Eruption.nextWave(now()) - now())}`)
+			SandKit.toast(`🌋 The lava got you! Next eruption in {nextOne()}`)
 		end
 	elseif e.op == "home" then
 		finish()
@@ -274,7 +311,7 @@ local function stepRun(r: Run, unix: number)
 		local n = math.ceil(-t)
 		if n <= 3 and n < r.said then
 			r.said = n
-			bigText(tostring(n))
+			bigText(tostring(n), nil, 92, true)
 			pcall(Sfx.countdown, false)
 		end
 		Client.pill({ left = "Lava Run", right = `{n}` })
@@ -283,7 +320,7 @@ local function stepRun(r: Run, unix: number)
 	if r.said > 0 then
 		r.said = 0
 		CarDrive.held = false
-		bigText("GO!", Color3.fromHex("#7CFC6A"))
+		bigText("GO!", Color3.fromHex("#7CFC6A"), 92, true)
 		pcall(Sfx.countdown, true)
 	end
 	local root = carRoot()
