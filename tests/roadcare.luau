@@ -77,4 +77,72 @@ return function(test)
 		local t = Road.read(Road.aged(words, 3, 41))
 		assert(t.look == 3 and t.seed == 41 and t.x == -3 and t.z == 14 and t.oneWay == -1)
 	end)
+
+	-- A server with one player in it, whose store can be made to fail.
+	local function server(raw, level, fails)
+		local Keep = require("../src/server/RoadCare")
+		local s = { time = TODAY * 86400 + 100, saved = raw, writes = 0, redrawn = 0, later = {}, fails = fails, player = { UserId = 7, Parent = true } }
+		s.view = { last = { level = level, roads = town(12) }, ageRoads = function()
+			s.redrawn += 1
+		end }
+		s.keeper = Keep.keeper({
+			GetAsync = function()
+				assert(not s.fails, "down")
+				return s.saved
+			end,
+			SetAsync = function(_, id, v)
+				assert(not s.fails and id == "7", "down")
+				s.writes += 1
+				s.saved = { since = v.since, laid = table.clone(v.laid) }
+			end,
+		}, function()
+			return s.view
+		end, { now = function()
+			return s.time
+		end, wait = function() end, delay = function(_, f)
+			table.insert(s.later, f)
+		end })
+		s.looks = function()
+			return Keep.looks(7, s.view.last.roads)
+		end
+		s.keeper.join(s.player)
+		return s
+	end
+
+	test("road care, server: a visit's repaving is kept for the next one", function()
+		local s = server(nil, 20)
+		assert(s.redrawn == 1 and #s.later == 1)
+		s.later[1]()
+		assert(s.writes == 1)
+		local worn = count(Care.start(20, TODAY), s.view.last.roads, Care.WORN, TODAY)
+		local done = s.keeper.ask(s.player, nil)
+		assert(#done == worn and worn > 5 and s.looks()(done[1]) == Care.FRESH and s.redrawn == 2)
+		-- (Too soon after the last; nothing left to do; not a stretch at all.)
+		assert(s.keeper.ask(s.player, nil) == nil)
+		s.time += 1
+		assert(#s.keeper.ask(s.player, nil) == 0)
+		assert(s.keeper.ask(s.player, 5) == nil and s.keeper.ask(s.player, string.rep("1", 40)) == nil)
+		s.keeper.leave(s.player)
+		assert(s.writes == 2 and s.looks() == nil)
+		local again = server(s.saved, 20)
+		assert(again.looks()(done[1]) == Care.FRESH and #again.later == 0)
+	end)
+
+	test("road care, server: a store that's down costs nobody anything kept", function()
+		local s = server({ since = TODAY - 9, laid = {} }, 20, true)
+		-- (Couldn't be read: plain roads, no repaving, nothing written over it.)
+		assert(s.looks() == nil and s.keeper.ask(s.player, nil) == nil)
+		s.fails = false
+		s.keeper.leave(s.player)
+		s.keeper.close()
+		assert(s.writes == 0)
+		-- A write that fails is tried again as the server closes.
+		s = server(nil, 20)
+		s.fails = true
+		s.later[1]()
+		assert(s.writes == 0)
+		s.fails = false
+		s.keeper.close()
+		assert(s.writes == 1 and s.keeper.writing == 0)
+	end)
 end
