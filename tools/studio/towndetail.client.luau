@@ -113,6 +113,54 @@ task.spawn(function()
 			shot(v[6] .. "-2")
 		end
 	end
+	-- Street furniture: one of each kind, its front and its back.
+	local stands = {}
+	local function street(name, off, high, round, tail)
+		local at = stands[name]
+		if not at then
+			print("DETAIL no stand", name)
+			return
+		end
+		local a = math.rad(round)
+		-- (A front is at -z.)
+		local eye = at * CFrame.new(math.sin(a) * off, high, -math.cos(a) * off)
+		lens = 50
+		seeing = CFrame.lookAt(eye.Position, (at * CFrame.new(0, if string.find(name, "^lamp") then high * 0.9 else 2.6, 0)).Position)
+		task.wait(1.5)
+		shot("street-" .. name .. tail)
+	end
+	for _, t in workspace.Towns:GetChildren() do
+		if t:GetAttribute("Owner") == player.UserId and t:FindFirstChild("Roads") then
+			for _, tile in t.Roads:GetChildren() do
+				for _, one in string.split(tile:GetAttribute("Stands") or "", ";") do
+					local kind, x, y, z, turn = string.match(one, "^(%w+),([^,]+),([^,]+),([^,]+),([^,]+)$")
+					if kind and not stands[kind] then
+						stands[kind] = CFrame.new(tonumber(x), tonumber(y), tonumber(z)) * CFrame.Angles(0, tonumber(turn), 0)
+					end
+				end
+				for _, lamp in tile:GetChildren() do
+					if lamp.Name == "StreetLamp" then
+						stands["lamp" .. lamp:GetAttribute("Kind")] = lamp:GetPivot()
+					end
+				end
+			end
+		end
+	end
+	for _, k in { "sign", "bin", "news", "mail", "planter", "box", "meter", "bikes", "bollards", "hydrant" } do
+		street(k, 8, 5, 25, "-front")
+		if k ~= "bikes" and k ~= "bollards" and k ~= "hydrant" then
+			street(k, 8, 5, 155, "-back")
+		end
+	end
+	for _, k in { "lampcobra", "lamplantern", "lampglobe" } do
+		street(k, 13, 13, 30, "")
+	end
+	for _, v in { { "bench", 18, 7, 200, 2, "bench", 50 }, { "busstop", 30, 16, 160, 9, "busstop-back", 50 }, { "billboard", 40, 16, 155, 15, "billboard-back", 50 }, { "picnic", 20, 9, 20, 3, "picnic", 50 } } do
+		if look(v) then
+			task.wait(3)
+			shot(v[6])
+		end
+	end
 	local folk = workspace:FindFirstChild("WindowPeople")
 	print("DETAIL people", folk and #folk:GetChildren())
 	workspace:SetAttribute("SeaPhase", 0.5)
@@ -126,6 +174,9 @@ task.spawn(function()
 			task.wait(7)
 			shot((v[6] or v[1]) .. "-night")
 		end
+	end
+	for _, k in { "lampcobra", "lamplantern", "lampglobe", "sign" } do
+		street(k, if k == "sign" then 8 else 16, if k == "sign" then 5 else 12, 30, "-night")
 	end
 	workspace:SetAttribute("SeaPhase", 0.12)
 	for _, i in { 1, 3 } do

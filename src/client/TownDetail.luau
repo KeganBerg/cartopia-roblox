@@ -5,6 +5,8 @@
 -- this reads them, builds the result on this screen only (nothing for the server to keep or send),
 -- and takes it away as the camera moves on or the building is rebuilt, moved or sold.
 --
+-- The street furniture between them (signs, lamps, bins, benches) gets its own: shared/StreetDetail.
+--
 -- The bigger pieces (awning stripes, bands, roof plant) go further out, for the town view from above.
 
 local Players = game:GetService("Players")
@@ -13,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("TownDetail")) :: any
+local Street = require(Shared:WaitForChild("StreetDetail")) :: any
 local Detail = require(script.Parent.Detail)
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
@@ -26,6 +29,8 @@ local NEAR, FAR = 130, 330
 local NEAR_LOW, FAR_LOW = 65, 150
 -- At most this many pieces up at once, nearest buildings first.
 local MOST, MOST_LOW = 4500, 1100
+-- Street furniture is small: dressed only this share as far off as a building.
+local STREET = 0.6
 local KEEP = 1.15 -- kept till this much further out, so nothing flickers on the edge
 local EVERY = 0.4 -- seconds between looks round
 local BUDGET = 0.0015 -- of each frame spent building
@@ -141,6 +146,27 @@ local function yaw(s: any): number
 	return if s.sign > 0 then math.pi / 2 else -math.pi / 2
 end
 
+-- The speed limit, set out as on a real sign: two small words over a big number.
+local function speedSign(part: Part)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 1
+	for _, t in { { "SPEED", 0.07, 0.2 }, { "LIMIT", 0.27, 0.2 }, { "25", 0.48, 0.45 } } do
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Position, l.Size = UDim2.fromScale(0.1, t[2] :: number), UDim2.fromScale(0.8, t[3] :: number)
+		l.Text = t[1] :: string
+		l.Font = Enum.Font.Oswald
+		l.FontFace = Font.new(l.FontFace.Family, Enum.FontWeight.Bold)
+		l.TextScaled = true
+		l.TextColor3 = Color3.fromHex("#14171a")
+		l.Parent = gui
+	end
+	gui.Parent = part
+end
+
 function TownDetail.build(p: any, pivot: CFrame): Part
 	local part = template:Clone()
 	local cf = CFrame.new(p.x, p.y, p.z)
@@ -176,11 +202,19 @@ function TownDetail.build(p: any, pivot: CFrame): Part
 		return part
 	end
 	part.Material = (Enum.Material :: any)[p.m]
+	if p.sign == "speed" then
+		speedSign(part)
+	end
 	return part
 end
 
 -- A building's detail as worked out (also for previews, tools/emulate).
 function TownDetail.plan(model: Model, rest: (() -> ())?): { any }
+	-- (A bench, a bus stop: its own list.)
+	local placed = Street.pieces(`decor:{model:GetAttribute("Def")}`, Catalog.SEASON)
+	if placed then
+		return placed
+	end
 	local at = model:GetPivot().Position
 	local yard: any = nil
 	local lot = model:FindFirstChild("Lot")
@@ -198,6 +232,34 @@ function TownDetail.plan(model: Model, rest: (() -> ())?): { any }
 	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest, Catalog.SEASON, yard)
 end
 
+-- What stands along a town's streets: where, and its detail (shared/StreetDetail).
+type Stand = { id: number, cf: CFrame, plan: { any } }
+function TownDetail.stands(roads: Instance, idOf: (Instance) -> number): { Stand }
+	local out: { Stand } = {}
+	for _, tile in roads:GetChildren() do
+		local text = tile:GetAttribute("Stands")
+		if type(text) == "string" then
+			for i, one in string.split(text, ";") do
+				local kind, x, y, z, turn = string.match(one, "^(%w+),([^,]+),([^,]+),([^,]+),([^,]+)$")
+				local plan = kind and Street.pieces("prop:" .. kind, Catalog.SEASON)
+				if plan then
+					-- (A tile's things share its number, a fraction apart.)
+					table.insert(out, { id = idOf(tile) + i / 64, cf = CFrame.new(tonumber(x) :: number, tonumber(y) :: number, tonumber(z) :: number) * CFrame.Angles(0, tonumber(turn) :: number, 0), plan = plan })
+				end
+			end
+		end
+		for _, lamp in tile:GetChildren() do
+			if lamp.Name == "StreetLamp" and lamp:IsA("Model") then
+				local plan = Street.pieces(`lamp:{lamp:GetAttribute("Kind")}`, Catalog.SEASON)
+				if plan then
+					table.insert(out, { id = idOf(lamp), cf = lamp:GetPivot(), plan = plan })
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- ---- Watching ---------------------------------------------------------------------------------
 
 type Dressed = { cf: CFrame, near: boolean, folder: Model, left: { any }, on: boolean }
@@ -207,7 +269,7 @@ type Known = { cf: CFrame, plan: { any }?, lamps: { Part }? }
 -- (Kept by a number on each model, not the model itself: the emulator's instances aren't the same
 -- table key twice.)
 local ids = 0
-local function idOf(m: Model): number
+local function idOf(m: Instance): number
 	local k = m:GetAttribute("DetailId")
 	if type(k) ~= "number" then
 		ids += 1
@@ -225,6 +287,8 @@ function TownDetail.start()
 	local known: { [number]: Known } = {}
 	local queue: { Dressed } = {}
 	local planning: { { model: Model, known: Known, job: thread? } } = {}
+	-- Each town's street furniture, listed afresh now and then (roads get built, lamps swapped).
+	local streets: { [string]: { at: number, list: { Stand } } } = {}
 	local wait = 0
 	local turn = 0 -- when this frame's planning began
 
@@ -310,7 +374,7 @@ function TownDetail.start()
 		local lens = math.tan(math.rad(cam.FieldOfView) / 2) / math.tan(math.rad(35))
 		local low = Detail.low()
 		local near, far = if low then NEAR_LOW else NEAR, if low then FAR_LOW else FAR
-		local list = {}
+		local list: { { d: number, m: Model?, stand: Stand? } } = {}
 		local seen: { [number]: boolean } = {}
 		for _, town in towns:GetChildren() do
 			local buildings = town:FindFirstChild("Buildings")
@@ -326,15 +390,34 @@ function TownDetail.start()
 					end
 				end
 			end
+			local roads = town:FindFirstChild("Roads")
+			local origin = town:GetAttribute("Origin")
+			if roads and typeof(origin) == "Vector3" and ((origin :: Vector3) - eye).Magnitude * lens < 1400 then
+				local s = streets[town.Name]
+				if not s or os.clock() - s.at > 3 then
+					s = { at = os.clock(), list = TownDetail.stands(roads, idOf) }
+					streets[town.Name] = s
+				end
+				for _, e in s.list do
+					local d = (e.cf.Position - eye).Magnitude * lens
+					if d < near * STREET * KEEP then
+						seen[e.id] = true
+						table.insert(list, { stand = e, d = d / STREET })
+					end
+				end
+			end
 		end
 		table.sort(list, function(a, b)
 			return a.d < b.d
 		end)
 		if not low then
 			local close = {}
-			for i = 1, math.min(8, #list) do
-				if list[i].d < near then
-					table.insert(close, list[i].m)
+			for _, e in list do
+				if e.d >= near or #close == 8 then
+					break
+				end
+				if e.m then
+					table.insert(close, e.m)
 				end
 			end
 			light(close, eye)
@@ -342,9 +425,9 @@ function TownDetail.start()
 		local want: { [number]: boolean } = {}
 		local room = if low then MOST_LOW else MOST
 		for _, e in list do
-			local m = e.m :: Model
-			local id = idOf(m)
-			local cf = TownDetail.frame(m)
+			local stand = e.stand
+			local id = if stand then stand.id else idOf(e.m :: Model)
+			local cf = if stand then stand.cf else TownDetail.frame(e.m :: Model)
 			local k: Known? = known[id]
 			if k and k.cf ~= cf then
 				drop(id)
@@ -356,10 +439,12 @@ function TownDetail.start()
 				continue
 			end
 			if not k then
-				local fresh: Known = { cf = cf, plan = nil }
+				local fresh: Known = { cf = cf, plan = if stand then stand.plan else nil }
 				known[id] = fresh
 				k = fresh
-				table.insert(planning, { model = m, known = fresh })
+				if not stand then
+					table.insert(planning, { model = e.m :: Model, known = fresh })
+				end
 			end
 			local plan = (k :: Known).plan
 			if not plan then

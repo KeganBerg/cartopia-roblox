@@ -226,4 +226,25 @@ return function(test)
 		end
 		assert(#boxes == wall)
 	end)
+
+	test("street detail: every sidewalk prop and lamp post has some, small, close to it, and snow in winter only", function()
+		local Street = require("../src/shared/StreetDetail")
+		local kinds = { "lamp:cobra", "lamp:lantern", "lamp:globe", "prop:hydrant" }
+		for _, k in require("../src/shared/Game/streetFurniture").PROPS do
+			table.insert(kinds, "prop:" .. k)
+		end
+		for _, k in kinds do
+			local winter, summer = Street.pieces(k, "winter"), Street.pieces(k, "summer")
+			assert(winter and #winter > 0 and #winter <= 45, k)
+			assert(count(winter, function(p) return p.m == "Snow" end) > 0, k)
+			assert(count(summer, function(p) return p.m == "Snow" end) == 0, k)
+			-- (Nothing reaches far off its spot, or under the pavement.)
+			for _, p in winter do
+				assert(math.abs(p.x) < 3.6 and math.abs(p.z) < 6.2 and p.y > 0 and p.y < 18.5, k)
+				assert(p.w > 0 and p.h > 0 and p.d > 0, k)
+			end
+		end
+		assert(Street.pieces("prop:nothing", "winter") == nil)
+		assert(Street.pieces("decor:nil", "winter") == nil)
+	end)
 end

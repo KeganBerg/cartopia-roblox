@@ -5,7 +5,7 @@ saves (landmarkbuild.py), noon held still (as seabuild.py) and finishtown's stre
   python tools/studio/towndetailbuild.py <copy>      (the copy must be under the temp folder)
   rojo build <copy> -o "<copy>/TEST BUILD town (Claude).rbxl"
 
-It runs by itself after Play (about 4 minutes). It prints FAKECHECK: play the place only when it says
+It runs by itself after Play (about 13 minutes). It prints FAKECHECK: play the place only when it says
 real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
 
@@ -38,7 +38,9 @@ for old, new in (
     ('{ "diner", 5, 10, 1 }', '{ "tires", 5, 10, 6 }'), ('{ "bowling", 9, 10, 3 }', '{ "offices", 9, 10, 8 }'), ('{ "police", 14, 10, 1 }', '{ "police", 14, 10, 9 }'),
     ('{ "condos", 12, 12, 3 }', '{ "condos", 12, 12, 8 }'), ('{ "villa", 5, 5, 1 }', '{ "glasstower", 5, 5, 3 }'),
     ('{ "cinema", 7, 5, 1 }', '{ "hospital", 7, 5, 8 }'), ('{ "garage", 13, 5, 1 }', '{ "glasstower", 13, 5, 10 }'),
-    ('{ "motel", 16, 10, 1 }', '{ "hq", 16, 10, 8 }'),
+    # (And what players place by the road: shared/StreetDetail.)
+    ('{ "motel", 16, 10, 1 }', '{ "hq", 16, 10, 8 }, { "bench", 18, 10, 1 }, { "busstop", 19, 10, 1 }'),
+    ('{ "showroom", 15, 5, 1 }', '{ "showroom", 15, 5, 1 }, { "billboard", 17, 5, 1 }, { "picnic", 19, 5, 1 }'),
 ):
     swap("tools/studio/finishtown.server.luau", old, new)
 p.write_text(json.dumps(d, indent=2), encoding="utf-8")
