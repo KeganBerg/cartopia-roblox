@@ -151,6 +151,25 @@ want(count("caught") == 0, "caught at 37 studs a second")
 local Ash, DayNight = emu.require(S.EruptionAsh), emu.require(S.DayNight)
 want(DayNight.ash == 1, `the ash is {DayNight.ash} in mid eruption`)
 want(Ash.amount(1798304400 - 1) == 0 and Ash.amount(1798304400 + E.OVER) == 0, "ash outside an eruption")
+-- Down in a cave it goes, its colour too, and it's back outside; off the island it's gone.
+local mid, was = 1798304400 + 60, emu.require(S.EruptionAsh) and DayNight.indoor
+local function pass(from, secs, near)
+	for i = 1, secs * 10 do
+		Ash.step(from + i / 10, near)
+	end
+end
+pass(mid, 4, true)
+want(DayNight.ash == 1, "no ash outside")
+DayNight.indoor = {}
+pass(mid + 4, 1, true)
+want(DayNight.ash > 0 and DayNight.ash < 1, "the ash went out at once indoors")
+pass(mid + 5, 4, true)
+want(DayNight.ash == 0, `ash indoors: {DayNight.ash}`)
+DayNight.indoor = was
+pass(mid + 9, 4, true)
+want(DayNight.ash == 1, "the ash didn't come back outside")
+pass(mid + 13, 4, false)
+want(DayNight.ash == 0, "ash off the island")
 want(leads > 500, "no plate on the way down")
 Client._event({ op = "home", lead = 1200, medal = 2, coins = 15000, gems = 0, first = false, out = true, best = 1200, beat = true, week = 1 })
 want(not RaceLock.active() and CarDrive.medium == nil and pill() == nil, "not let go at the end")
