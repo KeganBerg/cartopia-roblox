@@ -143,6 +143,11 @@ function ShopSigns.dress(o: any)
 		end
 		return cap, wide * cap
 	end
+	-- The rail behind capitals standing on an edge, near their tops: it ties them together (and holds up
+	-- an apostrophe).
+	local function rail(y: number, b: number, cap: number, wide: number, c: string)
+		put({ n = "SignRail", s = "Block", y = y + cap * 0.8, w = wide - 0.1, h = 0.12, d = 0.12, c = c, m = "Metal", lod = "fine" }, 0, b + 0.04)
+	end
 	-- The name, with its smaller line under it when there is one, centred on (a, mid) in a space
 	-- `tall` high and `most` wide.
 	local function lockup(font: string, font2: string, a: number, mid: number, b: number, tall: number, most: number, look: any, look2: any?): number
@@ -298,7 +303,8 @@ function ShopSigns.dress(o: any)
 		-- the rest fix them to a slatted timber or dark metal face, the trade's symbol beside them.
 		if hash(seed, 71) < 0.5 then
 			local c = pick({ "#f6f7f8", "#f6f7f8", "#e0a63a", "#e5533d" }, seed, 72)
-			words(upper(o.name), "poppins", 0, floor + TOP + 0.47, -3.85, 2.05, if kind == "lobby" then most else most + 2, { c = c, d = 0.5, lamp = if c == "#f6f7f8" then "#ffe3b0" else c, track = 0.04 })
+			local cap, wide = words(upper(o.name), "poppins", 0, floor + TOP + 0.47, -3.85, 2.05, if kind == "lobby" then most else most + 2, { c = c, d = 0.5, lamp = if c == "#f6f7f8" then "#ffe3b0" else c, track = 0.04 })
+			rail(floor + TOP + 0.47, -3.85, cap, wide, "#1d2125")
 		else
 			local face = pick({ { "#23282c", "Metal" }, { "#7a5236", "WoodPlanks" }, { "#1f3b34", "Metal" }, { "#8c4a34", "WoodPlanks" }, { "#e9e9e6", "Concrete" } }, seed, 73)
 			local ink = if face[1] == "#e9e9e6" then "#1f2326" else "#fbfbf8"
@@ -324,10 +330,17 @@ function ShopSigns.dress(o: any)
 			-- (Too long for one line of a good size.)
 			look.one, look.first, look.second, look.gap, look.track2 = nil, 0.5, 0.46, 0.24, 0.3
 			look.case = upper
-			lockup("cinzel", "cinzel", 0, if dark then TOP + 2.35 else 13.1, plane, 2.9, most, look)
+			local wide = lockup("cinzel", "cinzel", 0, if dark then TOP + 2.35 else 13.1, plane, 2.9, most, look)
+			if dark then
+				-- (Two lines can't stand on the canopy's edge by themselves: a bronze plate behind them.)
+				box("SignBoard", 0, TOP + 0.9, plane + 0.08, wide + 2, 2.9, 0.16, "#1c1815", "Metal")
+			end
 			return
 		end
-		words(upper(o.name), "cinzel", 0, floor + (if dark then TOP + 0.97 else 12.2), plane, if dark then 1.9 else 1.6, most, look)
+		local cap, wide = words(upper(o.name), "cinzel", 0, floor + (if dark then TOP + 0.97 else 12.2), plane, if dark then 1.9 else 1.6, most, look)
+		if dark then
+			rail(floor + TOP + 0.97, plane, cap, wide, "#2a2018")
+		end
 	elseif style == "brick" or style == "timber" then
 		-- A painted board in a thin gilt line, gold serif letters, lamps on curved necks over it, and the
 		-- trade's symbol hung out on an iron bracket.
