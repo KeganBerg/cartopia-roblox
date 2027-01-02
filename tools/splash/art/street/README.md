@@ -10,6 +10,13 @@ lamps and trees. `cars/<id>.webp`: one sheet per car, two layers that go over an
 (`at`, shares of the street picture) and where the car itself stands (`solid`, without its shadow;
 `tools/emulate/loadingmeasure.luau` reads it).
 
+`street-halloween.webp` (over fall) and `street-december.webp` (over winter) are the same street dressed
+up; `tilesFor` in `src/first/LoadingScreen.luau` says on which days.
+
+`more/<id>.webp`, `more.json`: each car's second sheet: what its headlights add when they're on
+(`lamps`; the cars whose lamps are hidden have none), and the car parked at the left and the right kerb
+(`Lbase`, `Lpaint`, `Rbase`, `Rpaint`), behind the one in the road.
+
 `node tools/splash/build.mjs <web repo>` cuts this up into what gets uploaded and writes
 `src/first/SplashImages.luau`.
 
@@ -25,6 +32,9 @@ scripts expect to sit in `/root/hero`, write to `/root/w`, and read these:
 3. `zzb.luau` per season: `/tmp/bld-<season>.json`.
 4. `/root/cars.txt`: the car ids, separated by commas.
 
-Then `bg.py <season> 2048 36`, `carpass.py 2048 16 <ids>`, `pack.py 2048 <this folder>`.
+Then `bg.py <season> 2048 36` (also `winter-december`, `fall-halloween`), `carpass.py 2048 16 <ids>`,
+`pack.py 2048 <this folder>`. For the second sheets: `bg.py winter 1600 36`, `extras.py lamps 1024 24 <ids>`,
+`extras.py kerb 1600 16 <ids>`, `pack2.py 2048 <this folder> <ids>` (it writes a `more.json` of those cars
+alone: merge it into the one here).
 `sheet.py 2048 <ids> <columns> <season>` puts many cars on one picture: look at every car before
 it goes in. A new car needs its own sheet, or the screen shows the Hot Shot instead.
