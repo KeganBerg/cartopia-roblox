@@ -18,6 +18,11 @@
 -- them. A pane too near a corner, the top or the foot (where the room would cut into another skin
 -- or the roof) gets no room.
 
+local roblox: any = (getfenv(1) :: any).game
+local ShopWindows: any = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ShopWindows"))
+	else (require :: any)("./ShopWindows")
+
 local WindowRooms = {}
 
 -- How deep a room is, at most, and the least wall left in the middle (the block's core).
@@ -36,6 +41,7 @@ export type Pane = {
 	v0: number,
 	v1: number,
 	seed: number, -- tells its room apart
+	street: boolean?, -- a window at street height: a shop's things stand in it (shared/ShopWindows)
 	tight: boolean?, -- its room may not reach past the pane (something else of the model is near)
 }
 
@@ -127,7 +133,21 @@ function WindowRooms.usable(size: Size, panes: { Pane }): { boolean }
 	local D = WindowRooms.depths(size, panes)
 	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
 	local out = {}
-	for i, p in panes do
+	-- (The biggest first: a door's small pane in front of a shop's wide window doesn't take its room.)
+	local order = {}
+	for i in panes do
+		out[i] = false
+		table.insert(order, i)
+	end
+	local function area(i: number): number
+		return (panes[i].u1 - panes[i].u0) * (panes[i].v1 - panes[i].v0)
+	end
+	table.sort(order, function(a, b)
+		local x, y = area(a), area(b)
+		return if x == y then a < b else x > y
+	end)
+	for k, i in order do
+		local p = panes[i]
 		local ok = D[p.axis .. p.sign] >= MIN_DEPTH - 1e-9 and p.u1 - p.u0 > 0.4 and p.v1 - p.v0 > 0.4
 		if ok then
 			local lo, hi
@@ -139,10 +159,11 @@ function WindowRooms.usable(size: Size, panes: { Pane }): { boolean }
 			ok = p.u0 >= lo + EDGE - 1e-9 and p.u1 <= hi - EDGE + 1e-9 and p.v0 >= -hy + EDGE and p.v1 <= hy - EDGE
 		end
 		if ok then
-			for j = 1, i - 1 do
+			for n = 1, k - 1 do
+				local j = order[n]
 				local q = panes[j]
 				if out[j] and q.axis == p.axis and q.sign == p.sign and p.u0 < q.u1 and q.u0 < p.u1 and p.v0 < q.v1 and q.v0 < p.v1 then
-					ok = false -- (overlapping panes: the first keeps its room)
+					ok = false -- (overlapping panes: the bigger keeps its room)
 					break
 				end
 			end
@@ -467,8 +488,10 @@ end
 
 -- The pieces for a block of `size` with `panes` on its sides (WindowRooms.usable picks which get
 -- rooms). Without any usable pane, nothing: the block stays as it is. `kind`: what the building
--- is (WindowRooms.kindOf); `low`: phones and low graphics (fewer things in each room).
-function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: boolean?): { Piece }
+-- is (WindowRooms.kindOf); `low`: phones and low graphics (fewer things in each room). `id`: the
+-- building's model id, for what stands in its street windows.
+function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: boolean?, id: string?): { Piece }
+	local wares = ShopWindows.of(id)
 	local use = WindowRooms.usable(size, panes)
 	local depths = WindowRooms.depths(size, panes)
 	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
@@ -564,6 +587,39 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 			local f, c = lo + SKIN, hi - SKIN -- floor and ceiling heights
 			local L, R = a + SKIN + 0.04, b - SKIN - 0.04 -- the room's inside, across
 			local RD, RH = wb - wf, c - f
+			-- A shop's street window: a bench along the glass up to its sill, its things in a row on it. The
+			-- room behind keeps the rest of the depth.
+			if wares and p.street and RD >= 1.1 and p.u1 - p.u0 >= 1.8 and p.v1 - p.v0 >= 1.8 then
+				local deep = math.min(1.5, RD * 0.6)
+				local top = math.max(f + 0.1, p.v0 + 0.06)
+				local l, q = math.max(L, p.u0), math.min(R, p.u1)
+				local function put(nm: string, u: number, tw: number, y0: number, y1: number, wc: number, td: number, extra: { [string]: any })
+					extra.pane = i
+					table.insert(out, box(axis, sign, nm, u - tw / 2, u + tw / 2, y0, y1, wc - td / 2, wc + td / 2, extra))
+				end
+				local wc = wf + deep / 2
+				put("DisplayBase", (L + R) / 2, R - L, f, top - 0.06, wc, deep - 0.06, { c = "#5d4636", m = "Wood" })
+				put("DisplayTop", (L + R) / 2, R - L, top - 0.06, top, wc, deep, { c = "#8a6a4a", m = "Wood" })
+				-- (Under half the window's height, so the room still shows over them.)
+				local tall = (p.v1 - p.v0) * 0.5
+				local many = math.clamp(math.floor((q - l) / 1.75), 1, if low then 2 else 8)
+				local each = (q - l) / many
+				local from = math.floor(hash(p.seed * 5, 13) * 97)
+				-- (One size for all of them, so a cup isn't drawn as big as a tyre stack.)
+				local m = math.huge
+				for _, t in wares do
+					m = math.min(m, (each - 0.12) / t.wide, (deep - 0.04) / t.deep, (math.min(tall, c - top - 0.05)) / t.tall, 1.9)
+				end
+				for s = 1, many do
+					local t = wares[(from + s) % #wares + 1]
+					local u = l + each * (s - 0.5)
+					for _, b in t.bits do
+						put("Ware", u + b.u * m, b.w * m, top + b.y0 * m, top + b.y1 * m, wc, b.d * m, { c = b.c, s = b.s, m = b.m })
+					end
+				end
+				wf += deep + 0.04
+				RD = wb - wf
+			end
 			-- A ceiling light, a little in from the window (lit at night).
 			if not low and not ruin then
 				local lw = math.min(1.2, (R - L) * 0.4)
