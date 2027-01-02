@@ -65,6 +65,22 @@ function StreetLight.pool(d: number, real: number): number
 	return P.peak * (1 - math.clamp(real, 0, 1)) * out * out * (3 - 2 * out)
 end
 
+-- How strongly a street lamp shines on a car's paint, `along` studs ahead of it or behind and `across` to the
+-- side: full as it goes by, next to nothing half way to the next one, so light after light slides over the
+-- car. (How far across counts half: on a wide avenue the lamps still slide by.)
+StreetLight.SWEEP = 48
+function StreetLight.sweep(along: number, across: number): number
+	local k = math.clamp(1 - math.sqrt(along * along + across * across / 4) / StreetLight.SWEEP, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+
+-- How much of a traffic light's face you see from `to` (flat, from the lamp to you) when it shines along
+-- `out`: nothing from behind or edge on, all of it from anywhere in front.
+function StreetLight.facing(out: Vector3, to: Vector3): number
+	local d = math.sqrt(to.X * to.X + to.Z * to.Z)
+	return if d < 0.1 then 0 else math.clamp((out.X * to.X + out.Z * to.Z) / d * 1.6 - 0.2, 0, 1)
+end
+
 -- The light a lamp `up` studs over the road gives the ground `side` studs from its foot (Roblox's falls
 -- off with the square of what's left of its range), in the lamp's own brightness.
 function StreetLight.ground(up: number, side: number, range: number): number

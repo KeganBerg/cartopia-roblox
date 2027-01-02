@@ -109,6 +109,8 @@ local function lay(f: Flat, at: Vector3, eye: Vector3, long: number, wide: numbe
 	end
 end
 
+StreetGlow.bare, StreetGlow.flat, StreetGlow.show, StreetGlow.lay = bare, flat, show, lay
+
 -- One of these for each lamp or shop with light on the ground now; spare ones wait to be used again.
 type Glow = { flat: Flat, level: number, at: Vector3, color: Color3, want: boolean }
 local spare: { Flat } = {}
@@ -381,6 +383,11 @@ end
 
 -- ---------- Each step ----------
 local fade, looked = 0, math.huge
+local soaked = 0
+-- How far into the night's lights it is, and how wet the road is (0..1 each): client/StreetShine's too.
+function StreetGlow.now(): (number, number)
+	return fade, soaked
+end
 function StreetGlow.step(dt: number)
 	local cam = workspace.CurrentCamera
 	if not cam then
@@ -393,6 +400,8 @@ function StreetGlow.step(dt: number)
 	local budget = if Detail.low() then StreetGlow.BUDGET.low else StreetGlow.BUDGET.high
 	local w = TownWeather.last and TownWeather.last.weather
 	local wet = if w then math.clamp(w.wet or 0, 0, 1) * (1 - math.clamp(w.cover or 0, 0, 1)) else 0
+
+	soaked = wet
 
 	looked += dt
 	if looked >= 0.25 then

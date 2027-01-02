@@ -40,6 +40,21 @@ return function(test)
 		end
 	end)
 
+	test("streetlight: lamps slide over the car one after another", function()
+		assert(StreetLight.sweep(0, 0) == 1 and StreetLight.sweep(0, 30) > 0.7)
+		-- (Lamps 84 studs apart along the kerb: half way between two the paint is nearly dark.)
+		assert(StreetLight.sweep(42, 0) < 0.06 and StreetLight.sweep(42, 24) < 0.06 and StreetLight.sweep(-48, 0) == 0 and StreetLight.sweep(0, 500) == 0)
+	end)
+
+	test("streetlight: a traffic light colours the road only for those in front of it", function()
+		local function v(x, y, z): any
+			return { X = x, Y = y, Z = z }
+		end
+		local out = v(1, 0, 0)
+		assert(StreetLight.facing(out, v(80, 9, 20)) == 1)
+		assert(StreetLight.facing(out, v(0, 0, 50)) == 0 and StreetLight.facing(out, v(-60, 0, 0)) == 0)
+	end)
+
 	test("streetlight: a shop's light is a white, never a strong colour", function()
 		for kind in Interiors.KINDS do
 			local hex = StreetLight.shop(kind)

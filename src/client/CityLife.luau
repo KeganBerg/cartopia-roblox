@@ -586,6 +586,12 @@ local function makeLamps(folder: Instance, d: District, X: number, Z: number): L
 			p.CanQuery = false
 			p.CastShadow = false
 			p.Material = Enum.Material.Neon
+			-- (Which way it shines, where the road's middle is from its kerb, how high the road is: client/StreetShine colours the street with it.)
+			local ox, oz = CityStreets.toWorld(d, f[1], f[2])
+			p:SetAttribute("Out", Vector3.new(ox, 0, oz))
+			local mx, mz = CityStreets.toWorld(d, if f[1] ~= 0 then 0 else -px, if f[1] ~= 0 then -pz else 0)
+			p:SetAttribute("Mid", Vector3.new(mx, 0, mz))
+			p:SetAttribute("Road", d.y)
 			p.Parent = folder
 			if id then
 				Knocks.mark(p, id, false)

@@ -45,13 +45,17 @@ local VIEWS = {
 	{ "drivemarket", -5618, 31, -8786, -5687, 25, -8713 },
 	{ "drivefin", -7768, 31, -8786, -7836, 25, -8713 },
 	{ "walkdown", -5924, 27, -9036, -5967, 26, -8994 },
+	-- At a traffic light (client/StreetShine): the nearest ones are on the left and right of the crossing.
+	{ "signal", -5538, 29, -8771, -5604, 23, -8837 },
+	{ "signalold", -4729, 29, -9036, -4795, 23, -9102 },
 	{ "alley2", -4681, 33, -8625, -4725, 55, -8677 },
 }
 local NAMES = {}
 for i, v in VIEWS do
 	NAMES[i] = v[1]
 end
-local NIGHT = { sky = true, tower = true, street = true, glass = true, brick = true, deco = true, topmarket = true, drivedown = true, driveold = true, drivemarket = true, drivefin = true, walkdown = true }
+local NIGHT = { sky = true, tower = true, street = true, glass = true, brick = true, deco = true, topmarket = true, drivedown = true, driveold = true, drivemarket = true, drivefin = true, walkdown = true, signal = true, signalold = true }
+local WET = { signal = true, signalold = true, drivemarket = true, drivefin = true, driveold = true, walkdown = true }
 local DUSK = { drivedown = true, driveold = true, walkdown = true, street = true }
 
 local seeing: CFrame? = nil
@@ -91,11 +95,17 @@ task.spawn(function()
 		have += (if t.day.image ~= 0 then 1 else 0) + (if t.night.image ~= 0 then 1 else 0)
 	end
 	print("VELORA pictures", have)
-	for _, hour in { { "day", 0.1 }, { "dusk", 0.265 }, { "night", 0.5 } } do
+	local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
+	local TownWeather = require(Client:WaitForChild("TownWeather"))
+	for _, hour in { { "day", 0.1 }, { "dusk", 0.265 }, { "night", 0.5 }, { "wet", 0.5 } } do
 		workspace:SetAttribute("SeaPhase", hour[2])
+		TownWeather.pin(if hour[1] == "wet" then "clearing" else "clear")
 		task.wait(3)
 		for _, v in VIEWS do
 			if hour[1] == "night" and not NIGHT[v[1]] then
+				continue
+			end
+			if hour[1] == "wet" and not WET[v[1]] then
 				continue
 			end
 			if hour[1] == "dusk" and not DUSK[v[1]] then
@@ -107,7 +117,7 @@ task.spawn(function()
 			print("SURFSHOT", v[1] .. "-" .. hour[1])
 			task.wait(4)
 		end
-		for _, k in { 1, 3, 12, table.find(NAMES, "drivemarket") :: number } do
+		for _, k in if hour[1] == "wet" then { table.find(NAMES, "signal") :: number } else { 1, 3, 12, table.find(NAMES, "drivemarket") :: number } do
 			look(VIEWS[k])
 			task.wait(4)
 			local n, from = 0, os.clock()
@@ -117,6 +127,40 @@ task.spawn(function()
 			end
 			print(string.format("SURFRATE %s-%s: %.1f fps", VIEWS[k][1], hour[1], n / (os.clock() - from)))
 		end
+	end
+	-- A car of your own going by under the street lamps, a quarter of the way to the next lamp a picture: their
+	-- shine should move over it (client/StreetShine).
+	local ok, err = pcall(function()
+		TownWeather.pin("clear")
+		local car = require(game:GetService("ReplicatedStorage").Shared.Models.Builder).build("lambo")
+		car.Name = "Car"
+		for _, p in car:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored, p.CanCollide = true, false
+			end
+		end
+		local root = player.Character.HumanoidRootPart
+		for k = 0, 4 do
+			local at = Vector3.new(-5900 - 14.3 * k, 21, -9041 + 15.3 * k)
+			local way = CFrame.lookAt(at, at + Vector3.new(-68, 0, 73))
+			seeing = CFrame.lookAt((way * CFrame.new(5, 9, 19)).Position, at + Vector3.new(0, 3, 0))
+			root.Anchored = true
+			root.CFrame = way * CFrame.new(0, 3, 0)
+			car:PivotTo(way)
+			local box, size = car:GetBoundingBox()
+			car:PivotTo(car:GetPivot() + Vector3.new(0, 21 - (box.Position.Y - size.Y / 2), 0))
+			car.Parent = player.Character
+			player:SetAttribute("Driving", true)
+			task.wait(if k == 0 then 8 else 3)
+			hideGuis()
+			print("SURFSHOT", "ride" .. k .. "-night")
+			task.wait(4)
+		end
+		player:SetAttribute("Driving", nil)
+		car:Destroy()
+	end)
+	if not ok then
+		print("SURFRIDE skipped:", err)
 	end
 	print("SURFRUN done")
 end)
