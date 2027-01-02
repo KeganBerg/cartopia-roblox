@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("TownDetail")) :: any
 local Street = require(Shared:WaitForChild("StreetDetail")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Detail = require(script.Parent.Detail)
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
@@ -163,6 +164,7 @@ local function speedSign(part: Part)
 		l.TextScaled = true
 		l.TextColor3 = Color3.fromHex("#14171a")
 		l.Parent = gui
+		SignText.centre(l, "Oswald")
 	end
 	gui.Parent = part
 end
