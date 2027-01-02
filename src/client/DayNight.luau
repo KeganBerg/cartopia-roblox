@@ -508,10 +508,12 @@ local function light(now: number)
 	local ash = DayNight.ash
 	if ash > 0 then
 		-- (Thin enough to see the mountain by from the far shore: by day the island's air is 0.08, by night 0.25.)
-		local smoke = Color3.fromHex("#b06a42"):Lerp(Color3.fromHex("#4a2418"), night)
+		-- (As bright by night as by day: the air's colour is dimmed with the light, and a dark one left the
+		-- sky black and the mountain lost in it. Studio, 2027-01-02. Mango Key's own night air is as pale.)
+		local smoke = Color3.fromHex("#b06a42"):Lerp(Color3.fromHex("#b8694a"), night)
 		air.Density = math.max(air.Density, air.Density + (0.2 + 0.08 * night - air.Density) * ash)
 		air.Color = air.Color:Lerp(smoke, 0.85 * ash)
-		air.Decay = air.Decay:Lerp(smoke:Lerp(Color3.fromHex("#3a2420"), 0.45), 0.85 * ash)
+		air.Decay = air.Decay:Lerp(smoke:Lerp(Color3.fromHex("#3a2420"), 0.45 - 0.3 * night), 0.85 * ash)
 		air.Haze += (2.3 - air.Haze) * ash
 		air.Glare += (0.3 * (1 - night) - air.Glare) * ash
 	end
