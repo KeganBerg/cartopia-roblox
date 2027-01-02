@@ -362,6 +362,35 @@ function Kit.road(b: Build, path: Path, s0: number, s1: number, wide: number, co
 	end
 end
 
+-- A cog lying in the plane of `at` (its axle along Z), `r` to the tips of its teeth.
+function Kit.cog(b: Build, at: CFrame, r: number, teeth: number, thick: number, color: string, dark: string)
+	local body = r * 0.86
+	-- (A rim of straight pieces round a hub on spokes: you see through it.)
+	local n = math.max(8, math.floor(teeth / 2))
+	local long = 2 * body * math.tan(math.pi / n)
+	for i = 1, n do
+		local turn = at * CFrame.Angles(0, 0, i * 2 * math.pi / n)
+		b.part("Block", Vector3.new(long + 0.4, r * 0.2, thick), turn * CFrame.new(0, body - r * 0.1, 0), if i % 2 == 0 then color else Kit.shade(color, -0.08), "metal")
+	end
+	for i = 1, teeth do
+		b.part("Block", Vector3.new(math.pi * r / teeth * 0.95, r * 0.17, thick * 0.9), at * CFrame.Angles(0, 0, i * 2 * math.pi / teeth) * CFrame.new(0, r * 0.92, 0), color, "metal")
+	end
+	for i = 0, if r > 24 then 2 else 1 do
+		b.part("Block", Vector3.new(body * 1.8, r * 0.13, thick * 0.6), at * CFrame.Angles(0, 0, i * math.pi / (if r > 24 then 3 else 2)), dark, "metal")
+	end
+	b.part("Cylinder", Vector3.new(thick * 1.5, r * 0.46, r * 0.46), at * CFrame.Angles(0, math.pi / 2, 0), dark, "metal")
+	b.part("Cylinder", Vector3.new(thick * 1.9, r * 0.2, r * 0.2), at * CFrame.Angles(0, math.pi / 2, 0), Kit.shade(color, 0.25), "metal")
+end
+-- A feather pointing up from `at`, `long` tall: a vane that narrows to its tip, and its quill.
+function Kit.feather(b: Build, at: CFrame, long: number, wide: number, color: string, quill: string, material: string?)
+	local thick = math.max(0.3, wide * 0.1)
+	b.part("Block", Vector3.new(wide, long * 0.62, thick), at * CFrame.new(0, long * 0.35, 0), color, material)
+	for side = -1, 1, 2 do
+		b.part("Wedge", Vector3.new(thick, long * 0.34, wide / 2), at * CFrame.new(side * wide / 4, long * 0.83, 0) * CFrame.Angles(0, -side * math.pi / 2, 0), Kit.shade(color, 0.06), material)
+	end
+	b.part("Block", Vector3.new(wide * 0.12, long * 0.94, thick * 1.5), at * CFrame.new(0, long * 0.44, 0), quill, "metal")
+end
+
 -- What a moment of the ride looks like, handed to a set to pose what moves in it.
 export type Moment = {
 	t: number, -- seconds since the door went (it can be negative: still behind the door)

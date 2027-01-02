@@ -36,6 +36,7 @@ local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local SkinShop = require(script.Parent.Parent.SkinShop)
 local Data = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
 local Licence = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Licence")) :: any
+local AuraTextures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraTextures")) :: any
 local GameStore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 
 local Roll = {}
@@ -502,11 +503,16 @@ local function celebrate(ctx: any, got: any, pullArt: (any, string, Color3) -> (
 		table.insert(chips, if what == "cars" then "NEW CAR!" else "NEW!")
 	end
 	local tint = if shiny then Color3.fromHex(shiny.color) else color
+	-- The car itself leads the way there (RollWorlds/Lead); a body skin comes on the car that shows it.
+	local car = if what == "cars" and Thumb.has("Cars", got.model)
+		then { id = got.model, color = got.color, finish = got.variant }
+		elseif what == "skins" and Data.skinDef(got.model) and Thumb.has("Cars", "speedster") then { id = "speedster", skin = got.model }
+		else nil
 	-- (A card that fails to draw never leaves the machine stuck: rolling carries on.)
 	local shown, err = pcall(PackOpen.show, ctx, {
 		head = RollShow.head(level),
-		charge = RollShow.charge(level),
-		scene = RollShow.scene(level, got.x, tint, string.sub(tier.id, 1, 6) == "divine"),
+		charge = RollShow.charge(level, car),
+		scene = RollShow.scene(level, got.x, tint, string.sub(tier.id, 1, 6) == "divine", car),
 		opener = "orb",
 		button = button,
 		burst = { rank = RollShow.rank(level), color = tint, rainbow = level >= 7 or string.sub(tier.id, 1, 6) == "divine" },
@@ -1353,6 +1359,21 @@ function Roll.open(ctx: any): Instance
 	-- Tile `at` (1 = the first; fractions in between) under the gold window.
 	local function placeStrip(at: number)
 		strip.Position = UDim2.new(0.5, -TILE / 2 - (at - 1) * STEP, 0, 4)
+		-- (Each tile swells as it passes the window and shrinks away again: a wheel, not a tape.)
+		if Motion.live() then
+			for i, tile in tiles do
+				local off = math.abs(i - at)
+				if off < 5 then
+					local s = tile.swell
+					if not s then
+						Ui.centre(tile.frame)
+						s = Ui.new("UIScale", { Parent = tile.frame })
+						tile.swell = s
+					end
+					s.Scale = 1.04 - 0.2 * math.min(1, off / 2.5)
+				end
+			end
+		end
 	end
 	-- A strip of random tiles from every tier (rare ones too, so the reel teases big pulls).
 	local function randomItems(_what: string?): { any }
@@ -1405,6 +1426,99 @@ function Roll.open(ctx: any): Instance
 			Motion.tween(s, 0.16, { Scale = 0.85 }, "Quad", "In")
 			task.wait(0.16)
 			shadow.Visible = false
+		end
+	end
+
+	-- An ordinary roll's arrival on the stage (Kegan, 2027-01-02: "make reveals more exciting in general
+	-- for rolls"): a car drives in and brakes to a stop, smoke off its tyres; anything else drops in. 1 in
+	-- 100 and up throws paper in its colour, 1 in 1,000 swings two searchlights over it, and 1 in
+	-- 10,000 keeps the paper coming. All of it inside the stage and its moment: rolling never waits.
+	local smoke: { ImageLabel } = {}
+	local beams: { ImageLabel } = {}
+	local home = carHolder.Position
+	local function arrive(got: any, what: string, color: Color3)
+		if not Motion.live() then
+			return
+		end
+		local x = got.x
+		if what == "cars" then
+			carHolder.Position = home + UDim2.fromOffset(-430, 0)
+			carHolder.Rotation = -3
+			TweenService:Create(carHolder, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0), { Position = home }):Play()
+			-- (Nose down as it brakes, then level.)
+			task.delay(0.17, function()
+				if alive then
+					carHolder.Rotation = 2.6
+					TweenService:Create(carHolder, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+				end
+			end)
+			for i = 1, 4 do
+				local puff = smoke[i]
+				if not puff then
+					puff = Ui.new("ImageLabel", { Name = "Smoke", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ImageColor3 = Color3.fromHex("#e6eaf5"), ZIndex = 1, Parent = stage }) :: ImageLabel
+					local tex = AuraTextures.stormpuff
+					if tex and tex.id ~= 0 then
+						Pictures.set(puff, "Image", tex.id)
+					end
+					smoke[i] = puff
+				end
+				puff.Position = UDim2.new(0.5, -150 + i * 34, 0, 146)
+				puff.Size = UDim2.fromOffset(30, 24)
+				puff.ImageTransparency = 1
+				task.delay(0.1 + i * 0.03, function()
+					if alive then
+						puff.ImageTransparency = 0.45
+						TweenService:Create(puff, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { Position = UDim2.new(0.5, -210 + i * 30, 0, 128 - i * 5), Size = UDim2.fromOffset(104, 82), ImageTransparency = 1 }):Play()
+					end
+				end)
+			end
+		else
+			carHolder.Rotation = 0
+			carHolder.Position = home + UDim2.fromOffset(0, -150)
+			TweenService:Create(carHolder, TweenInfo.new(0.42, Enum.EasingStyle.Bounce), { Position = home }):Play()
+		end
+		if x < 100 then
+			return
+		end
+		local paper = { color:ToHex(), color:Lerp(Ui.WHITE, 0.5):ToHex(), "ffffff" }
+		local function throw(count: number, power: number)
+			local c = if alive then Juice.centerOf(carHolder) else nil
+			if c then
+				Juice.confetti(c, { count = count, power = power, spread = 2.4, colors = paper, quiet = true })
+			end
+		end
+		task.delay(0.2, throw, if x >= 1000 then 34 else 18, if x >= 1000 then 0.8 else 0.6)
+		if x < 1000 then
+			return
+		end
+		for i = 1, 2 do
+			local side = if i == 1 then -1 else 1
+			local b = beams[i]
+			if not b then
+				b = Ui.new("ImageLabel", { Name = "Beam", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 1, Parent = stage }) :: ImageLabel
+				local tex = AuraTextures.towerbeam
+				if tex and tex.id ~= 0 then
+					Pictures.set(b, "Image", tex.id)
+				end
+				beams[i] = b
+			end
+			b.Size = UDim2.fromOffset(110, 420)
+			b.Position = UDim2.new(0.5, side * 190, 0, 90)
+			b.ImageColor3 = color:Lerp(Ui.WHITE, 0.45)
+			b.ImageTransparency = 1
+			b.Rotation = side * 52
+			TweenService:Create(b, TweenInfo.new(0.25), { ImageTransparency = 0.45 }):Play()
+			TweenService:Create(b, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { Rotation = side * -24 }):Play()
+			task.delay(0.75, function()
+				if alive then
+					TweenService:Create(b, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
+				end
+			end)
+		end
+		if x >= 10000 then
+			for i = 1, 3 do
+				task.delay(0.2 + i * 0.28, throw, 22, 0.7)
+			end
 		end
 	end
 
@@ -1599,6 +1713,7 @@ function Roll.open(ctx: any): Instance
 			end
 			return
 		end
+		arrive(got, what, color)
 		-- A soft chime, then on with the next roll.
 		Sfx.roll.reveal(if SMALL[RollOdds.rankOf(tier)] then RollOdds.rankOf(tier) else "rare")
 		task.wait(if got.x >= 2500 or not got.dupe then QUIET_HOLD_LONG else QUIET_HOLD)

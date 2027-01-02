@@ -105,7 +105,7 @@ CASES.ten = { head = "10 crates opened!", opener = "none", items = ten, burst = 
 CASES.longname = { head = "New best roll!", opener = "orb", button = "Keep rolling", burst = { rank = "divine", color = Color3.fromHex("#ff4dff"), rainbow = true }, items = { item("Diamond Lakeside Lowrider", "divine", "#4dd9ff", { "1 in 960Qa", "NEW CAR!" }) } }
 CASES.one = { head = "Crate opened!", opener = "none", items = { ten[4] }, burst = { rank = "epic", color = Color3.fromHex("#c07bff") }, again = { label = "Open again", onClick = function() end } }
 -- The Lucky Roll's celebration, level1 to level8 (client/Popups/RollShow). TIMES count from its burst
--- when they start with b: TIMES=b-0.6,b0.1,b2. ROLL_CAR=seraph: that car on level8, at its own odds.
+-- when they start with b: TIMES=b-0.6,b0.1,b2. ROLL_CAR=seraph: that car, at its own odds on level8.
 local RollTex = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
 local RollShow = emu.require(client.Popups.RollShow)
 local RollWorld = emu.require(client.RollWorld)
@@ -131,9 +131,9 @@ shelf.Name = "Cars"
 shelf.Parent = lib
 lib.Parent = game:GetService("ReplicatedStorage")
 for i, l in { { 70, "uncommon", "#3cc85a", "lowrider" }, { 250, "rare", "#2f8bff", "kitsune" }, { 2500, "epic", "#a64dff", "gullwing" }, { 25000, "legendary", "#ffb300", "rattler" }, { 380000, "mythic", "#ff3d7f", "hover" }, { 2.5e6, "celestial", "#7df9ff", "wraith" }, { 25e6, "divine", "#ffffff", "eclat" }, { 1.2e9, "divine", "#d7a6ff", "paradox" } } do
-	if i == 8 and process.env.ROLL_CAR then
+	if process.env.ROLL_CAR then
 		l[4] = process.env.ROLL_CAR
-		l[1] = emu.require(game:GetService("ReplicatedStorage").Shared.RollOdds).tierOf(l[4]).x
+		l[1] = if i < 8 then l[1] else emu.require(game:GetService("ReplicatedStorage").Shared.RollOdds).tierOf(l[4]).x
 	end
 	local c = Color3.fromHex(l[3])
 	assert(RollShow.level(l[1]) == i)
@@ -159,7 +159,8 @@ for i, l in { { 70, "uncommon", "#3cc85a", "lowrider" }, { 250, "rare", "#2f8bff
 			plain(box, w, h)
 		end
 	end
-	CASES["level" .. i] = { head = RollShow.head(i), opener = "orb", button = "Keep rolling", charge = RollShow.charge(i), scene = RollShow.scene(i, l[1], c), burst = { rank = RollShow.rank(i), color = c, rainbow = i >= 7 }, items = { it } }
+	local lead = { id = l[4], color = def.colors[1], finish = "gloss" }
+	CASES["level" .. i] = { head = RollShow.head(i), opener = "orb", button = "Keep rolling", charge = RollShow.charge(i, lead), scene = RollShow.scene(i, l[1], c, nil, lead), burst = { rank = RollShow.rank(i), color = c, rainbow = i >= 7 }, items = { it } }
 end
 local world3d: any = nil
 local function worldOf(folder)
