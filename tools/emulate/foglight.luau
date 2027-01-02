@@ -95,6 +95,8 @@ Refl.lamps = function()
 	return lamps, nightNow
 end
 Refl.ground = function() return 0 end
+-- (A foggy day: most are nearly clear.)
+emu.require(SH.FogLook).dayRoll = function() return 1 end
 local Fog, Light = emu.require(client.GroundFog), emu.require(client.FogLight)
 
 local bad = 0

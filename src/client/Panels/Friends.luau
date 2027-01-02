@@ -39,14 +39,15 @@ local FRIEND_PAGES = 4
 
 -- The web's Avatar: a coloured circle with the name's first letter (hue from the name), under
 -- the player's Roblox headshot.
-local function avatar(parent: Instance, name: string, userId: number?, on: boolean)
+local function avatar(parent: Instance, name: string, userId: number?, on: boolean, size: number?, at: UDim2?): Frame
+	local px = size or 56
 	local hue = 7
 	for _, c in utf8.codes(name) do
 		hue = (hue * 31 + c) % 360
 	end
-	local holder = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(12, (ROW_H - 56) / 2), Size = UDim2.fromOffset(56, 56), BackgroundColor3 = Color3.fromHSV(hue / 360, 0.6, 0.85), Parent = parent }, {
+	local holder = Ui.new("Frame", { Name = "Avatar", Position = at or UDim2.fromOffset(12, (ROW_H - 56) / 2), Size = UDim2.fromOffset(px, px), BackgroundColor3 = Color3.fromHSV(hue / 360, 0.6, 0.85), Parent = parent }, {
 		Ui.round(),
-		Ui.text({ Text = string.upper(string.sub(name, 1, 1)), TextSize = 28, Size = UDim2.fromScale(1, 1) }),
+		Ui.text({ Text = string.upper(string.sub(name, 1, 1)), TextSize = math.floor(px / 2), Size = UDim2.fromScale(1, 1) }),
 	})
 	if userId and userId > 0 then
 		Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=60&h=60`, Parent = holder }, { Ui.round() })
@@ -54,12 +55,15 @@ local function avatar(parent: Instance, name: string, userId: number?, on: boole
 	if on then
 		Ui.new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.05), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex("#43a047"), ZIndex = 2, Parent = holder }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 	end
+	return holder
 end
 
 -- One row: avatar, name (and friendship badge), a small line, then its buttons right to left.
+-- place: a board's place, big at the left (medals bigger); value: the score, big at the right;
+-- tag: draws a pill after the name (a crew's tag), given its parent and spot on the name's line.
 -- onTap: tapping the rest of the row (opens the player's card).
 type Button = { text: string, kind: string, width: number, onClick: () -> () }
-local function row(list: Instance, order: number, o: { name: string, userId: number?, on: boolean, line: string, badge: string?, dim: boolean?, buttons: { Button }, onTap: (() -> ())? })
+local function row(list: Instance, order: number, o: { name: string, userId: number?, on: boolean, line: string, badge: string?, dim: boolean?, place: string?, value: string?, tag: ((Instance, UDim2) -> Frame)?, buttons: { Button }, onTap: (() -> ())? })
 	local r = Ui.new("Frame", { Name = o.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, Ui.EDGE),
@@ -67,7 +71,14 @@ local function row(list: Instance, order: number, o: { name: string, userId: num
 	if o.onTap then
 		Ui.new("TextButton", { Name = "Open", Text = "", BackgroundTransparency = 1, ZIndex = 0, Size = UDim2.fromScale(1, 1), Parent = r }).Activated:Connect(o.onTap)
 	end
-	avatar(r, o.name, o.userId, o.on)
+	local x = 12
+	if o.place then
+		local medal = not string.find(o.place, "%d")
+		Ui.text({ Name = "Place", Text = o.place, TextSize = if medal then 34 else Ui.fitSize(o.place, 24, 54, 15), TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 58, 1, 0), Parent = r })
+		x = 72
+	end
+	avatar(r, o.name, o.userId, o.on, nil, UDim2.fromOffset(x, (ROW_H - 56) / 2))
+	x += 68
 	local right = 12
 	for _, b in o.buttons do
 		-- Never narrower than a thumb on a phone (icon buttons were 34px: 22px at phone scale).
@@ -78,8 +89,26 @@ local function row(list: Instance, order: number, o: { name: string, userId: num
 		right += bw + 8
 	end
 	local ink = if o.dim then Ui.MUTED else Ui.INK
-	Ui.text({ Text = o.name .. (if o.badge then ` {o.badge}` else ""), TextSize = 21, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -80 - right, 0, 28), Parent = r })
-	Ui.text({ Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 42), Size = UDim2.new(1, -80 - right, 0, 22), Parent = r })
+	if o.value then
+		local vw = math.ceil(Ui.textWidth(o.value, 24)) + 8
+		Ui.text({ Name = "Value", Text = o.value, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right - 4, 0.5, 0), Size = UDim2.fromOffset(vw, 32), Parent = r })
+		right += vw + 12
+	end
+	local tagW = 0
+	if o.tag then
+		local pill = o.tag(r, UDim2.fromOffset(x, 15))
+		tagW = pill.Size.X.Offset + 10
+		-- (Right after the name, or at the end of its room when the name is long.)
+		local nameW = math.ceil(Ui.textWidth(o.name, 21)) + 12
+		local function place()
+			local room = r.AbsoluteSize.X / Ui.scaleOf(r) - x - right - tagW
+			pill.Position = UDim2.fromOffset(x + (if room > 0 then math.min(nameW, room) else nameW), 15)
+		end
+		r:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		place()
+	end
+	Ui.text({ Name = "RowName", Text = o.name .. (if o.badge then ` {o.badge}` else ""), TextSize = 21, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(x, 12), Size = UDim2.new(1, -x - right - tagW, 0, 28), Parent = r })
+	Ui.text({ Name = "RowLine", Text = o.line, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(x, 42), Size = UDim2.new(1, -x - right, 0, 22), Parent = r })
 	return r
 end
 
@@ -182,7 +211,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 		{ id = "clan", label = "🛡️ Crew" },
 		{ id = "meet", label = "🚗 Meet" },
 		{ id = "towns", label = "⭐ Top Towns" },
-		{ id = "leaders", label = "🏅 Leaderboards" },
+		{ id = "leaders", label = "🏅 Leaders" },
 	}, first, function(id)
 		if soon[id] then
 			ctx.toast(`{soon[id]} coming to Roblox soon`)
@@ -284,22 +313,21 @@ function Friends.open(ctx: any, arg: any?): Instance
 				order += 1
 				return order
 			end
+			-- Two buttons side by side: Invite (where sharing is allowed) and Trade cars (Panels/Trade:
+			-- the same menu as the hub's Trading Post, from anywhere).
+			local top = Ui.new("Frame", { Name = "TopButtons", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = list })
+			Ui.buy({ Name = "TradeCars", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Size = if canInvite then UDim2.new(0.5, -6, 0, 54) else UDim2.new(1, 0, 0, 54), Parent = top }, "🤝 Trade cars", "garage", function()
+				ctx.open("trade")
+			end, 22)
 			if canInvite then
 				-- Invite rewards (server/Invites, the web's lib/invite.ts): both get the gems once a
 				-- new player who joins from the invite reaches the level.
-				local holder = Ui.new("Frame", { Name = "Invite", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list })
-				Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 54), Parent = holder }, `🔗 Invite  💎 {INVITE_GEMS} each`, "green", function()
+				Ui.buy({ Name = "Invite", Position = UDim2.fromOffset(0, 2), Size = UDim2.new(0.5, -6, 0, 54), Parent = top }, `🔗 Invite  💎 {INVITE_GEMS} each`, "green", function()
 					pcall(SocialService.PromptGameInvite, SocialService, me)
 				end, 22)
 				local hint = if okInvites and stats.joined > 0 then `👥 {stats.joined} joined   ⭐ {stats.reached} reached level {INVITE_LEVEL}   💎 {stats.gems} earned` else `You both get 💎{INVITE_GEMS} when a new player you invite reaches level {INVITE_LEVEL}`
-				Ui.text({ Name = "InviteNote", LayoutOrder = nextOrder(), Text = hint, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextWrapped = true, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+				Ui.text({ Name = "InviteNote", LayoutOrder = nextOrder(), Text = hint, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.INK, TextWrapped = true, Size = UDim2.new(1, 0, 0, 26), Parent = list })
 			end
-
-			-- Car trades (Panels/Trade): the same menu as the hub's Trading Post, from anywhere.
-			local swap = Ui.new("Frame", { Name = "TradeCars", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list })
-			Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 54), Parent = swap }, "🤝 Trade cars", "garage", function()
-				ctx.open("trade")
-			end, 22)
 
 			local byId: { [number]: any } = {}
 			for _, p in (if okPlayers then here else {}) :: { any } do
@@ -401,11 +429,11 @@ function Friends.open(ctx: any, arg: any?): Instance
 				pick(to)
 			end }, leaderState)
 		elseif id == "meet" then
-			MeetTab.draw(list, { note = note, visit = visit, card = card, toast = ctx.toast }, meetState)
+			MeetTab.draw(list, { note = note, avatar = avatar, visit = visit, card = card, toast = ctx.toast }, meetState)
 		elseif id == "towns" then
 			TownsTab.draw(list, { row = row, heading = heading, note = note, visit = visit, card = card })
 		elseif id == "clan" then
-			CrewTab.draw(list, { heading = heading, note = note, card = card, visit = visit, friends = robloxFriends, toast = ctx.toast, ctx = ctx }, crewState)
+			CrewTab.draw(list, { heading = heading, avatar = avatar, note = note, card = card, visit = visit, friends = robloxFriends, toast = ctx.toast, ctx = ctx }, crewState)
 		else
 			drawFriends()
 		end

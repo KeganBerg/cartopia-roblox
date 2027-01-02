@@ -186,7 +186,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			if not b.jobSeconds or not b.payout or b.kind == "obstacle" then
 				return nil
 			end
-			return math.floor(b.payout / math.max(1, b.fuelCost or 1) + 0.5)
+			return math.floor(data.driverPayout(b, 1) / math.max(1, b.fuelCost or 1) + 0.5)
 		end
 		local bestId, bestPay = nil, 0
 		for _, r in rows do
@@ -248,7 +248,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			})
 			local grey = dim
 			if b.jobSeconds then
-				chip(chips, 1, `🪙{Ui.compact(b.payout or 0)}` .. (if b.partsPayout then ` +{b.partsPayout}⚙` else ""), if grey then "#eef1f4" else "#ffe07a", if grey then "#7d8894" else "#7a5200")
+				chip(chips, 1, `🪙{Ui.compact(data.driverPayout(b, 1))}` .. (if b.partsPayout then ` +{b.partsPayout}⚙` else ""), if grey then "#eef1f4" else "#ffe07a", if grey then "#7d8894" else "#7a5200")
 				chip(chips, 2, `⏱{Ui.every(b.jobSeconds)}`, if grey then "#eef1f4" else "#eef3fa", if grey then "#7d8894" else "#14213d")
 				chip(chips, 3, `⛽{b.fuelCost or 0}`, if grey then "#eef1f4" else "#ffe5e3", if grey then "#7d8894" else "#b3261e")
 			end

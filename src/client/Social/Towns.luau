@@ -18,7 +18,6 @@ local Towns = {}
 
 local MEDALS = { "🥇", "🥈", "🥉" }
 local GOLD = Color3.fromHex("#ffb300")
-local BROWN = Color3.fromHex("#6d4c00")
 local ORANGE = Color3.fromHex("#ff8f00")
 local GREEN = Color3.fromHex("#2e7d32")
 local GEM = Color3.fromHex("#1e88e5")
@@ -87,7 +86,7 @@ local function mine(list: Instance, m: any)
 	local total = Ui.commas(m.total or 0)
 	local tw = Ui.textWidth(total, 44)
 	Ui.text({ Name = "Total", Text = total, TextSize = 44, TextColor3 = ORANGE, Stroke = 3, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 52), Size = UDim2.fromOffset(tw + 8, 48), Parent = card })
-	Ui.text({ Name = "Unit", Text = "town points", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = BROWN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + tw + 16, 62), Size = UDim2.new(1, -(16 + tw + 16 + RANK_W + 28), 0, 32), Parent = card })
+	Ui.text({ Name = "Unit", Text = "town points", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16 + tw + 16, 62), Size = UDim2.new(1, -(16 + tw + 16 + RANK_W + 28), 0, 32), Parent = card })
 	-- This week: the place (or the points so far before there is one) on a green block.
 	local rank = Ui.new("Frame", { Name = "Rank", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(RANK_W, 88), BackgroundColor3 = Ui.WHITE, Parent = card }, {
 		Ui.corner(14),
@@ -240,7 +239,8 @@ local function townRow(list: Instance, order: number, r: any, kit: any, plus: bo
 		name = r.town,
 		userId = r.id,
 		on = r.here == true or r.mine == true,
-		line = `{place}  {if r.mine then "You" else r.name}`,
+		place = place,
+		line = if r.mine then "You" else r.name,
 		buttons = buttons,
 		onTap = function()
 			kit.card(r.id, r.name, r.town)
@@ -270,8 +270,8 @@ local function townRow(list: Instance, order: number, r: any, kit: any, plus: bo
 	end
 	-- The name and line give them room.
 	for _, t in rowFrame:GetChildren() do
-		if t:IsA("TextLabel") and t.Position.X.Offset == 80 then
-			t.Size = UDim2.new(1, -80 - right, t.Size.Y.Scale, t.Size.Y.Offset)
+		if t.Name == "RowName" or t.Name == "RowLine" then
+			t.Size = UDim2.new(1, -t.Position.X.Offset - right, t.Size.Y.Scale, t.Size.Y.Offset)
 		end
 	end
 end

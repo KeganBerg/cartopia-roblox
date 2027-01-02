@@ -8,7 +8,7 @@
 //   src/game/data.ts       the Body type, CarDef's `roll` flag and the cars in CARS (as pack cars,
 //                          so no Showroom, crate, Rusty's or Car pack ever offers them)
 //   src/game/classes.ts    each body's car class
-//   src/scene/CarModel.tsx each body's Shape numbers, and our own fixed colours (violet, orange, signal, brass, salt, ember)
+//   src/scene/CarModel.tsx each body's Shape numbers, and our own fixed colours (violet, orange, signal, brass, salt, ember, scarlet)
 //   src/scene/carTrim.ts   the wheels of the cars that have their own (cars.mjs `wheels`)
 //   src/scene/packCars.ts  the drawings, from src/scene/rollCars/ (copied from geo/)
 
@@ -82,14 +82,14 @@ export function apply(web) {
     must(model, open, 'CarModel.tsx')
     const rows = ROLL_CARS.map((c) => `  ${c.body}: ${JSON.stringify(c.shape).replace(/"(\w+)":/g, '$1: ')},`)
     model = model.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
-    // Six colours of our own for the drawings: 'violet' glows (the lab's magnets; lit, so it converts to Neon), 'orange' is
+    // Seven colours of our own for the drawings: 'violet' glows (the lab's magnets; lit, so it converts to Neon), 'orange' is
     // flat safety paint, 'signal' is Line Zero's lit green,
-    // 'brass' is polished brass, metal like the wheels' rims; 'salt' the greyish white of road salt, 'ember' molten rock (lit). Each goes wherever the web game lists its fixed colours.
+    // 'brass' is polished brass, metal like the wheels' rims; 'salt' the greyish white of road salt, 'ember' molten rock (lit), 'scarlet' parade cloth. Each goes wherever the web game lists its fixed colours.
     for (const [find, put] of [
-      ["export type Part = 'paint'", "export type Part = 'violet' | 'orange' | 'signal' | 'brass' | 'salt' | 'ember' | 'paint'"],
-      ['  waffle: new MeshStandardMaterial(', "  violet: new MeshStandardMaterial({ color: '#8b45ff', emissive: '#8b45ff' }),\n  orange: new MeshStandardMaterial({ color: '#ff6a1a', roughness: 0.55 }),\n  signal: new MeshStandardMaterial({ color: '#1fd873', emissive: '#1fd873' }),\n  brass: new MeshStandardMaterial({ color: '#d39b55', metalness: 0.75, roughness: 0.28 }),\n  salt: new MeshStandardMaterial({ color: '#dde1e4', roughness: 0.95 }),\n  ember: new MeshStandardMaterial({ color: '#ff5a14', emissive: '#ff5a14' }),\n  waffle: new MeshStandardMaterial("],
-['{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}', "{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}\n        {(['violet', 'orange', 'signal', 'brass', 'salt', 'ember'] as const).map((k) => p[k] && <mesh key={k} geometry={p[k]} material={MAT[k]} />)}"],
-      ['waffle: finishOf(MAT.waffle),', 'waffle: finishOf(MAT.waffle), violet: finishOf(MAT.violet), orange: finishOf(MAT.orange), signal: finishOf(MAT.signal), brass: finishOf(MAT.brass), salt: finishOf(MAT.salt), ember: finishOf(MAT.ember),'],
+      ["export type Part = 'paint'", "export type Part = 'violet' | 'orange' | 'signal' | 'brass' | 'salt' | 'ember' | 'scarlet' | 'paint'"],
+      ['  waffle: new MeshStandardMaterial(', "  violet: new MeshStandardMaterial({ color: '#8b45ff', emissive: '#8b45ff' }),\n  orange: new MeshStandardMaterial({ color: '#ff6a1a', roughness: 0.55 }),\n  signal: new MeshStandardMaterial({ color: '#1fd873', emissive: '#1fd873' }),\n  brass: new MeshStandardMaterial({ color: '#d39b55', metalness: 0.75, roughness: 0.28 }),\n  salt: new MeshStandardMaterial({ color: '#dde1e4', roughness: 0.95 }),\n  ember: new MeshStandardMaterial({ color: '#ff5a14', emissive: '#ff5a14' }),\n  scarlet: new MeshStandardMaterial({ color: '#c4152b', roughness: 0.7 }),\n  waffle: new MeshStandardMaterial("],
+['{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}', "{shared.map((k) => <mesh key={k} geometry={p[k]} material={MAT[k]} />)}\n        {(['violet', 'orange', 'signal', 'brass', 'salt', 'ember', 'scarlet'] as const).map((k) => p[k] && <mesh key={k} geometry={p[k]} material={MAT[k]} />)}"],
+      ['waffle: finishOf(MAT.waffle),', 'waffle: finishOf(MAT.waffle), violet: finishOf(MAT.violet), orange: finishOf(MAT.orange), signal: finishOf(MAT.signal), brass: finishOf(MAT.brass), salt: finishOf(MAT.salt), ember: finishOf(MAT.ember), scarlet: finishOf(MAT.scarlet),'],
       // A car whose own rims are lit violet (CarStyle.glow), until its player fits or paints others.
       [": matOf('rim', look.rimColor ?? '#d5d9de', 0.75, 0.28)\n  return (", ": look.glow ? MAT.violet : matOf('rim', look.rimColor ?? '#d5d9de', 0.75, 0.28)\n  return ("],
     ]) {
