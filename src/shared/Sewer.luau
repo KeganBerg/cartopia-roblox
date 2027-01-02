@@ -617,7 +617,9 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 	for k = 0, 7 do
 		local phi = (k + 0.5) * math.pi / 8
 		local tone = 0.9 + 0.2 * hash(seed, k)
-		put({ n = "Roof", s = "Block", w = slat, h = 1, d = len, rz = phi - HALF_PI, c = shade(look.wall, tone), m = look.wallM, solid = true, wall = true }, R * math.cos(phi), S + R * math.sin(phi), 0)
+		-- (Every other slat a hair further into the chamber: ends in one plane would flicker.)
+		local nose = if inner and k % 2 == 1 then 0.02 else 0
+		put({ n = "Roof", s = "Block", w = slat, h = 1, d = len + nose, rz = phi - HALF_PI, c = shade(look.wall, tone), m = look.wallM, solid = true, wall = true }, R * math.cos(phi), S + R * math.sin(phi), (inner or 0) * nose / 2)
 	end
 	for _, side in { -1, 1 } do
 		put({ n = "Wall", s = "Block", w = 1, h = S + 2.4, d = len, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + 0.5), (S - 2.4) / 2, 0)
@@ -730,7 +732,7 @@ end
 -- runs from the hood to a foot ring, every piece on the next (11 pieces: the maze's budget).
 -- (Kegan, 2026-12-21: the bare neon ball blew out into a glaring disc behind loose bars, and
 -- the bars hung from nothing at the bottom.)
-local function lamp(put: any, look: Look, a: number, y: number, l: number, flicker: boolean)
+local function lamp(put: any, look: Look, a: number, y: number, l: number, flicker: boolean, boss: boolean?)
 	local iron = "#2b3033"
 	-- The globe: frosted, faintly the lamp's colour; the bulb inside does the glowing.
 	put({ n = "Globe", s = "Ball", w = 0.8, h = 0.8, d = 0.8, c = shade(look.lamp, 0.85), m = "Glass", t = 0.45 }, a, y, l)
@@ -747,7 +749,9 @@ local function lamp(put: any, look: Look, a: number, y: number, l: number, flick
 	put({ n = "Foot", s = "Cylinder", w = 0.12, h = R * 2 + 0.12, d = R * 2 + 0.12, rz = HALF_PI, c = iron, m = "Metal" }, a, y - 0.66, l)
 	-- The chain up to a plate on the crown.
 	put({ n = "Chain", s = "Block", w = 0.12, h = Sewer.CROWN - y - 1.15, d = 0.12, c = iron, m = "Metal" }, a, (Sewer.CROWN + y + 1.15) / 2, l)
-	put({ n = "CeilingPlate", s = "Cylinder", w = 0.12, h = 0.7, d = 0.7, rz = HALF_PI, c = iron, m = "Metal" }, a, Sewer.CROWN - 0.06, l)
+	if not boss then -- (a chamber's lamp hangs from its stone boss)
+		put({ n = "CeilingPlate", s = "Cylinder", w = 0.12, h = 0.7, d = 0.7, rz = HALF_PI, c = iron, m = "Metal" }, a, Sewer.CROWN - 0.06, l)
+	end
 end
 
 -- Lore (Kegan, 2026-12-15: "as detailed as possible for maximum engagement and community lore
@@ -1016,7 +1020,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 	end
 	put({ n = "Boss", s = "Cylinder", w = 1.1, h = 2.2, d = 2.2, rz = HALF_PI, c = look.rib, m = look.wallM }, 0, Sewer.CROWN - 0.55, 0)
 	put({ n = "SumpRim", s = "Cylinder", w = 0.16, h = 5.7, d = 5.7, rz = HALF_PI, c = look.kerb, m = "Concrete" }, 0, 0.0, 0)
-	lamp(put, look, 0, 7.6, 0, hash(seed, 2) < 0.4)
+	lamp(put, look, 0, 7.6, 0, hash(seed, 2) < 0.4, true)
 	-- Some sumps glow green from below.
 	if hash(seed, 6) < 0.45 then
 		put({ n = "SumpGlow", s = "Cylinder", w = 0.04, h = 3.8, d = 3.8, rz = HALF_PI, c = "#3fd07e", m = "Neon", t = 0.45, lamp = { colour = "#59f59a", range = 14, brightness = 0.9 } }, 0, 0.14, 0)
