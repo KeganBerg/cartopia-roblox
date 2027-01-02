@@ -1274,8 +1274,8 @@ local function buildCave(): { Piece }
 			sculpt(list, fr, "Fish", "fish", 0, 0, 0, rotZ(math.pi / 2), 0.7, 2, 3.8, col, "SmoothPlastic")
 		end
 		for k = 1, 6 do
-			local a = hash(k, 8) * 6.28
-			local d = hash(k, 9) * lr * 0.9
+			local a = (k + 0.6 * hash(k, 8)) / 6 * 6.28
+			local d = (0.3 + 0.55 * hash(k, 9)) * lr
 			local cx, cy, cz = lx + math.cos(a) * d, OY + 1.26, lz + math.sin(a) * d
 			local s = 12 + 12 * hash(k, 11)
 			sculpt(list, nil, "Crack", if k % 2 == 0 then "cracksA" else "cracksB", cx, cy, cz, rotY(hash(k, 10) * 6.28), s, 0.06, s, "#d8f1fb", "Neon", { t = 0.68 })
@@ -1321,13 +1321,13 @@ local function buildCave(): { Piece }
 		local fr = frame(x, y, z, rotY(yaw))
 		-- The wall: thick glacier ice with frost in it, filling the tunnel.
 		put(list, fr, "IceWall", "Block", 0, TUNNEL_H / 2 + 1, 0, ID, TUNNEL_W + 10, TUNNEL_H + 4, 4, "#bfe8fb", "Glacier", { t = 0.25, solid = true, tag = "wall" })
-		for k, c in { { -1, 0.3 }, { 1, 0.34 } } do
+		for k, c in { { -1, 0.2 }, { 1, 0.22 } } do
 			-- (Fine cracks standing in its face, either side, clear of the stars over them.)
 			sculpt(list, fr, "Frost", if k == 1 then "cracksA" else "cracksB", c[1] * (TUNNEL_W / 2 - 3), TUNNEL_H * c[2], -2.06, rotX(-math.pi / 2), 8, 0.1, 9, "#f4fcff", "Neon", { t = 0.5, tag = "wall" })
 		end
 		-- The stars: the order to light the pedestals, left to right as you face it, 1 to 4.
 		for i, id in IceCave.ORDER do
-			local u = (2.5 - i) * 4.9 -- (facing the wall, its -x is on your right)
+			local u = (2.5 - i) * 4.5 -- (facing the wall, its -x is on your right)
 			-- (Cut in the ice, waiting; then burning in a ring of light once its pedestal is lit, so
 			-- the wall shows how far along the order you are.)
 			sculpt(list, fr, "Star", "star", u, TUNNEL_H - 5, -2.3, ID, 4.6, 4.6, 0.9, COLOURS[id].glow, "Neon", { tag = `starwait:{id}` })
@@ -2130,6 +2130,10 @@ local function buildChapter(): { Piece }
 			local colour = if ice then ICE_WALL[1 + (k + j) % #ICE_WALL] else ROCK[1 + math.floor(hash(seed, 3) * #ROCK)]
 			local wx, wy, wz = W(FREEZE.x + c * (R + 3), y0 + layer / 2, FREEZE.z + s * (R + 3))
 			put(list, nil, "Wall", "Block", wx, wy, wz, ypr(yaw, (hash(seed, 4) - 0.5) * 0.1, (hash(seed, 5) - 0.5) * 0.1), width, layer + 2, 7 + 2 * hash(seed, 6), colour, if ice then "Glacier" else "Slate", { solid = true })
+			-- (Broken rock over each slab's face; phones see the slabs.)
+			FINE = true
+			face(list, list[#list], seed + 500, 3)
+			FINE = false
 		end
 		-- The dome: a ring leaning in over the top.
 		local dx, dy, dz = W(FREEZE.x + c * (R - 5), FREEZE.h, FREEZE.z + s * (R - 5))
@@ -2137,7 +2141,7 @@ local function buildChapter(): { Piece }
 		-- Ice running down the wall now and then, catching the light.
 		if hash(k, 41) < 0.45 then
 			FINE = true
-			local ix, iy, iz = W(FREEZE.x + c * (R - 0.6), 12 + 70 * hash(k, 42), FREEZE.z + s * (R - 0.6))
+			local ix, iy, iz = W(FREEZE.x + c * (R - 2.2), 12 + 70 * hash(k, 42), FREEZE.z + s * (R - 2.2))
 			put(list, nil, "Rime", "Block", ix, iy, iz, ypr(yaw, 0, (hash(k, 43) - 0.5) * 0.2), width * 0.5, 16 + 20 * hash(k, 44), 0.6, "#9fd3ef", "Glacier", { t = 0.25 })
 			FINE = false
 		end
@@ -2160,7 +2164,7 @@ local function buildChapter(): { Piece }
 			a += 0.9
 		end
 		local c, s = math.cos(a), math.sin(a)
-		local wx, wy, wz = W(FREEZE.x + c * (R - 0.5), 4 + k * 11, FREEZE.z + s * (R - 0.5))
+		local wx, wy, wz = W(FREEZE.x + c * (R - 1.4), 4 + k * 11, FREEZE.z + s * (R - 1.4))
 		wallCluster(list, wx, wy, wz, math.atan2(-c, -s), 0.8 + 0.3 * hash(k, 51), if k < 5 then "#3ad8ff" else "#9a5cff", k + 900, k % 2 == 0)
 	end
 	-- Long icicles hanging from the dome.
@@ -2366,7 +2370,8 @@ local function buildEntrance(): { Piece }
 	put(list, fr, "Glow", "Ball", 0, 10, -2, ID, 1, 1, 1, "#5fd2ff", "Neon", { t = 1, light = { colour = "#5fd2ff", range = 24, brightness = 1.2 } })
 	-- The frozen falls, from the arch's lip down to the pool (not solid: you step through).
 	local falls: { Piece } = {}
-	frozenFalls(falls, EX, EY + 39, EZ + 2.5, 0, 30, EY - 1, 5)
+	-- (Out past the cliff's boulders, which broke through its thinner top.)
+	frozenFalls(falls, EX, EY + 39, EZ + 4.9, 0, 31, EY - 1, 5)
 	for _, p in falls do
 		p.solid = nil
 		table.insert(list, p)
