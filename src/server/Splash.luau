@@ -25,8 +25,8 @@ local function resolve(id: number?)
 end
 
 -- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
--- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the car
--- it drives by default. Only those the build hasn't baked the image's own id in for
+-- the loading screen's wordmark, glow and event icons, its street's tiles, and the car
+-- it shows by default. Only those the build hasn't baked the image's own id in for
 -- (SplashImages.raw).
 local function splash(id: number?)
 	if id and (not Images.raw or Images.raw[id]) then
@@ -37,10 +37,8 @@ function Splash.start()
 	splash(Images.wordmark)
 	splash(Images.glow)
 	splash((Images.events or {}).id)
-	for _, key in { "street", "skyline" } do
-		for _, t in (Images[key] or {}).tiles or {} do
-			splash(t.id)
-		end
+	for _, t in Images.scene.tiles do
+		splash(t.id)
 	end
 	local hotshot = Images.cars.hotshot
 	if hotshot then
