@@ -277,6 +277,9 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		local w = p.wire
 		Wires.hang(part, cf.Position, (frame * CFrame.new(w.u, w.y, w.v)).Position, w.sag)
 	end
+	if p.glyph then
+		part:SetAttribute("Glyph", p.glyph)
+	end
 	if p.lamp then
 		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
 		part:SetAttribute("Night", p.lamp)

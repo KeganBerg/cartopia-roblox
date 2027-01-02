@@ -20,6 +20,7 @@ local Interiors = shared("Interiors")
 local ShopNames = shared("ShopNames")
 local PropDetail = shared("PropDetail")
 local Facades = shared("Facades")
+local ShopSigns = shared("ShopSigns")
 
 local Storefront = {}
 
@@ -1006,8 +1007,6 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	local signW = math.min(inner - 3, 26)
 	-- (Stone carries its letters on the entablature, which stands further out.)
 	local front = if style == "stone" then -3 else -fasciaOut - 0.2
-	-- The lettering on the fascia, in the style's way (see Storefront.sign).
-	put({ n = "ShopSign", s = "Block", y = floor + TOP + 2.05, w = signW, h = (H - TOP) - 0.9, d = 0.3, c = sign.plate or fasciaC, m = sign.plateM, t = if sign.plate then nil else 1, text = name, font = sign.font, tc = sign.tc, ts = sign.ts, glow = sign.glow, pad = sign.pad, biz = seed }, 0, front)
 	-- An iron bracket on the pier at a, holding a hanging board (its middle at b, `wide` along the
 	-- arm): a plate on the pier's face, an arm out over the board, a strut from the plate's foot up to
 	-- the arm short of the board, two hangers. All of it under the cornice, which stands out over the
@@ -1029,29 +1028,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 		end
 		return top
 	end
-	if sign.blade then
-		-- A sign hung out over the sidewalk on an iron bracket, readable both ways along it.
-		local side = if hash(seed, 40) < 0.5 then -1 else 1
-		local a = side * (W / 2 - pierW / 2)
-		local top = hangBracket(a, front - 3.2, 3.4, "#1b1b1b")
-		put({ n = "BladeSign", s = "Block", y = floor + top - 1.7, w = 3.4, h = 3.4, d = 0.3, ry = math.pi / 2, c = sign.bladeC or "#f1e3c3", m = "Wood", text = sign.blade, font = sign.bladeFont or sign.font, tc = sign.bladeTc or "#1b1b1b", ts = "none", both = true, pad = 0.15 }, a, front - 3.2)
-	end
-	if sign.box then
-		-- A round-cornered lightbox on a bracket, lit (a diner's EAT).
-		local side = if hash(seed, 41) < 0.5 then -1 else 1
-		local a = side * (W / 2 - pierW / 2)
-		local top = hangBracket(a, front - 3, 4.6, "#cfd8dc")
-		put({ n = "SignBox", s = "Block", y = floor + top - 1.7, w = 4.2, h = 3, d = 0.6, ry = math.pi / 2, c = "#fff8e1", m = "SmoothPlastic", text = sign.box, font = "Bangers", tc = sign.boxTc or "#c62828", ts = "none", both = true, glow = true, pad = 0.12 }, a, front - 3)
-		put({ n = "SignBoxRim", s = "Block", y = floor + top - 1.7, w = 4.6, h = 3.4, d = 0.4, ry = math.pi / 2, c = sign.boxTc or "#c62828", m = "SmoothPlastic", lod = "fine" }, a, front - 3)
-	end
-	if sign.glass then
-		-- Lettering on the glass beside the door (gold leaf or white), a line under the name.
-		local sd = if hash(seed, 42) < 0.5 then -1 else 1
-		local pw = (inner - DOOR) / 2
-		if pw > 6 then
-			put({ n = "GlassSign", s = "Block", y = floor + 6.2, w = pw - 1.6, h = 1.4, d = 0.1, c = "#ffffff", t = 1, text = sign.glass, font = sign.glassFont or "Garamond", tc = sign.glassTc or "#d9b65a", ts = "none", pad = 0.05, lod = "fine" }, sd * (DOOR / 2 + pw / 2), -0.25)
-		end
-	end
+	ShopSigns.dress({ put = put, box = box, bracket = hangBracket, seed = seed, kind = u.kind, style = style, name = Storefront.name(u.kind, seed, u.nth), inner = inner, W = W, pierW = pierW, fasciaOut = fasciaOut, fascia = fasciaC, front = front, floor = floor, TOP = TOP, H = H, DOOR = DOOR, side = u.side, contrast = Storefront.contrast })
 
 	-- Awnings and canopies.
 	local canvas = CANVAS[1 + math.floor(hash(seed, 6) * #CANVAS)]
@@ -1097,9 +1074,9 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 			slope("Awning", inner - 0.6, 5, canvas[1], canvas[2], 0.9)
 		end
 	elseif style == "timber" then
-		slope("Awning", inner - 0.6, 4.6, canvas[1], nil, 0.8, { text = name, font = "Garamond", tc = (readable(canvas[2], canvas[1])), ts = "none", pad = 0.08, biz = seed })
+		slope("Awning", inner - 0.6, 4.6, canvas[1], nil, 0.8)
 	elseif style == "market" then
-		slope("Awning", W - 0.4, 6.4, canvas[1], canvas[2], 1.1, { text = name, font = sign.font, tc = (readable(canvas[2], canvas[1])), ts = "none", pad = 0.06, biz = seed })
+		slope("Awning", W - 0.4, 6.4, canvas[1], canvas[2], 1.1)
 		box("ShutterBox", 0, TOP - 0.2, -0.7, inner, 1.4, 1.4, "#9e9e9e", "Metal")
 		-- Produce on stands either side of the door.
 		for _, sd in if u.side then {} else { -1, 1 } do
