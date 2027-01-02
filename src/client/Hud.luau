@@ -600,6 +600,43 @@ function Hud.start()
 	})
 	local townName = Ui.text({ Name = "TownName", Text = "My Town", TextSize = 28, Size = UDim2.fromOffset(420, 34), Stroke = 1.5, Shadow = 4, LayoutOrder = 1, Parent = center })
 	Ui.new("Frame", { Name = "TownGap", Size = UDim2.fromOffset(1, 4), BackgroundTransparency = 1, LayoutOrder = 2, Parent = center })
+	-- The town's rank (shared/TownRanks): its picture, its name and how far the next one is. The door
+	-- to the TOWN RANK page; a friend's town shows theirs.
+	do
+		local TownRanks = require(ReplicatedStorage.Shared:WaitForChild("TownRanks")) :: any
+		local RankTiles = require(script.Parent.RankTiles) :: any
+		local shadow = Ui.shadowed({ Name = "TownRank", Size = UDim2.fromOffset(0, 34), LayoutOrder = 3, Visible = false, Parent = center }, { radius = 17, stroke = 2.5, drop = 3, colors = "gold" })
+		Ui.new("Frame", { Name = "RankGap", Size = UDim2.fromOffset(1, 4), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
+		local row = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 34), Parent = shadow }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }),
+		})
+		local spot = Ui.new("Frame", { Name = "Spot", Size = UDim2.fromOffset(46, 34), BackgroundTransparency = 1, LayoutOrder = 1, Parent = row })
+		local words = Ui.text({ Name = "Words", Text = "", TextSize = 16, Size = UDim2.fromOffset(0, 34), LayoutOrder = 2, TextColor3 = Ui.INK, Parent = row })
+		local bar = Ui.new("Frame", { Name = "Bar", Size = UDim2.fromOffset(52, 8), BackgroundColor3 = Color3.fromHex("#8a5a00"), BackgroundTransparency = 0.45, LayoutOrder = 3, Parent = row }, { Ui.corner(4) })
+		local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#2fae35"), BorderSizePixel = 0, Parent = bar }, { Ui.corner(4) })
+		-- 10 + picture 46 + 6 + words + 6 + bar 52 + 12.
+		fitPill(shadow, row, words, 132)
+		local shown: number? = nil
+		ctx.townRank = function(s: any, visiting: any)
+			local rank = if visiting then math.clamp(tonumber(visiting.rank) or 0, 0, TownRanks.TOP) else TownRanks.rank(s)
+			shadow.Visible = not Placement.active() and (visiting ~= nil or (s.tutorial or 99) >= 99)
+			if rank ~= shown then
+				shown = rank
+				spot:ClearAllChildren()
+				RankTiles.skyline(rank, spot, 46, 27)
+				setPill(words, string.upper(TownRanks.name(rank)))
+			end
+			bar.BackgroundTransparency = if visiting then 1 else 0.45
+			fill.Visible = not visiting
+			fill.Size = UDim2.fromScale(if visiting then 0 else TownRanks.progress(s), 1)
+		end
+		Ui.onTap(row, function()
+			if not ctx.visiting then
+				openPanel("townrank")
+			end
+		end)
+	end
 	-- (The one door to Goals, so it's a proper button: big enough for a thumb on a phone.)
 	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 17, stroke = 2.5, drop = 3, colors = "navy" })
 	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
@@ -1332,6 +1369,7 @@ function Hud.start()
 		Juice.watch(money, juicePills, ctx.visiting ~= nil or s.visiting ~= nil)
 		local visiting = ctx.visiting
 		Ui.setText(townName, if visiting then visiting.townName else s.townName)
+		ctx.townRank(s, visiting)
 		local g = Goals.tracked(s)
 		tracked = g
 		-- Hidden while visiting, editing, or while the tutorial runs (web Goals.tsx GoalTracker).
@@ -1644,7 +1682,7 @@ function Hud.start()
 		Keys = true, Fuel = true,
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, Dock = true,
 		GiftBell = true, RaceBell = true, ShotDock = true,
-		TownName = true,
+		TownName = true, TownRank = true,
 	}
 	-- Driving on a computer: the bottom dock (SHOP, CARS, EDIT, STORE...) is for the town and
 	-- sat over the road the whole drive (laptop new-player run, 2026-12-21). It comes back on
@@ -1691,7 +1729,7 @@ function Hud.start()
 		Keys = true, Fuel = true, GoalTracker = true, CollectAll = true, RobuxStore = true,
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, Dock = true,
 		GiftBell = true, RaceBell = true, ShotDock = true,
-		TownName = true,
+		TownName = true, TownRank = true,
 		-- (The Hub's hourly event pill too: a Snowball Fight call down in the Catacombs was only
 		-- clutter, Studio phone check 2026-12-21.)
 		HubEventPill = true,
@@ -1701,7 +1739,7 @@ function Hud.start()
 	-- goal card, stacked four deep over the Hub's signs (new-player play-through, 2026-12-21).
 	-- On foot the fuel bar goes too (Kegan's pick, 2026-12-28: walking is down to nine buttons).
 	local WORLD_HIDE: { [string]: boolean } = {
-		TownName = true, Dock = true,
+		TownName = true, TownRank = true, Dock = true,
 	}
 	local function onFoot(): boolean
 		return TownCamera.isWalking() and not TownCamera.isPaused() and Players.LocalPlayer:GetAttribute("Driving") ~= true
