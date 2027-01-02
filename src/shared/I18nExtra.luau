@@ -1033,10 +1033,10 @@ return {
 	pats = {
 		es = {
 			-- (Town Ranks' needs.)
-			{ "DIFFERENT", "^(%d+) DIFFERENT SHOPS$", "{} TIENDAS DISTINTAS" },
-			{ "HOMES", "^(%d+) HOMES$", "{} CASAS" },
-			{ "SHOP", "^1 SHOP AT LEVEL (%d+)$", "1 TIENDA DE NIVEL {}" },
-			{ "SHOPS", "^(%d+) SHOPS AT LEVEL (%d+)$", "{} TIENDAS DE NIVEL {}" },
+			{ "different", "^(%d+) DIFFERENT SHOPS$", "{} TIENDAS DISTINTAS" },
+			{ "homes", "^(%d+) HOMES$", "{} CASAS" },
+			{ "shop", "^1 SHOP AT LEVEL (%d+)$", "1 TIENDA DE NIVEL {}" },
+			{ "shops", "^(%d+) SHOPS AT LEVEL (%d+)$", "{} TIENDAS DE NIVEL {}" },
 			-- (Coast to Coast.)
 			{ "starting", "^STARTING IN (%d+)$", "SALIDA EN {}" },
 			{ "best", "^Best ([%d:%.]+)$", "Récord {}" },
@@ -1106,10 +1106,10 @@ return {
 		},
 		pt = {
 			-- (Town Ranks' needs.)
-			{ "DIFFERENT", "^(%d+) DIFFERENT SHOPS$", "{} LOJAS DIFERENTES" },
-			{ "HOMES", "^(%d+) HOMES$", "{} CASAS" },
-			{ "SHOP", "^1 SHOP AT LEVEL (%d+)$", "1 LOJA DE NÍVEL {}" },
-			{ "SHOPS", "^(%d+) SHOPS AT LEVEL (%d+)$", "{} LOJAS DE NÍVEL {}" },
+			{ "different", "^(%d+) DIFFERENT SHOPS$", "{} LOJAS DIFERENTES" },
+			{ "homes", "^(%d+) HOMES$", "{} CASAS" },
+			{ "shop", "^1 SHOP AT LEVEL (%d+)$", "1 LOJA DE NÍVEL {}" },
+			{ "shops", "^(%d+) SHOPS AT LEVEL (%d+)$", "{} LOJAS DE NÍVEL {}" },
 			-- (Coast to Coast.)
 			{ "starting", "^STARTING IN (%d+)$", "LARGADA EM {}" },
 			{ "best", "^Best ([%d:%.]+)$", "Recorde {}" },
