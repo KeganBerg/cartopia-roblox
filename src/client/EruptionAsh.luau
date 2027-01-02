@@ -50,7 +50,7 @@ local function build(): ParticleEmitter
 	end
 	e.Color = ColorSequence.new(Color3.fromHex("#b9b1aa"), Color3.fromHex("#8d8580"))
 	e.LightEmission, e.LightInfluence = 0, 0.8
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4, 0.2), NumberSequenceKeypoint.new(1, 0.4, 0.2) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3, 0.12), NumberSequenceKeypoint.new(1, 0.3, 0.12) })
 	-- (Turning over as it comes down: now broad, now edge on.)
 	e.Squash = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, -0.9), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(0.75, -0.9), NumberSequenceKeypoint.new(1, 0) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.15), NumberSequenceKeypoint.new(0.85, 0.15), NumberSequenceKeypoint.new(1, 1) })
