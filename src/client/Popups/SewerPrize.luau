@@ -51,7 +51,7 @@ local function show(ctx: any, level: number, done: () -> ())
 		drop = 0,
 		dark = 0.25,
 		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
+		strokeColor = Ui.LINE,
 		class = "TextButton",
 	})
 	face.Selectable = false

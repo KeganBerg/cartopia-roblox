@@ -172,7 +172,7 @@ function Visit.start(ctx: any)
 		local row = Ui.new("Frame", { Name = "Row", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }),
 		})
-		local label = Ui.text({ Name = "Label", LayoutOrder = 1, Text = "Rate this town", TextSize = 15, TextColor3 = Color3.fromHex("#795548"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
+		local label = Ui.text({ Name = "Label", LayoutOrder = 1, Text = "Rate this town", TextSize = 15, TextColor3 = Ui.INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
 		local starRow = Ui.new("Frame", { Name = "Stars", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(5 * 34, 34), Parent = row })
 		local score = Ui.text({ Name = "Score", LayoutOrder = 3, Visible = false, Text = "", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8d6e63"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
 		local stars: { TextButton } = {}

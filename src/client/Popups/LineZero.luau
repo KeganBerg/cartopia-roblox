@@ -587,12 +587,12 @@ local function oldPhoto(parent: Instance, k: number, x: number, y: number, w: nu
 	vp.Position = UDim2.fromOffset(x, y)
 	vp.Size = UDim2.fromOffset(w, h)
 	vp.BorderSizePixel = 0
-	vp.BackgroundColor3 = Color3.fromHex("#e2d6b4")
-	vp.Ambient = Color3.fromRGB(150, 140, 120)
-	vp.LightColor = Color3.fromRGB(255, 240, 205)
+	vp.BackgroundColor3 = Color3.fromHex("#d3deec")
+	vp.Ambient = Color3.fromRGB(140, 142, 150)
+	vp.LightColor = Color3.fromRGB(240, 246, 255)
 	vp.LightDirection = Vector3.new(-0.5, -1, -0.7)
-	vp.ImageColor3 = Color3.fromHex("#fbe6bf")
-	Ui.gradient("#cfd3bd", "#e8d9b0").Parent = vp
+	vp.ImageColor3 = Color3.fromHex("#eef4fc")
+	Ui.gradient("#c9d6e6", "#e6edf6").Parent = vp
 	local ground = Instance.new("Part")
 	ground.Size = Vector3.new(900, 1, 900)
 	ground.CFrame = CFrame.new(0, -0.6, 0)
@@ -608,8 +608,8 @@ local function oldPhoto(parent: Instance, k: number, x: number, y: number, w: nu
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	vp.Parent = parent
-	-- (Years in a drawer: a warm haze over it.)
-	Ui.new("Frame", { Name = "Haze", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromHex("#e6cf98"), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3, Parent = parent })
+	-- (Years in a drawer: a pale haze over it.)
+	Ui.new("Frame", { Name = "Haze", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromHex("#c3d0e1"), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = 3, Parent = parent })
 end
 
 -- What's written on each print.

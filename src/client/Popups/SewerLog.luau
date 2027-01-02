@@ -44,7 +44,7 @@ function SewerLog.card(ctx: any, k: number, n: number, done: (() -> ())?)
 		TextSize = 24,
 		TextScaled = true,
 		TextWrapped = true,
-		TextColor3 = Color3.fromHex("#2a1d10"),
+		TextColor3 = Ui.INK,
 		Position = UDim2.fromOffset(18, 12),
 		Size = UDim2.new(1, -36, 1, -24),
 		Parent = sheet,
@@ -108,7 +108,7 @@ function SewerLog.start(ctx: any)
 		label.Text = pg.text
 		label.TextScaled = true
 		label.TextWrapped = true
-		label.TextColor3 = Color3.fromHex("#2a1d10")
+		label.TextColor3 = Ui.INK
 		label.FontFace = Font.fromEnum(Enum.Font.PermanentMarker)
 		SignText.mark(label)
 		label.Parent = gui
