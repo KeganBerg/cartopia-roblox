@@ -375,9 +375,9 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 				add(48)
 				local need = Ui.new("TextButton", { Name = "Short", Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 					Ui.corner(12),
-					Ui.stroke(2, Color3.fromHex("#ffca28")),
+					Ui.stroke(2, Ui.EDGE),
 				})
-				Ui.text({ Text = `Need {table.concat(parts, "  ")}  ➜`, TextSize = 20, TextColor3 = Color3.fromHex("#6d4c41"), Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = need })
+				Ui.text({ Text = `Need {table.concat(parts, "  ")}  ➜`, TextSize = 20, TextColor3 = Ui.INK, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = need })
 				need.Activated:Connect(function()
 					ctx.open("need", if shortCoins > 0 then { res = "coins", missing = shortCoins, what = `upgrading your {name}` } else { res = "parts", missing = shortParts, what = `upgrading your {name}` })
 				end)

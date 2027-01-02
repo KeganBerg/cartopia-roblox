@@ -89,6 +89,19 @@ end)
 if player:GetAttribute("SplashCar") then
 	useCar()
 end
+-- Their other cars, parked along the kerb ("model=#paint" each, commas between: server/Splash).
+local function useGarage()
+	local list = player:GetAttribute("SplashGarage")
+	local cars = {}
+	for model, paint in string.gmatch(if type(list) == "string" then list else "", "([%w_]+)=([^,]*)") do
+		table.insert(cars, { model = model, paint = paint })
+	end
+	screen:setGarage(cars)
+end
+player:GetAttributeChangedSignal("SplashGarage"):Connect(useGarage)
+if player:GetAttribute("SplashGarage") then
+	useGarage()
+end
 -- Friends already playing Cartopia (in any server), shown with their heads.
 task.spawn(function()
 	local ok, online = pcall(player.GetFriendsOnline, player, 50)
@@ -640,6 +653,8 @@ do
 		root.Anchored = false
 	end
 end
+-- (Their car starts up as its headlights blink: client/EngineSound.)
+player:SetAttribute("SplashStart", screen.model)
 screen:finish()
 -- (Pop-ups that open by themselves wait for this: client/Picking.)
 player:SetAttribute("CoverLifted", true)

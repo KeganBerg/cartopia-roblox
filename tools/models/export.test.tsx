@@ -1247,6 +1247,9 @@ it('exports every building and car', async () => {
   const RARE_IDS = new Set(Object.keys((await import('./scene/workshopRares').catch(() => null))?.RARES ?? {}))
   // (And the everyday cars, drawn on the same bodies.)
   for (const id of (await import('./scene/workshopEveryday').catch(() => null))?.EVERYDAY ?? []) RARE_IDS.add(id)
+  // The Lucky Roll cars past the Paradox (tools/rollcars) have their mods cut apart the same way: a
+  // wing takes their own wings, towers or key, and a body kit beside it must not bring bits of them back.
+  const CUT_MODS = new Set(['clockwork', 'cathedral', 'phoenix', 'orrery', 'seraph'])
   // Every car drawn: the game's own and the base cars (which aren't in CARS).
   const ALL_CARS = [...CARS, ...(wsKit?.WORKSHOP_CARS ?? []).map((w) => ({ id: w.id, body: w.body as (typeof CARS)[number]['body'], colors: w.colors }))]
   type Tri = { key: string; look: string; v: number[]; n?: number[] }
@@ -1501,6 +1504,7 @@ it('exports every building and car', async () => {
     const pieces = await render(<CarModel body={c.body} model={c.id} color={c.colors[0]} />)
     models.push({ id: c.id, kind: 'car', pieces, paint })
     const lofted = WORKSHOP.has(c.id) || RARE_IDS.has(c.id)
+    const apart = lofted || CUT_MODS.has(c.id)
     // Its racing stripes (drawn only when painted on), in a colour nothing else on a car uses: the
     // game lays them over the car and paints them the stripe colour.
     const striped = await render(<CarModel body={c.body} model={c.id} color={c.colors[0]} stripe="#0000fe" />)
@@ -1509,8 +1513,8 @@ it('exports every building and car', async () => {
     // are followed closely, so theirs go down by nearly all of that and lie on the paint.)
     if (lofted) for (const p of stripes) p.m = p.m.map((v, i) => (i === 13 ? v - 0.03 : v))
     if (stripes.length) models.push({ id: `stripe:${c.id}`, kind: 'piece', pieces: stripes })
-    const stock = lofted ? new Set(pieces.flatMap((p) => trisOf(p, geoList).map((t) => t.key))) : undefined
-    if (!lofted) cutPanels(c.id, c.body, pieces, paint)
+    const stock = apart ? new Set(pieces.flatMap((p) => trisOf(p, geoList).map((t) => t.key))) : undefined
+    if (!apart) cutPanels(c.id, c.body, pieces, paint)
     const trimmed = (await renderApart(<CarModel body={c.body} model={c.id} color="#ff00ff" trim={{ tint: 'limo', lights: 'violet', handles: 'black' }} />)).pieces
     for (const [kind, mark] of Object.entries(TRIM_MARK)) {
       const list = a.flatMap((p, i) => (trimmed[i] && trimmed[i].look.c !== p.look.c && trimmed[i].look.c === mark ? [i] : []))
@@ -1518,7 +1522,7 @@ it('exports every building and car', async () => {
     }
     if (WORKSHOP.has(c.id)) await workshop(c, pieces)
     if (process.env.RBX_MODS === '0') {
-      if (lofted) cutPanels(c.id, c.body, pieces, paint)
+      if (apart) cutPanels(c.id, c.body, pieces, paint)
       continue
     }
     const shapeMods: ModDraw[] = []
@@ -1535,7 +1539,7 @@ it('exports every building and car', async () => {
       }
       if (!added.length && !dropped.length) continue
       const mc = await renderApart(<CarModel body={c.body} model={c.id} color={c.colors[0]} mods={[m.id]} />)
-      if (lofted && m.slot !== 'rims') {
+      if (apart && m.slot !== 'rims') {
         shapeMods.push({ id: m.id, now: mc, paint: ma.pieces.map((p) => p.look.c === '#ff00ff'), dropped, added })
         continue
       }
@@ -1549,7 +1553,7 @@ it('exports every building and car', async () => {
         wheelsOf[c.id] = a.flatMap((p, i) => (hubs.some((h) => Math.abs(p.m[13] - h[1]) < 1e-3 && Math.abs(p.m[14] - h[2]) < 1e-3 && Math.abs(p.m[12] - h[0]) < 0.2) ? [i] : []))
       }
     }
-    if (lofted) {
+    if (apart) {
       const whole = paint.length
       splitMods(c.id, pieces, paint, stock!, shapeMods)
       // (Its panels are cut from the paint no mod takes away: the rest stays, in the body's color.)

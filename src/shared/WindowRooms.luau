@@ -18,6 +18,11 @@
 -- them. A pane too near a corner, the top or the foot (where the room would cut into another skin
 -- or the roof) gets no room.
 
+local roblox: any = (getfenv(1) :: any).game
+local ShopWindows: any = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ShopWindows"))
+	else (require :: any)("./ShopWindows")
+
 local WindowRooms = {}
 
 -- How deep a room is, at most, and the least wall left in the middle (the block's core).
@@ -36,6 +41,7 @@ export type Pane = {
 	v0: number,
 	v1: number,
 	seed: number, -- tells its room apart
+	street: boolean?, -- a window at street height: a shop's things stand in it (shared/ShopWindows)
 	tight: boolean?, -- its room may not reach past the pane (something else of the model is near)
 }
 
@@ -127,7 +133,21 @@ function WindowRooms.usable(size: Size, panes: { Pane }): { boolean }
 	local D = WindowRooms.depths(size, panes)
 	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
 	local out = {}
-	for i, p in panes do
+	-- (The biggest first: a door's small pane in front of a shop's wide window doesn't take its room.)
+	local order = {}
+	for i in panes do
+		out[i] = false
+		table.insert(order, i)
+	end
+	local function area(i: number): number
+		return (panes[i].u1 - panes[i].u0) * (panes[i].v1 - panes[i].v0)
+	end
+	table.sort(order, function(a, b)
+		local x, y = area(a), area(b)
+		return if x == y then a < b else x > y
+	end)
+	for k, i in order do
+		local p = panes[i]
 		local ok = D[p.axis .. p.sign] >= MIN_DEPTH - 1e-9 and p.u1 - p.u0 > 0.4 and p.v1 - p.v0 > 0.4
 		if ok then
 			local lo, hi
@@ -139,10 +159,11 @@ function WindowRooms.usable(size: Size, panes: { Pane }): { boolean }
 			ok = p.u0 >= lo + EDGE - 1e-9 and p.u1 <= hi - EDGE + 1e-9 and p.v0 >= -hy + EDGE and p.v1 <= hy - EDGE
 		end
 		if ok then
-			for j = 1, i - 1 do
+			for n = 1, k - 1 do
+				local j = order[n]
 				local q = panes[j]
 				if out[j] and q.axis == p.axis and q.sign == p.sign and p.u0 < q.u1 and q.u0 < p.u1 and p.v0 < q.v1 and q.v0 < p.v1 then
-					ok = false -- (overlapping panes: the first keeps its room)
+					ok = false -- (overlapping panes: the bigger keeps its room)
 					break
 				end
 			end
@@ -387,7 +408,7 @@ end
 
 local WOOD = { "#8a6a4a", "#6e5038", "#a68462" }
 local FABRIC = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#7a5c8e", "#4f6b74" }
-local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84", "#5b8e7d" }
+local ART = { "#e07a5f", "#3d85c6", "#d5e2e8", "#81b29a", "#c06c84", "#5b8e7d" }
 local GOODS = { "#e4572e", "#f3a712", "#29335c", "#669bbc", "#a8c686", "#db5461", "#f0e2a3" }
 local BOOKS = { "#8e3b46", "#2e5266", "#6e8b3d", "#c9a227", "#5d4e6d", "#a44a3f" }
 local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
@@ -467,8 +488,10 @@ end
 
 -- The pieces for a block of `size` with `panes` on its sides (WindowRooms.usable picks which get
 -- rooms). Without any usable pane, nothing: the block stays as it is. `kind`: what the building
--- is (WindowRooms.kindOf); `low`: phones and low graphics (fewer things in each room).
-function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: boolean?): { Piece }
+-- is (WindowRooms.kindOf); `low`: phones and low graphics (fewer things in each room). `id`: the
+-- building's model id, for what stands in its street windows.
+function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: boolean?, id: string?): { Piece }
+	local wares = ShopWindows.of(id)
 	local use = WindowRooms.usable(size, panes)
 	local depths = WindowRooms.depths(size, panes)
 	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
@@ -564,6 +587,40 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 			local f, c = lo + SKIN, hi - SKIN -- floor and ceiling heights
 			local L, R = a + SKIN + 0.04, b - SKIN - 0.04 -- the room's inside, across
 			local RD, RH = wb - wf, c - f
+			-- A shop's street window: a bench along the glass up to its sill, its things in a row on it. The
+			-- room behind keeps the rest of the depth.
+			if wares and p.street and RD >= 1.1 and p.u1 - p.u0 >= 1.8 and p.v1 - p.v0 >= 1.8 then
+				local deep = math.min(1.5, RD * 0.6)
+				local top = math.max(f + 0.1, p.v0 + 0.06)
+				-- (Clear of the window's frame, and of a door's beside it.)
+				local l, q = math.max(L, p.u0 + 0.2), math.min(R, p.u1 - 0.2)
+				local function put(nm: string, u: number, tw: number, y0: number, y1: number, wc: number, td: number, extra: { [string]: any })
+					extra.pane = i
+					table.insert(out, box(axis, sign, nm, u - tw / 2, u + tw / 2, y0, y1, wc - td / 2, wc + td / 2, extra))
+				end
+				local wc = wf + deep / 2
+				put("DisplayBase", (L + R) / 2, R - L, f, top - 0.06, wc, deep - 0.06, { c = "#5d4636", m = "Wood" })
+				put("DisplayTop", (L + R) / 2, R - L, top - 0.06, top, wc, deep, { c = "#8a6a4a", m = "Wood" })
+				-- (Under half the window's height, so the room still shows over them.)
+				local tall = (p.v1 - p.v0) * 0.5
+				local many = math.clamp(math.floor((q - l) / 1.75), 1, if low then 2 else 8)
+				local each = (q - l) / many
+				local from = math.floor(hash(p.seed * 5, 13) * 97)
+				-- (One size for all of them, so a cup isn't drawn as big as a tyre stack.)
+				local m = math.huge
+				for _, t in wares do
+					m = math.min(m, (each - 0.12) / t.wide, (deep - 0.04) / t.deep, (math.min(tall, c - top - 0.05)) / t.tall, 1.9)
+				end
+				for s = 1, many do
+					local t = wares[(from + s) % #wares + 1]
+					local u = l + each * (s - 0.5)
+					for _, b in t.bits do
+						put("Ware", u + b.u * m, b.w * m, top + b.y0 * m, top + b.y1 * m, wc, b.d * m, { c = b.c, s = b.s, m = b.m })
+					end
+				end
+				wf += deep + 0.04
+				RD = wb - wf
+			end
 			-- A ceiling light, a little in from the window (lit at night).
 			if not low and not ruin then
 				local lw = math.min(1.2, (R - L) * 0.4)
@@ -620,6 +677,11 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 				local function art(cuu: number, m: number, y: number)
 					back("Frame", cuu, 0.9 * m, y, y + 0.65 * m, 0.04, { c = "#3a3230" })
 					back("Art", cuu, 0.78 * m, y + 0.06 * m, y + 0.59 * m, 0.06, { c = pick(ART, hs * 11) })
+					if not low then
+						-- (Hills along the foot of it, so it reads as a picture when the wall behind is lit.)
+						back("Art", cuu - 0.14 * m, 0.5 * m, y + 0.06 * m, y + 0.24 * m, 0.075, { c = "#2f4f4a" })
+						back("Art", cuu + 0.2 * m, 0.38 * m, y + 0.06 * m, y + 0.32 * m, 0.07, { c = "#47706a" })
+					end
 				end
 				local function chair(cuu: number, wc: number, m: number, facing: number)
 					stand("Seat", cuu, 0.5 * m, f + 0.42 * m, f + 0.5 * m, wc, 0.5 * m, { c = cloth, m = "Fabric" })
@@ -733,7 +795,14 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					local board = if what == "whiteboard" then "#e3e7e5" elseif what == "chalkboard" then "#2f4a3a" else "#2b2826"
 					local y0 = f + (if what == "menu" then 1.2 else 0.85) * m
 					back("BoardFrame", cu, 1.7 * m, y0, y0 + 1.0 * m, 0.05, { c = if what == "whiteboard" then METAL else wood, m = if what == "whiteboard" then nil else "Wood" })
-					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board, lit = if what == "menu" then "#d4a85e" else nil })
+					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board })
+					if what == "menu" and not low then
+						-- (Its lines of chalk: the board stays dark when the room's lit.)
+						for i, long in { 0.7, 1.2, 1.0, 1.25 } do
+							local v = y0 + (0.88 - i * 0.185) * m
+							back("Line", cu - (1.3 - long) * 0.5 * m, long * m, v, v + 0.06 * m, 0.085, { c = if i == 1 then "#f0b95a" else "#dfe4e2" })
+						end
+					end
 					if what == "menu" then
 						back("Counter", cu, math.min(sw - 0.1, 1.9 * m), f, f + 0.95 * m, 0.6 * m, { c = wood, m = "Wood" })
 					elseif not low then
@@ -917,6 +986,55 @@ function WindowRooms.holes(size: Size, panes: { Pane }): { Piece }
 			local r = rects[i]
 			add(p, i, p.u0, p.u1, p.v0, p.v1, -0.05, T + 0.01)
 			add(p, i, r[1], r[2], r[3], r[4], T, D)
+		end
+	end
+	return out
+end
+
+-- The rooms someone can be seen in: wide and deep enough for them to walk to and fro behind the
+-- window, with nothing in their way that shows over the sill. On a face: from u0 to u1 along it (u0 =
+-- u1: just room to stand), `w` in from its surface, their feet at `floor`, `k` their size (1: as big
+-- as the people outside).
+export type Spot = { axis: string, sign: number, u0: number, u1: number, w: number, floor: number, k: number, pane: number }
+-- (A person's height, half their thickness seen walking by, and half their width with their arms.)
+local TALL, HALF, ARMS = 5.5, 0.75, 1.2
+function WindowRooms.spots(size: Size, panes: { Pane }, pieces: { Piece }): { Spot }
+	local out: { Spot } = {}
+	local use = WindowRooms.usable(size, panes)
+	local depths = WindowRooms.depths(size, panes)
+	local rects = rooms(size, panes, use, depths)
+	local hx, hz = size.X / 2, size.Z / 2
+	for i, p in panes do
+		local r = rects[i]
+		if not r then
+			continue
+		end
+		local D = depths[p.axis .. p.sign]
+		local T = frontOf(D)
+		-- (In a low room their shoes are a little under its floor, which the sill hides.)
+		local sunk = if p.v0 - r[3] > 0.3 then 0.5 else 0
+		-- (Their whole head in the window, not behind the wall over it.)
+		local k = math.min(0.95, (math.min(r[4] - SKIN - 0.04, p.v1 + 0.15) - r[3] - SKIN + sunk) / TALL)
+		if k < 0.6 or D - T < 2 * ARMS * k + 0.16 or r[2] - r[1] < 2 * ARMS * k + 0.3 then
+			continue
+		end
+		local w = T + 0.06 + ARMS * k
+		local clear = true
+		for _, b in pieces do
+			if b.pane == i and string.sub(b.n, 1, 4) ~= "Room" and b.y + b.h / 2 > p.v0 + 0.05 then
+				local at = if p.axis == "X" then hx - p.sign * b.x else hz - p.sign * b.z
+				if at - (if p.axis == "X" then b.w else b.d) / 2 < w + ARMS * k * 0.8 then
+					clear = false
+				end
+			end
+		end
+		if clear then
+			local mid = (r[1] + r[2]) / 2
+			local far = math.max(0, (r[2] - r[1]) / 2 - ARMS * k - 0.12)
+			if far * 2 < HALF then
+				far = 0
+			end
+			table.insert(out, { axis = p.axis, sign = p.sign, u0 = mid - far, u1 = mid + far, w = w, floor = math.min(r[3] + SKIN, math.min(r[4] - SKIN - 0.04, p.v1 + 0.15) - k * TALL), k = k, pane = i })
 		end
 	end
 	return out

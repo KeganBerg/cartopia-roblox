@@ -13,6 +13,7 @@ local data = require(Game.data) :: any
 local resto = require(Game.resto) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local TownRanks = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TownRanks")) :: any
 local Thumb = require(script.Parent.Thumb)
 local BuildArt = require(script.Parent.BuildArt)
 local Kit = require(script.Parent.GarageKit)
@@ -57,6 +58,17 @@ do
 	end
 end
 
+-- The cars Town Ranks give, and the rank that does.
+local RANKS: { [string]: string } = {}
+for _, r in TownRanks.LIST do
+	if r.car then
+		RANKS[r.car] = r.name
+	end
+end
+function Collection.rankCar(id: string): boolean
+	return RANKS[id] ~= nil
+end
+
 -- Where a missing car comes from, as a chip: an icon and a short word or number, no dots.
 local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, string)
 	if def.season then
@@ -71,6 +83,9 @@ local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, 
 	elseif SECRETS[def.id] then
 		-- A secret's prize (where stays a secret: Warp's rumours hint at them).
 		return { { kind = "star", text = "SECRET" } }, "#0b3954", "#9be7ff"
+	elseif RANKS[def.id] then
+		-- A Town Rank's prize (shared/TownRanks).
+		return { { kind = "star", text = string.upper(RANKS[def.id]) } }, "#ffe3d3", "#7a2a0c"
 	elseif def.event then
 		-- An event's prize (Panels/Events).
 		return { { kind = "star", text = "EVENT" } }, "#efe3ff", "#3b0a6b"
@@ -97,6 +112,9 @@ function Collection.where(def: any): string
 	end
 	if SECRETS[def.id] then
 		return "A secret prize. Listen to the rumours"
+	end
+	if RANKS[def.id] then
+		return `Town Rank {RANKS[def.id]}`
 	end
 	if def.event then
 		return "Events"

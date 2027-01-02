@@ -266,6 +266,35 @@ for _, name in { "Grass", "LeafyGrass", "Ground", "Sand", "Mud", "Snow", "Pebble
 end
 
 EngineSound.ENABLED = true
+
+-- Your car starting up as the loading screen lifts: the engine catches, the revs rise softly, settle
+-- to idle and fade away over a couple of seconds. The same recordings as when you drive it, a little
+-- quieter.
+function EngineSound.wake(model: string)
+	local c = carFor(model)
+	local secs, silentFor = 0, 0
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		-- (Waits for its recording, but not so long that it starts up well after the screen has gone.)
+		local low = c.low
+		if low and not low.voices[1].IsLoaded and secs == 0 and silentFor < 0.6 then
+			silentFor += dt
+			return
+		end
+		secs += dt
+		local loud, rev = EngineNote.wake(secs)
+		if silentFor >= 0.6 or Mixer.muted() or Mixer.held() or level > 0.05 then
+			loud = 0 -- (muted, or already driving)
+		end
+		run(low, loud * 0.8, dt, 0.06, EngineSounds.pitch(c.engine, rev), -12)
+		if secs > EngineNote.WAKE_S + 0.5 or not low then
+			conn:Disconnect()
+			drop(c.low)
+			drop(c.high)
+		end
+	end)
+end
 -- Called each step you drive with the car's model, its engine note (shared/EngineNote), profile, throttle and
 -- speed: client/Exhaust's crackles go by the same revs you hear.
 EngineSound.heard = nil :: ((string?, any, any, number, number, number) -> ())?
@@ -279,6 +308,15 @@ function EngineSound.start()
 	gravel = bed(EngineSounds.GRAVEL, EngineSounds.GRAVEL.target, "gravel")
 	wind = bed(EngineSounds.WIND, EngineSounds.WIND.target, "wind")
 	skid = bed(EngineSounds.SKID, EngineSounds.SKID.target, "skid")
+	local me = game:GetService("Players").LocalPlayer
+	if me and me:GetAttribute("CoverLifted") ~= true then
+		me:GetAttributeChangedSignal("SplashStart"):Once(function()
+			local model = me:GetAttribute("SplashStart")
+			if type(model) == "string" then
+				EngineSound.wake(model)
+			end
+		end)
+	end
 	RunService.Heartbeat:Connect(function(dt)
 		dt = math.min(dt, 0.1)
 		local driving = CarDrive.isActive()

@@ -90,7 +90,7 @@ function ValePiano.piano(ctx: any, remote: RemoteEvent?, state: any?, done: (() 
 			BackgroundColor3 = Ui.WHITE,
 			Parent = bed,
 		}, { Ui.corner(8), Ui.gradient("#ffffff", "#ccd6e3") }) :: TextButton
-		Ui.text({ Text = k.name, TextSize = 28, TextColor3 = Color3.fromHex("#3a2a1a"), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(KW - 8, 34), Stroke = 0, Parent = key })
+		Ui.text({ Text = k.name, TextSize = 28, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(KW - 8, 34), Stroke = 0, Parent = key })
 		key.Activated:Connect(function()
 			if closed then
 				return

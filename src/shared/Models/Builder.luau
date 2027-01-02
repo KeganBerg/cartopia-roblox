@@ -29,6 +29,7 @@ local SPINS: { [string]: any } = (Catalog :: any).SPINS or {}
 local PANEL_DROPS: { [string]: any } = (Catalog :: any).PANEL_DROPS or {}
 local TRIM: { [string]: any } = (Catalog :: any).TRIM or {}
 local TAIL = "#ff1744" -- a tail lamp's red
+local MUDFLAP = 0.5 -- studs: red reaching lower than this is the rally car's mud flaps, not a lamp
 -- Parts left out in some seasons (part index -> seasons): marked "Hide" for client/SeasonLook.
 local SEASON_HIDE: { [string]: { [number]: string } } = (Catalog :: any).SEASON_HIDE or {}
 
@@ -1230,7 +1231,7 @@ local function template(name: string): Model?
 				part.Name = tostring(i)
 			end
 			local look = car and Catalog.LOOKS[p[12]]
-			if look and ((heads and table.find(heads, i)) or look.color == TAIL and not look.paint) then
+			if look and ((heads and table.find(heads, i)) or look.color == TAIL and not look.paint and p[3] - p[10] / 2 > MUDFLAP) then
 				part:AddTag("CarLamp")
 			end
 			if hide and hide[i] then

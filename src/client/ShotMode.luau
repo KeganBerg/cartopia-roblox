@@ -34,8 +34,10 @@ function ShotMode.active(): boolean
 end
 
 -- The menus are off right now (screenshot mode, or a picture being taken): job bubbles stay off.
+-- clear: another screen has cleared the town for itself (the rank up moment, Popups/TownRank).
+ShotMode.clear = false
 function ShotMode.hiding(): boolean
-	return on or next(hidden) ~= nil
+	return on or ShotMode.clear or next(hidden) ~= nil
 end
 
 local function hideAll()

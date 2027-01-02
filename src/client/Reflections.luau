@@ -75,6 +75,10 @@ local function isLamp(d: Instance): boolean
 	if d.Material ~= Enum.Material.Neon and typeof(nightHex) ~= "string" then
 		return false
 	end
+	-- (A town building's own lanterns and strings of bulbs: dozens of them, they'd take the street lamps' places.)
+	if d:GetAttribute("Bulb") then
+		return false
+	end
 	local s = d.Size
 	if math.max(s.X, s.Y, s.Z) > 14 or d.Transparency > 0.6 then
 		return false

@@ -13,8 +13,7 @@ local Puzzle = require(script.Parent.StarCircle) :: any
 
 local LavaCards = {}
 
-local INK = Color3.fromHex("#4a2f1b")
-local LINE, GOOD = Color3.fromHex("#a9bfdd"), Color3.fromHex("#3f9b4f")
+local INK, GOOD = Color3.fromHex("#14213f"), Color3.fromHex("#2f9e44")
 local saved: any = nil
 local up: (() -> ())? = nil
 
@@ -51,19 +50,34 @@ local function goalWords(i: number): string
 	return if i == 1 then "Escape" else `{Eruption.GOALS[i]} s ahead`
 end
 
+-- The first wave with a place for you, how many it has, and how many are left this eruption
+-- (shared/Eruption.free). tried: the eruption you last had a go in (client/Eruption).
+LavaCards.tried = nil :: number?
+function LavaCards.free(unix: number): (number?, number, number)
+	local board = game:GetService("ReplicatedStorage"):FindFirstChild("LavaRunBoard")
+	local places = board and board:GetAttribute("Places")
+	return Eruption.free(if type(places) == "string" then places else "", unix, LavaCards.tried ~= Eruption.next(unix))
+end
+
 -- The start's card. now(): the server's clock. go: puts their name down.
 function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (), after: (() -> ())?)
-	local W, H = 640, 470
+	local W, H = 640, 452
 	local overlay, face = Puzzle.card(ctx, W, H)
+	-- (White to light blue in a navy line, as the Town Rank menu.)
+	Ui.gradient("#ffffff", "#cfe0f8").Parent = face
+	local line = face:FindFirstChildOfClass("UIStroke")
+	if line then
+		line.Color = INK
+	end
 	Kit.title(face, Eruption.NAME, 12, 36)
-	local chip = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(300, 38), BackgroundColor3 = Color3.fromHex("#8f2a0e"), Parent = face }, { Ui.round(), Ui.stroke(2.5, INK) })
+	local chip = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(300, 38), BackgroundColor3 = Color3.fromHex("#d9431a"), Parent = face }, { Ui.round(), Ui.stroke(2.5, INK) })
 	local clock = Ui.text({ Name = "Clock", Text = "", TextSize = 23, Size = UDim2.fromScale(1, 1), Parent = chip })
 	local medal = (require(script.Parent.IslandRace) :: any).medal
 	local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 	local cw = 188
 	for i = 1, 3 do
 		local won = kept.medal >= i
-		local c = Ui.new("Frame", { Name = Eruption.MEDALS[i], Position = UDim2.fromOffset(24 + (i - 1) * (cw + 14), 112), Size = UDim2.fromOffset(cw, 216), BackgroundColor3 = if won then Color3.fromHex("#dff3d8") else Ui.WHITE, Parent = face }, { Ui.corner(16), Ui.stroke(2.5, if won then GOOD else LINE) })
+		local c = Ui.new("Frame", { Name = Eruption.MEDALS[i], Position = UDim2.fromOffset(24 + (i - 1) * (cw + 14), 112), Size = UDim2.fromOffset(cw, 216), BackgroundColor3 = if won then Color3.fromHex("#c9f2bd") else Ui.WHITE, Parent = face }, { Ui.corner(16), Ui.stroke(3, INK) })
 		medal(c, string.lower(Eruption.MEDALS[i]), 58, UDim2.new(0.5, 0, 0, 52))
 		Ui.text({ Name = "Goal", Text = goalWords(i), TextSize = 27, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 34), Parent = c })
 		if won then
@@ -90,7 +104,7 @@ function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (),
 			end
 		end
 	end
-	Ui.text({ Name = "How", Text = "Drive to the Coast Road before the lava does. Dodge the shadows. Green light: that way skips a bend!", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(30, 340), Size = UDim2.new(1, -60, 0, 52), Parent = face })
+	Ui.text({ Name = "How", Text = "Beat the lava to the Coast Road!", TextSize = 24, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(30, 340), Size = UDim2.new(1, -60, 0, 32), Parent = face })
 	local closed = false
 	local function close()
 		if not closed then
@@ -105,13 +119,18 @@ function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (),
 	up = close
 	overlay.Destroying:Connect(close)
 	local soon = Eruption.nextWave(now()) - now() < 1500
-	Kit.buttons(face, H - 66, if soon then { { text = "Close", kind = "grey", go = close }, { text = "I'm in!", kind = "green", go = function()
+	local full = soon and LavaCards.free(now()) == nil
+	Kit.buttons(face, H - 66, if soon and not full then { { text = "Close", kind = "grey", go = close }, { text = "I'm in!", kind = "green", go = function()
 		close()
 		go()
 	end } } else { { text = "Close", kind = "green", go = close } }, 48)
 	local function count()
 		local wave = Eruption.nextWave(now())
-		local words = if soon then `Next wave in {LavaCards.clock(wave - now())}` else `Erupts {LavaCards.when(wave)}`
+		local words = `Erupts {LavaCards.when(wave)}`
+		if soon then
+			local go, left = LavaCards.free(now())
+			words = if go then `{left} place{if left == 1 then "" else "s"} left   {LavaCards.clock(go - now())}` else `Full! Next {LavaCards.clock(Eruption.after(now()) - now())}`
+		end
 		clock.Text = words
 		chip.Size = UDim2.fromOffset(Ui.textWidth(words, 23) + 48, 38)
 	end

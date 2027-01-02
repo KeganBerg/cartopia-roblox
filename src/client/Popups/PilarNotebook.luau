@@ -16,7 +16,7 @@ local PilarNotebook = {}
 
 local PAINT = "#148a5f" -- the Basilisk's own jade
 local W, H = 600, 520
-local INK = Color3.fromHex("#3a2a1a")
+local INK = Ui.INK
 local saved: any = nil
 local showing = false
 

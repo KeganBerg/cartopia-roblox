@@ -27,6 +27,30 @@ return {
 		chase = Vector2.new(2, 336),
 		cop = Vector2.new(270, 336),
 	},
+	-- Town Ranks (client/Panels/TownRank): rank0 to rank7 and their grey ones, a plot, a shop going up;
+	-- rankSize pixels square at rankAt[name] (0 until uploaded).
+	ranks = 93694465305230,
+	rankSize = 196,
+	rankAt = {
+		rank0 = Vector2.new(2, 2),
+		rank1 = Vector2.new(202, 2),
+		rank2 = Vector2.new(402, 2),
+		rank3 = Vector2.new(602, 2),
+		rank4 = Vector2.new(802, 2),
+		rank5 = Vector2.new(2, 202),
+		rank6 = Vector2.new(202, 202),
+		rank7 = Vector2.new(402, 202),
+		rank0off = Vector2.new(602, 202),
+		rank1off = Vector2.new(802, 202),
+		rank2off = Vector2.new(2, 402),
+		rank3off = Vector2.new(202, 402),
+		rank4off = Vector2.new(402, 402),
+		rank5off = Vector2.new(602, 402),
+		rank6off = Vector2.new(802, 402),
+		rank7off = Vector2.new(2, 602),
+		plot = Vector2.new(202, 602),
+		levelup = Vector2.new(402, 602),
+	},
 	-- Which of these are the image's own id already (tools/models/images.json), so the server
 	-- needn't look them up (server/Splash).
 	baked = { dial = true },

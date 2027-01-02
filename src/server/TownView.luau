@@ -819,6 +819,8 @@ function TownView._roadModel(self: TownView, t: any): Model
 		end
 	end
 	-- Lamps, hydrants and sidewalk furniture.
+	-- (What stands where, for the fine detail each player's screen adds: client/TownDetail.)
+	local stands = {}
 	for _, f in streetFurniture.furnitureOf(t) do
 		local at = here * CFrame.Angles(0, SIDE_ROT[f.side], 0) * CFrame.new(f.x * SCALE, 0, f.z * SCALE)
 		if f.kind == "lamp" then
@@ -828,7 +830,11 @@ function TownView._roadModel(self: TownView, t: any): Model
 			self:_standLamp(m, at * CFrame.new(0, 0.75, 0.9), street)
 		else
 			place(m, `prop:{f.kind}`, at)
+			table.insert(stands, string.format("%s,%.2f,%.2f,%.2f,%.3f", f.kind, at.X, at.Y, at.Z, SIDE_ROT[f.side]))
 		end
+	end
+	if #stands > 0 then
+		m:SetAttribute("Stands", table.concat(stands, ";"))
 	end
 	return m
 end
@@ -1418,6 +1424,16 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 	CityTint.apply(model, theme)
 	-- Windows of real-looking glass that light up at night (client/WindowLights).
 	Grand.glazeModel(model)
+	if def.id == "library" then
+		Grand.clearGable(model)
+	end
+	-- (The nightclub's are its own show's: client/ClubLife.)
+	if def.id ~= "club" then
+		Grand.lampModel(model)
+		if def.id == "lube" then
+			Grand.clearLamp(model)
+		end
+	end
 	local w, h, c
 	if g then
 		w, h = g.w, g.h

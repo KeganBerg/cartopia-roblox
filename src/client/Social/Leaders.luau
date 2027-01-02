@@ -65,16 +65,21 @@ function Leaders._crews(list: Instance, kit: any, board: any, icon: string, plus
 		local r = kit.row(list, 4 + i, {
 			name = name,
 			on = mine,
-			line = `{place}   {icon} {plus}{n(c.value)}   [{c.tag}]   👥 {c.members}/{c.cap or 20}`,
+			place = place,
+			value = `{icon} {plus}{n(c.value)}`,
+			line = `👥 {c.members}/{c.cap or 20}`,
+			tag = function(parent: Instance, at: UDim2)
+				return Crew.tag(parent, c, { Position = at })
+			end,
 			buttons = {},
 		})
 		if r then
-			-- The crew's crest where a player's picture goes.
+			-- The crew's crest where a player's picture goes, the same size.
 			local a = r:FindFirstChild("Avatar")
 			if a then
+				Crew.crest(r, c, a.Size.X.Offset, a.Position)
 				a:Destroy()
 			end
-			Crew.crest(r, c, 34, UDim2.new(0, 10, 0.5, -17))
 		end
 	end
 end
@@ -207,31 +212,22 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 			end
 			local place = if below and i == #rows then "50+" else (MEDALS[i] or `#{i}`)
 			local name = `{r.name}{if mine then " (you)" else ""}`
-			local rowFrame = kit.row(list, order, {
+			kit.row(list, order, {
 				name = name,
 				userId = r.id,
 				on = r.here == true or mine,
-				line = if solo and r.value < 1 then `{icon} No floor cleared yet` else `{place}   {icon} {plus}{n(r.value)}   🏘️ {r.town}`,
+				place = place,
+				value = if solo and r.value < 1 then nil else `{icon} {plus}{n(r.value)}`,
+				line = if solo and r.value < 1 then "No floor cleared yet" else `🏘️ {r.town}`,
+				-- Their crew's tag after the name (web ClanTag on leaderboard rows).
+				tag = if r.crew then function(parent: Instance, at: UDim2)
+					return Crew.tag(parent, r.crew, { Position = at })
+				end else nil,
 				buttons = buttons,
 				onTap = function()
 					kit.card(r.id, r.name, r.town)
 				end,
 			})
-			-- Their crew's tag after the name (web ClanTag on leaderboard rows).
-			-- (At the row's right, before its buttons; the name gives up the room.)
-			if r.crew and rowFrame then
-				-- (Measured as Panels/Friends' row lays its buttons out, so it sits just left of them.)
-				local right = 12
-				for _, b in buttons do
-					right += math.max(math.round(b.width * 1.2), 58) + 8
-				end
-				local pill = Crew.tag(rowFrame, r.crew, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -right, 0, 8) })
-				for _, d in rowFrame:GetChildren() do
-					if d:IsA("TextLabel") and d.Text == name then
-						d.Size = UDim2.new(1, -80 - right - pill.Size.X.Offset - 8, 0, 28)
-					end
-				end
-			end
 		end
 	end)
 end

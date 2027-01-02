@@ -222,4 +222,55 @@ return function(test)
 			end
 		end
 	end)
+
+	test("windowrooms: a shop's street window shows its own things, inside its room and clear of the rest", function()
+		local Shop = require("../src/shared/ShopWindows")
+		local size = { X = 20, Y = 13, Z = 14 }
+		local function carve(id, street, low)
+			return WR.carve(size, { { axis = "Z", sign = 1, u0 = -6, u1 = 6, v0 = -4, v1 = 1.5, seed = 5, street = street } }, WR.kindOf(id), low, id)
+		end
+		for id in Shop.WARES do
+			local wares, room = 0, {}
+			local front = math.huge
+			for _, p in carve(id, true) do
+				if p.n == "Ware" then
+					wares += 1
+					front = math.min(front, p.z - p.d / 2)
+				elseif p.pane and string.sub(p.n, 1, 4) ~= "Room" and string.sub(p.n, 1, 7) ~= "Display" then
+					table.insert(room, p)
+				end
+				if p.pane then
+					assert(math.abs(p.x) + p.w / 2 <= 7 and p.z + p.d / 2 <= 7 - 0.29 or string.sub(p.n, 1, 4) == "Room", `{id}: {p.n} through the glass`)
+				end
+			end
+			assert(wares >= 6, `{id}: {wares} pieces`)
+			for _, p in room do
+				assert(p.z + p.d / 2 <= front + 0.06, `{id}: {p.n} among the things in the window`)
+			end
+			assert(#carve(id, true, true) < #carve(id, true), `{id}: as many on a phone`)
+		end
+		for _, p in carve("donut", false) do
+			assert(p.n ~= "Ware", "things in an upstairs window")
+		end
+		-- A door's little pane in front of a wide window doesn't take its room.
+		local use = WR.usable(size, { { axis = "Z", sign = 1, u0 = -1, u1 = 1, v0 = -2, v1 = 0, seed = 1 }, { axis = "Z", sign = 1, u0 = -6, u1 = 6, v0 = -4, v1 = 1.5, seed = 2 } })
+		assert(use[2] and not use[1])
+	end)
+
+	test("windowrooms: someone seen in a room fits it, head in the window and nothing in their way", function()
+		local any = 0
+		for _, c in cases do
+			local pieces = WR.carve(c.size, c.panes)
+			for _, s in WR.spots(c.size, c.panes, pieces) do
+				any += 1
+				local p = c.panes[s.pane]
+				assert(p.axis == s.axis and p.sign == s.sign and s.u0 <= s.u1)
+				assert(s.u0 > p.u0 - 1 and s.u1 < p.u1 + 1, "outside the room")
+				assert(s.floor + 5.5 * s.k <= p.v1 + 0.16, "head over the window")
+				assert(s.k >= 0.6 and s.k <= 0.95)
+				assert(s.w - 1.2 * s.k > 0.3, "in the front wall")
+			end
+		end
+		assert(any >= 3, `{any}`)
+	end)
 end

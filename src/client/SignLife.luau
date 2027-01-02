@@ -172,7 +172,7 @@ end
 local function dim(p: BasePart, on: boolean)
 	local lit = p:GetAttribute("Night")
 	if typeof(lit) == "string" and (p.Material == Enum.Material.Neon) ~= on then
-		local c = Color3.fromHex(lit)
+		local c = WindowLights.burning(Color3.fromHex(lit))
 		p.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		p.Color = if on then c else c:Lerp(Color3.new(), 0.62)
 	end

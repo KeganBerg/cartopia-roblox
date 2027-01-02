@@ -127,16 +127,22 @@ Eruption.SHUT = 75 -- a climb begun just before would still be on it
 function Eruption.shut(unix: number): boolean
 	return unix - Eruption.next(unix) >= -Eruption.SHUT
 end
--- The next wave that can still be got ready for.
+-- The next wave that can still be got ready for: none whose cars are being put on the line (server/Eruption
+-- .called), or whoever asked just then would be stood in a taken box.
 Eruption.COUNT = 6 -- on the line, counting down
 function Eruption.nextWave(unix: number): (number, number)
 	local at = Eruption.next(unix)
 	for i, w in Eruption.WAVES do
-		if at + w - unix > Eruption.COUNT - 0.5 then
+		if at + w - unix > Eruption.COUNT + 0.5 then
 			return at + w, i
 		end
 	end
 	return Eruption.next(at + Eruption.OVER + 1), 1
+end
+
+-- When the eruption after this one blows.
+function Eruption.after(unix: number): number
+	return Eruption.next(Eruption.next(unix) + Eruption.OVER + 1)
 end
 
 -- ---- The shakes --------------------------------------------------------------------------------------------
@@ -190,8 +196,8 @@ end
 -- The Ember road from its top down: { x, y, z, dx, dz }, d of each point; the first LIP studs behind the line.
 export type Point = { x: number, y: number, z: number, dx: number, dz: number, d: number, leg: number }
 Eruption.HALF = Island.EMBER.half
-Eruption.LINE = 80 -- studs from the road's top (the car park) to the line
-Eruption.LIP = -58 -- where the lava comes over the crater's rim onto the road
+Eruption.LINE = Island.EMBER_LINE -- studs from the road's top (the car park) to the line
+Eruption.LIP = 22 - Eruption.LINE -- where the lava comes over the crater's rim onto the road
 local PATH: { Point } = {}
 do
 	local pts = Island.EMBER_ROAD
@@ -257,11 +263,71 @@ do
 end
 Eruption.RADIUS = 17 -- how near a gate's middle counts
 
--- Where the cars wait: three abreast behind the line. Its frame's d and u.
-Eruption.SLOTS = 9
+-- Where the cars wait: two abreast and two deep behind the line, on the road's straight (shared/Island
+-- .EMBER_START), so they all point the same way; a box each (shared/EruptionKit paints them), closed off
+-- behind by nothing but the next one's gap. Measured against every car in the game (shared/CarShape,
+-- tests/eruption): most are 9 studs wide and 15 long, the widest 11.2, the longest 21.7, and every one's
+-- whole inside its box. d and u: the middle of a box's front. A car's nose is NOSE behind it, however long
+-- it is (client/Eruption).
+Eruption.SLOTS = 4
+Eruption.BOX = { wide = 12.6, paint = 0.35, long = 23, front = -2.5, apart = 26, side = 7.3, nose = 0.8 }
+Eruption.GRID_HALF = Island.EMBER.half + Island.EMBER_WIDER
 function Eruption.slot(i: number): (number, number)
+	local B = Eruption.BOX
 	local n = (i - 1) % Eruption.SLOTS
-	return -9 - 13 * (n // 3), ({ 0, -6.4, 6.4 })[n % 3 + 1]
+	return B.front - B.apart * (n // 2), if n % 2 == 0 then -B.side else B.side
+end
+-- Who's down for which wave, as the server tells every screen: "go:cars:again" for each wave somebody's down
+-- for, `again` of the cars having had a go this eruption already (a first-timer can have their place).
+-- The first wave with a box for this player, and how many it has; nil if the eruption's full. And how many
+-- are left in all its waves.
+function Eruption.free(places: string, unix: number, firstTry: boolean): (number?, number, number)
+	local down: { [number]: number } = {}
+	for go, n, again in string.gmatch(places, "(%d+):(%d+):(%d+)") do
+		down[tonumber(go) :: number] = (tonumber(n) :: number) - (if firstTry then tonumber(again) :: number else 0)
+	end
+	local first = Eruption.nextWave(unix)
+	local go, here, left, all = first, nil :: number?, 0, 0
+	while go - first < 300 do
+		local n = math.max(0, Eruption.SLOTS - (down[math.floor(go + 0.5)] or 0))
+		if here == nil and n > 0 then
+			here, left = go, n
+		end
+		all += n
+		go = Eruption.nextWave(go)
+	end
+	return here, left, all
+end
+
+-- Where cars stand in the car park at the top, clear of its benches and tables and of each other: u across,
+-- v along (shared/Island.EMBER_PARK), facing the road down.
+Eruption.PARK = { { -5, -20 }, { -15.2, -20 }, { 5.4, -20 }, { -5, -1.5 }, { -15.2, -1.5 }, { 5.4, -1.5 }, { 8.5, 14.2 } }
+function Eruption.parking(i: number): (number, number, number, number, number)
+	local P = Island.EMBER_PARK
+	local at = Eruption.PARK[i]
+	local c, s = math.cos(P.yaw), math.sin(P.yaw)
+	return P.x + at[1] * c + at[2] * s, P.y, P.z - at[1] * s + at[2] * c, -s, -c
+end
+-- The one with the most room round it, with cars at `cars`.
+function Eruption.parkAt(cars: { { x: number, z: number } }): number
+	local best, room = 1, -1
+	for i in Eruption.PARK do
+		local x, _, z = Eruption.parking(i)
+		local near = 20
+		for _, c in cars do
+			near = math.min(near, math.sqrt((c.x - x) ^ 2 + (c.z - z) ^ 2))
+		end
+		if near > room + 0.01 then
+			best, room = i, near
+		end
+	end
+	return best
+end
+
+-- Whether d is where they wait, or the line.
+function Eruption.onGrid(d: number): boolean
+	local B = Eruption.BOX
+	return d > B.front - B.apart * (Eruption.SLOTS / 2 - 1) - B.long - 1 and d < 6
 end
 
 -- ---- The lava --------------------------------------------------------------------------------------------------

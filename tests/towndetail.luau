@@ -135,10 +135,176 @@ return function(test)
 		end
 	end)
 
+	test("town detail: one downpipe to a corner, and a garage's open bay isn't a door", function()
+		local pipes = {}
+		for _, p in TownDetail.pieces({ box(-10, 10, 0, 14, -8, 8, "8b4a36", "Brick") }, 1) do
+			if p.s == "Cyl" and p.h > 10 then
+				table.insert(pipes, p)
+			end
+		end
+		assert(#pipes > 0)
+		for i, a in pipes do
+			for j, b in pipes do
+				assert(i == j or math.abs(a.x - b.x) + math.abs(a.z - b.z) > 7, "two at a corner")
+			end
+		end
+		local function knobs(shutter)
+			return count(TownDetail.pieces({
+				box(-10, 10, 0, 14, -8, 8, "263238", "Concrete"), box(-2, 2, 0.3, 7.3, 7.9, 8.1, "111417", "SmoothPlastic"),
+				shutter and box(3, 7, 0.3, 7.3, 7.9, 8.1, "9aa5a8", "Metal") or nil,
+			}, 1), function(p) return p.c == "d9b45a" end)
+		end
+		assert(knobs(false) == 1 and knobs(true) == 0, "the bay beside a shutter")
+	end)
+
+	test("town detail: winter lays snow and hangs icicles, and changes nothing else", function()
+		local boxes = shop()
+		table.insert(boxes, box(-10.6, 10.6, 13.4, 14.6, -8.6, 8.6, "2e7d32", "SmoothPlastic"))
+		table.insert(boxes, box(-8, -6.4, 12, 18, -6, -4.2, "88534b", "Brick"))
+		local plain, cold = TownDetail.pieces(boxes, 1), TownDetail.pieces(boxes, 1, nil, nil, nil, "winter")
+		for i, p in plain do
+			assert(cold[i].x == p.x and cold[i].y == p.y and cold[i].m == p.m)
+		end
+		assert(#cold > #plain)
+		local snow, ice, smokes = 0, 0, 0
+		for i = #plain + 1, #cold do
+			assert(cold[i].m == "Snow" or cold[i].m == "Ice" or cold[i].s == "Smoke")
+			if cold[i].m == "Snow" then
+				snow += 1
+			elseif cold[i].m == "Air" then
+				smokes += 1
+			else
+				ice += 1
+				assert(cold[i].y + cold[i].h / 2 < 14.6, "an icicle out of the top")
+			end
+		end
+		assert(snow > 4 and ice >= 3 and smokes == 1, `{snow} {ice} {smokes}`)
+	end)
+
 	test("town detail: a bare lot gets nothing, and the Neon theme gets dark trim", function()
 		assert(#TownDetail.pieces({ box(-10, 10, 0, 1, -8, 8, "b0bec5", "Concrete") }, 1) == 0)
 		for _, p in TownDetail.pieces(shop(), 1, true) do
 			assert(TownDetail.bright(p.c) < 0.45, p.c)
+		end
+	end)
+
+	test("town detail: a lamp gets a lantern's frame, its glass still in sight", function()
+		local glass = box(-4, -3.2, 6, 7, 8.4, 9.2, "f4e2c2", "SmoothPlastic", { lamp = "block" })
+		local boxes = { box(-10, 10, 0, 14, -8, 8, "8b4a36", "Brick"), glass }
+		local n = 0
+		for _, p in TownDetail.pieces(boxes, 1) do
+			if p.c == "2b323b" then
+				n += 1
+				assert(math.abs(p.x + 3.6) < 1 and math.abs(p.y - 6.5) < 1.2, "off its lamp")
+				-- (Bars and plates only: none as wide and tall as the glass.)
+				assert(p.h < 0.3 or p.w < 0.2, `{p.w} x {p.h} over the glass`)
+			end
+		end
+		assert(n >= 7, `{n}`)
+	end)
+
+	test("town detail: a shop's yard keeps to its lot, off the walls, and has a back door with its bins", function()
+		local boxes = shop()
+		local lot = box(-13, 13, -1, 0.3, -12, 13, "eadfc8", "Pavement")
+		local wall = #boxes
+		for _, home in { false, true } do
+			for _, season in { "winter", "summer" } do
+				local without = TownDetail.pieces(shop(), 3, nil, nil, nil, season)
+				local list = TownDetail.pieces(shop(), 3, nil, nil, nil, season, { lot = lot, home = home })
+				assert(#list > #without + 20, `{#list} {#without}`)
+				assert(count(list, function(p) return p.solid end) >= 1, "nothing behind")
+				for _, p in list do
+					if p.y < 3.5 and not p.slope then
+						assert(p.x - p.w / 2 > lot.x0 - 0.1 and p.x + p.w / 2 < lot.x1 + 0.1 and p.z - p.d / 2 > lot.z0 - 0.1 and p.z + p.d / 2 < lot.z1 + 0.1, `{p.m} {p.c} off the lot`)
+					end
+					-- (What you can bump into stands outside the walls.)
+					if p.solid then
+						assert(p.x - p.w / 2 > 10 or p.x + p.w / 2 < -10 or p.z - p.d / 2 > 8 or p.z + p.d / 2 < -8, "in the wall")
+					end
+				end
+			end
+		end
+		assert(#boxes == wall)
+	end)
+
+	test("street detail: every sidewalk prop and lamp post has some, small, close to it, and snow in winter only", function()
+		local Street = require("../src/shared/StreetDetail")
+		local kinds = { "lamp:cobra", "lamp:lantern", "lamp:globe", "prop:hydrant" }
+		for _, k in require("../src/shared/Game/streetFurniture").PROPS do
+			table.insert(kinds, "prop:" .. k)
+		end
+		for _, k in kinds do
+			local winter, summer = Street.pieces(k, "winter"), Street.pieces(k, "summer")
+			assert(winter and #winter > 0 and #winter <= 45, k)
+			assert(count(winter, function(p) return p.m == "Snow" end) > 0, k)
+			assert(count(summer, function(p) return p.m == "Snow" end) == 0, k)
+			-- (Nothing reaches far off its spot, or under the pavement.)
+			for _, p in winter do
+				assert(math.abs(p.x) < 3.6 and math.abs(p.z) < 6.2 and p.y > 0 and p.y < 18.5, k)
+				assert(p.w > 0 and p.h > 0 and p.d > 0, k)
+			end
+		end
+		assert(Street.pieces("prop:nothing", "winter") == nil)
+		assert(Street.pieces("decor:nil", "winter") == nil)
+	end)
+
+	test("park detail: real leaves, a flag that ripples, snow in winter only, close to each thing's spot", function()
+		local Street = require("../src/shared/StreetDetail")
+		local Park = require("../src/shared/ParkDetail")
+		local Shapes = require("../src/shared/NatureShapes")
+		local data = require("../src/shared/Game/data")
+		local n = 0
+		for k in Park.BUILD do
+			local def = data.buildingDef(string.sub(k, 7))
+			assert(def or k == "prop:planter", k)
+			-- (Half its tiles, and a little over: a flower leaning out, a rope round a plinth.)
+			local reach = if def then math.max(def.w, def.h) * 10 + 0.5 else 2
+			for i, season in { "winter", "spring", "summer", "autumn", "winter", "summer" } do
+				local level = if i > 4 then 10 else i
+				local top = if k == "decor:clocktower" then 60 else 36
+				local list = Street.pieces(k, season, level)
+				assert(list and #list <= 360, k)
+				for _, p in list do
+					n += 1
+					assert(p.w > 0 and p.h > 0 and p.d > 0 and p.y > -1 and p.y < top, k)
+					assert(math.abs(p.x) < reach and math.abs(p.z) < reach, `{k} {p.x} {p.z}`)
+					assert(season == "winter" or p.m ~= "Snow", k)
+					assert(string.match(p.c, "^%x%x%x%x%x%x$"), k)
+					if p.mesh then
+						local name, role = string.match(p.mesh, "^nature:(%w+):(%w+)$")
+						assert(Shapes[name][role], p.mesh)
+					end
+				end
+			end
+			-- (What a list takes off the screen it must put something in the place of from afar too.)
+			if Street.hides(k, "winter") then
+				assert(count(Street.pieces(k, "winter"), function(p) return p.far end) > 0, k)
+			end
+		end
+		assert(n > 4000)
+		assert(Street.hides("decor:tree", "summer") == nil and Street.hides("decor:tree", "winter"))
+		-- The flag stays put at the pole, in one piece along its length, and never stands still.
+		for t = 0, 4, 0.37 do
+			assert(math.abs((Park.ripple(0, t))) < 1e-9)
+			local last = 0
+			for x = 0.1, 6.6, 0.1 do
+				local z = Park.ripple(x, t)
+				assert(math.abs(z - last) < 0.06 and math.abs(z) < 0.4)
+				last = z
+			end
+		end
+		assert(math.abs(Park.ripple(5, 0) - Park.ripple(5, 0.5)) > 0.05)
+	end)
+
+	test("a bunch of balls in one mesh grows a plant for each, whichever side of a tenth it measures", function()
+		local Yard = require("../src/shared/TownYard")
+		for _, d in { 0.7499, 0.7501 } do
+			local arch = { x0 = -1.95, x1 = 1.95, y0 = 8, y1 = 9.55, z0 = 0, z1 = d, c = "2e7d32", m = "SmoothPlastic" }
+			local found = Yard.plants({ arch })
+			assert(#found >= 3, #found)
+			for _, one in found do
+				assert((one :: any).from == arch and one.b.x0 > -2.1 and one.b.x1 < 2.1)
+			end
 		end
 	end)
 end

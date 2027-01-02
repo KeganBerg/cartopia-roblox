@@ -29,7 +29,7 @@ const S = await (await fetch('scene.json')).json(), n = S.night, d = S.dusk
 const R = new T.WebGLRenderer({ canvas: c, preserveDrawingBuffer: true, antialias: true })
 R.toneMapping = T.NoToneMapping; R.shadowMap.enabled = n < 0.5; R.autoClear = false
 const mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k)
-const cam = new T.PerspectiveCamera(70, ${W / H}, 1, 9000); cam.position.set(...S.cam.from); cam.lookAt(...S.cam.at); cam.updateMatrixWorld()
+const cam = new T.PerspectiveCamera(${process.env.VIEW === 'above' || process.env.SCENE === 'town' && process.env.VIEW !== 'road' ? 30 : 70}, ${W / H}, 1, 9000); cam.position.set(...S.cam.from); cam.lookAt(...S.cam.at); cam.updateMatrixWorld()
 const scene = new T.Scene()
 const top = mix(mix('#4f94dc', '#060b22', n), '#5a5298', d), low = mix(mix('#c4dcf0', '#1b2550', n), '#f2a06c', d)
 { const g = new T.SphereGeometry(7000, 32, 32); const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { a: { value: top }, b: { value: low } }, vertexShader: 'varying vec3 p; void main(){p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p; uniform vec3 a,b; void main(){ gl_FragColor=vec4(mix(b,a,smoothstep(-.02,.55,p.y)),1.);\\n#include <colorspace_fragment>\\n}' })); m.position.copy(cam.position); m.renderOrder = -1; scene.add(m) }

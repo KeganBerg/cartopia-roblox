@@ -30,14 +30,15 @@ local NeonTown = require(Shared:WaitForChild("NeonTown")) :: any
 
 local WindowLights = {}
 
-local WARM = { Color3.fromHex("#ffd98a"), Color3.fromHex("#ffe7b3"), Color3.fromHex("#ffc970") }
+-- (Amber, a good way under white: paler ones burnt out to blank sheets, Studio 2027-01-02.)
+local WARM = { Color3.fromHex("#c98d42"), Color3.fromHex("#c4985a"), Color3.fromHex("#c28034") }
 -- The share of windows lit at night.
 local LIT = 0.5
 -- More of them in the Neon town theme: a small shop could draw none and sit dark.
 local NEON_LIT = 0.8
 -- Lit offices behind curtain glass: the web's warm and cool whites (curtainGlowTex), a little
 -- dimmer than a home's window so a whole tower's face doesn't flare.
-local OFFICE = { Color3.fromHex("#e8c27e"), Color3.fromHex("#b4cde3") }
+local OFFICE = { Color3.fromHex("#c89a55"), Color3.fromHex("#86a0b8") }
 
 local textures = (Catalog.TEXTURES or {}) :: { [string]: { image: number, name: string } }
 local NIGHT = textures.curtainNight
@@ -56,6 +57,22 @@ local function hash(p: BasePart): number
 	local v = p.Position
 	local x = math.sin(math.floor(v.X * 3.1) * 12.9898 + math.floor(v.Y * 2.3) * 78.233 + math.floor(v.Z * 3.7) * 37.719) * 43758.5453
 	return x - math.floor(x)
+end
+
+-- A big pane at a small window's brightness flares into a blank white sheet from the street's end or
+-- from above (a condo's whole front did, Studio 2027-01-01): the bigger it is, the softer it glows.
+local function soften(c: Color3, p: BasePart, most: number): Color3
+	local s = p.Size
+	local area = s.X * s.Y * s.Z / math.max(0.01, math.min(s.X, s.Y, s.Z))
+	return c:Lerp(Color3.new(), most * math.clamp((area - 8) / 60, 0, 1))
+end
+
+-- (A pane with no room behind it glows low, as if its curtains were drawn: beside the rooms it read as
+-- a blank bright sheet, Studio 2027-01-02. Arched and round panes never get one, nor do windows joined
+-- in one mesh; client/WindowRooms marks the others it can't do, NoRoom.)
+local function dim(c: Color3, p: BasePart): Color3
+	local low = if p:IsA("MeshPart") then 0.46 elseif not (p:IsA("Part") and p.Shape == Enum.PartType.Block) then 0.34 elseif p:GetAttribute("NoRoom") then 0.34 else 0
+	return c:Lerp(Color3.new(), low)
 end
 
 -- A window of a building in the Neon town theme (shared/NeonTown) lights in its neon colours; nil
@@ -85,7 +102,7 @@ local function set(p: Instance)
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = neon or WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
+		p.Color = neon or dim(soften(WARM[math.floor(h / LIT * #WARM) % #WARM + 1], p, 0.45), p)
 		p.Material = Enum.Material.Neon
 		p.Reflectance = 0
 	else
@@ -93,6 +110,16 @@ local function set(p: Instance)
 		if d then
 			p.Color, p.Material, p.Reflectance = d.color, d.material, d.reflect
 			day[p] = nil
+		end
+	end
+end
+
+-- Marks whether a pane can have a room behind it (client/WindowRooms), and lights it again to suit.
+function WindowLights.noRoom(p: BasePart, none: boolean)
+	if (p:GetAttribute("NoRoom") == true) ~= none then
+		p:SetAttribute("NoRoom", if none then true else nil)
+		if day[p] and p:HasTag("Window") then
+			set(p)
 		end
 	end
 end
@@ -125,7 +152,7 @@ local function setCurtain(p: Instance)
 	if FadeIn.lit((hash(p) * 3.7) % 1, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
-			p.Color = neonGlow(p, hash(p)) or OFFICE[if hash(p) < 0.55 then 1 else 2]
+			p.Color = neonGlow(p, hash(p)) or soften(OFFICE[if hash(p) < 0.55 then 1 else 2], p, 0.34)
 			p.Material = Enum.Material.Neon
 			p.Reflectance = 0
 			pictures(p, true)
@@ -155,6 +182,14 @@ end
 
 -- A street lamp's glass (tagged "Lantern" by client/Farmland, its colour lit in attribute Night):
 -- glowing at night, plain glass by day.
+-- (Warm yellow glows lemon green in Studio, 2027-01-02: a lit lamp takes a deeper amber of it. The
+-- other colours stay as picked.)
+local function burning(c: Color3): Color3
+	local h, s, v = c:ToHSV()
+	return if h > 0.085 and h < 0.17 and s > 0.35 then Color3.fromHSV(0.083, math.max(s, 0.78), math.min(v, 0.86)) else c
+end
+WindowLights.burning = burning
+
 -- (A shop sign's pieces share its Order: the whole name comes on together. passing: the dusk just
 -- reached it, it wasn't built lit.)
 local function setLantern(p: Instance, passing: boolean?)
@@ -167,7 +202,7 @@ local function setLantern(p: Instance, passing: boolean?)
 		if fresh then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = Color3.fromHex(hex)
+		p.Color = burning(Color3.fromHex(hex))
 		p.Material = Enum.Material.Neon
 		if fresh and passing and WindowLights.tube and p:GetAttribute("Tube") then
 			WindowLights.tube(p)

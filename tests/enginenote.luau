@@ -34,6 +34,19 @@ local function pull(class: string, pi: number)
 end
 
 return function(test)
+	test("engine: starting up is smooth, soft on the revs, and silent at both ends", function()
+		local was, wasRev, top = EngineNote.wake(0)
+		assert(was == 0 and wasRev == 0, "starts silent, at idle")
+		top = 0
+		for i = 1, 60 * 3 do
+			local loud, rev = EngineNote.wake(i / 60)
+			assert(math.abs(loud - was) < 0.08 and math.abs(rev - wasRev) < 0.03, `a jump at {i / 60}`)
+			was, wasRev, top = loud, rev, math.max(top, rev)
+		end
+		assert(was == 0 and wasRev == 0, "ends silent, at idle")
+		assert(top > 0.35 and top < 0.5, `revs to {top}`)
+	end)
+
 	test("engine: full throttle runs up through every gear, shifting near the redline, never past it", function()
 		for _, class in { "compact", "muscle", "sport", "super", "offroad" } do
 			local r = pull(class, if class == "super" then 120 else 70)
