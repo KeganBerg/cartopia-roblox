@@ -2465,6 +2465,61 @@ local function adminCheck()
 	print(`admin calls: {#adminCalls} problems {table.concat(adminCalls, "; ")}; handler errors: {table.concat(handlerErrors, "; ")}`)
 	assert(#adminCalls == 0 and #handlerErrors == 0, "the admin panel had problems")
 end
+-- AUTO with the menu closed (client/AutoRoll): it keeps rolling, nothing comes up for an ordinary
+-- roll, and a new best waits until the chase they're in is over, then plays (AUTOROLL=test).
+if process.env.AUTOROLL == "test" then
+	local AutoRoll = emu.require(client.AutoRoll)
+	local desk = Emu.rollsDesk
+	local function pass(seconds, each)
+		local t1 = os.clock()
+		while os.clock() - t1 < seconds do
+			Emu.resumeWaits()
+			if each then
+				each()
+			end
+		end
+	end
+	local function card()
+		return hud.gui:FindFirstChild("PackFit", true)
+	end
+	-- (Nothing open, and the HUD up: other pop-ups of the harness town come by themselves.)
+	local function clear()
+		for _, c in hud.ctx.gui:GetChildren() do
+			if c.Name == "Panel" then
+				c.Parent = nil
+			end
+		end
+		emu.require(client.Popups.Kit).pump() -- (the game looks twice a second)
+	end
+	hud.ctx.gui:FindFirstAncestorOfClass("ScreenGui").Enabled = true
+	desk.records[1].rolls = 1e6 -- (waits are over at once here, so it rolls far faster than in the game)
+	desk.records[1].best = { model = "vette", x = 1e30, kind = "cars" }
+	desk.last[1] = nil
+	Emu.rollsScript = 0.9999
+	AutoRoll.menu = false
+	AutoRoll.set(true)
+	pass(1, function()
+		assert(not card(), "Auto Roll: an ordinary roll brought a card up")
+	end)
+	assert(desk.records[1].rolls < 1e6 - 1, "Auto Roll stopped with the menu closed")
+	player:SetAttribute("Wanted", 2)
+	desk.records[1].best = nil
+	Emu.rollsScript = 1e-9
+	pass(3, function()
+		assert(not card(), "Auto Roll: the celebration came up in a chase")
+	end)
+	assert(AutoRoll.best, "Auto Roll: the new best wasn't kept")
+	player:SetAttribute("Wanted", nil)
+	Emu.rollsScript = 0.9999
+	pass(4, clear)
+	assert(card(), "Auto Roll: the celebration never came after the chase")
+	local held = desk.records[1].rolls
+	pass(1)
+	assert(desk.records[1].rolls == held, "Auto Roll rolled on behind its celebration")
+	AutoRoll.set(false)
+	print("Auto Roll: kept on with the menu closed, and its best waited for the chase to end")
+	process.exit(0)
+end
 if process.env.ADMIN_ONLY then
 	adminCheck()
 	process.exit(0)
@@ -3171,6 +3226,15 @@ do
 			list.AbsoluteContentSize = roblox.Vector2.new(w + math.max(0, n - 1) * list.Padding.Offset * hud.gui.Root.UIScale.Scale, 0)
 			hud.ctx.keysClear()
 		end)
+		-- (AUTOROLL=auto or best: Lucky Roll's AUTO going with the menu closed, or its best waiting.)
+		if process.env.AUTOROLL then
+			local AutoRoll = emu.require(client.AutoRoll)
+			player:SetAttribute("Rolls", 0)
+			AutoRoll.set(true)
+			if process.env.AUTOROLL == "best" then
+				AutoRoll.keep({ x = 5000 })
+			end
+		end
 		shot("m-hud", nil, pw, ph)
 		-- (EXPLORE=1: the HUD as it is inside a secret place, client/Hud EXPLORE_HIDE.)
 		if process.env.EXPLORE then
