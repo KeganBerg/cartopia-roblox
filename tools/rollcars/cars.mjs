@@ -523,4 +523,12 @@ export const ROLL_CARS = [
     shape: { len: 1.56, wid: 0.88, track: 0.406, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.08 },
     wheels: { rim: 'split', rimColor: '#2a262c', caliper: '#ff5a14', seat: '#3a1a12' },
   },
+  // The City rank's prize (Roblox only, shared/TownRanks; the plan is Kegan's OK 2027-01-02, the model
+  // shown to him before it goes in): an open parade car. PI 112. Never rolled, sold or in a crate.
+  {
+    id: 'marshal', name: 'Grand Marshal', body: 'marshal', geo: 'marshalGeo', cls: 'sport', price: 600000, unlockLevel: 1, event: true,
+    power: 130, grip: 104, weight: 72, skill: 'smooth', likes: ['hq', 'library', 'stadium'], colors: ['#eef0f2', '#16254d', '#7a0f1e'],
+    shape: { len: 1.94, wid: 0.84, body: 0.24, lift: 0.08, cabinLen: 0.76, cabinH: 0.15, cabinZ: -0.07, taper: 0.8, hood: 0, wheel: 0.165, drop: 0, nose: 0.05, open: true },
+    wheels: { rim: 'mesh', rimColor: '#d9dde1', seat: '#8e1524' },
+  },
 ]

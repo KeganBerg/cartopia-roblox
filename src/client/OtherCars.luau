@@ -26,12 +26,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Models = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models")
 local Wheels = require(Models:WaitForChild("Wheels"))
+local CarSignals = require(script.Parent:WaitForChild("CarSignals"))
 local Suspension = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Suspension"))
 local DriftFx = require(script.Parent:WaitForChild("DriftFx")) :: any
 local DustFx = require(script.Parent:WaitForChild("DustFx")) :: any
 local SpeedWake = require(script.Parent:WaitForChild("SpeedWake")) :: any
 local SnowTracks = require(script.Parent:WaitForChild("SnowTracks")) :: any
 local WetRoads = require(script.Parent:WaitForChild("WetRoads")) :: any
+local FogWake = require(script.Parent:WaitForChild("FogWake")) :: any
 local RainGlass = require(script.Parent:WaitForChild("RainGlass")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local OtherBoarding = require(script.Parent:WaitForChild("OtherBoarding")) :: any
@@ -71,6 +73,7 @@ type Car = {
 	under: { number? },
 	speed: number, -- along its nose last frame, and the pull ahead and to the side, smoothed
 	ahead: number,
+	foot: CarSignals.Feel, -- their foot on the brake
 	side: number,
 	look: Vector3?,
 	stale: boolean, -- more of the car has arrived (its driver) since it was measured
@@ -201,6 +204,7 @@ local function setUp(model: Model, root: BasePart): Car
 		speed = 0,
 		ahead = 0,
 		side = 0,
+		foot = { on = false, still = 0, t = 0 },
 		stale = false,
 		added = model.DescendantAdded:Connect(function(d: Instance)
 			if d:IsA("WeldConstraint") or d:IsA("BasePart") then
@@ -223,6 +227,7 @@ local function forget(player: Player)
 	SpeedWake.drop(tostring(player.UserId))
 	SnowTracks.drop(tostring(player.UserId))
 	WetRoads.drop(tostring(player.UserId))
+	FogWake.drop(tostring(player.UserId))
 	RainGlass.drop(tostring(player.UserId))
 end
 
@@ -242,6 +247,7 @@ local function ride(c: Car, root: BasePart, dt: number): CFrame
 	local ease = 1 - math.exp(-9 * dt)
 	c.ahead += (math.clamp((speed - c.speed) / dt, -90, 90) - c.ahead) * ease
 	c.speed = speed
+	CarSignals.brake(c.model, CarSignals.feel(c.foot, speed, c.ahead, dt))
 	local was = c.look
 	local now = here.LookVector
 	c.look = now
@@ -381,6 +387,7 @@ local function step(dt: number)
 		SpeedWake.other(key, root.CFrame, car.vel, d, dt, root.Parent)
 		SnowTracks.car(key, car.rig, root.CFrame, d)
 		WetRoads.car(key, car.rig, root.CFrame, speed, d)
+		FogWake.car(key, car.rig, root.CFrame, speed, d, dt)
 		RainGlass.car(key, car.model, speed, d)
 	end
 	for player in cars do

@@ -56,6 +56,11 @@ local view = TownView.new(folder, "Player1", Vector3.new(0, 0, 0), 1, function()
 view:render(save)
 
 local TownLife = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.TownLife)
+-- (Cars' signals and brake lights only work up close, on their real shapes.)
+emu.require(RS.Shared.Models.Builder).previewMeshes = true
+local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
+game.Workspace.CurrentCamera = cam
+cam.CFrame = Emu.lookAt(Vector3.new(0, 60, 1), Vector3.zero)
 local update, step = TownLife.attach(view.folder)
 update(save)
 
@@ -86,6 +91,29 @@ local function note(kind, worst, text, key)
 	f.who[key] = clock
 end
 local lastCar, lastV, lastMan = {}, {}, {}
+-- Turn signals: the side that blinks, and the way the car had turned by the time it stopped blinking.
+local blinking, turns = {}, { right = 0, wrong = 0, straight = 0 }
+local function signals(uid, yaw)
+	local m, side = TownLife.modelOf(uid), nil
+	for _, p in if m then m:GetChildren() else {} do
+		if p.Name == "TurnSignal" and p.Transparency == 0 then
+			side = if m:GetPivot():PointToObjectSpace(p.CFrame.Position).X < 0 then 1 else -1
+		end
+	end
+	local b = blinking[uid]
+	if side then
+		if not b then
+			b = { from = yaw, side = side }
+			blinking[uid] = b
+		end
+		b.at = clock
+	elseif b and clock - b.at > 1 then
+		local by = math.deg((yaw - b.from + math.pi) % (2 * math.pi) - math.pi)
+		local key = if math.abs(by) < 30 then "straight" elseif (by < 0) == (b.side == 1) then "right" else "wrong"
+		turns[key] += 1
+		blinking[uid] = nil
+	end
+end
 local walking = 0
 local states = {}
 for k = 1, math.floor(seconds / DT) do
@@ -100,6 +128,7 @@ for k = 1, math.floor(seconds / DT) do
 			return
 		end
 		table.insert(now, { uid = uid, a = a, x = x, z = z })
+		signals(uid, a.yaw)
 		if not was then
 			return
 		end
@@ -182,6 +211,7 @@ for k = 1, math.floor(seconds / DT) do
 	end
 end
 print(`my town, {seconds} s: {#TownLife._people()} people, {f1(walking * DT)} s of walking`)
+print(`  turn signals: {turns.right} turned the way they blinked, {turns.wrong} the other way, {turns.straight} didn't turn`)
 for k, v in states do
 	print(`  {k} {f1(v)} s`)
 end

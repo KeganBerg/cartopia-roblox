@@ -607,7 +607,14 @@ local function invitePeople(list: Instance, order: number, kit: any, c: any, no:
 	local holder = Ui.new("Frame", { Name = "InviteList", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local noteText = words(holder, no or "LOOKING FOR DRIVERS…", 20, { Name = "InviteNote", TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 50) })
+	if no then
+		-- A card with the reason, as the other views' empty ones.
+		local cd = card(holder, 1, 132, "NoInvite")
+		Ui.text({ Text = "👥", TextSize = 46, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 54), Parent = cd })
+		words(cd, no, 24, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(18, 80), Size = UDim2.new(1, -36, 0, 34) })
+		holder.Size = UDim2.new(1, 0, 0, 132)
+	end
+	local noteText = words(holder, "LOOKING FOR DRIVERS…", 20, { Name = "InviteNote", Visible = no == nil, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 50) })
 	if no then
 		return
 	end
@@ -657,11 +664,7 @@ local function invitePeople(list: Instance, order: number, kit: any, c: any, no:
 		holder.Size = UDim2.new(1, 0, 0, #people * 106)
 		for i, p in people do
 			local row = card(holder, i, 92, `Person{p.id}`)
-			local av = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(18, 16), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Color3.fromHex("#d8e6f5"), Parent = row }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
-			Ui.new("ImageLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={p.id}&w=60&h=60`, Parent = av }, { Ui.round() })
-			if p.here then
-				Ui.new("Frame", { Name = "Here", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43c463"), Parent = av }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })
-			end
+			kit.avatar(row, p.name, p.id, p.here == true, 60, UDim2.fromOffset(18, 16))
 			words(row, p.name, 24, { Name = "DriverName", Position = UDim2.fromOffset(92, 7), Size = UDim2.new(1, -92 - 208, 0, 32) })
 			local about: { any } = { { nil, p.line } }
 			if p.level then
@@ -704,7 +707,7 @@ end
 -- settings), the drivers' sub-tab, the rival picked, the search, the start form and the last answer.
 function Crew.draw(list: Instance, kit: any, state: any)
 	-- Marks the list as the Crew tab's: when another tab clears it, late answers draw nothing.
-	local mark = Ui.new("Frame", { Name = "CrewTab", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = list })
+	local mark = Ui.new("Frame", { Name = "CrewTab", LayoutOrder = 9999, Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = list })
 	local function clear()
 		for _, c in list:GetChildren() do
 			if c:IsA("GuiObject") then
@@ -1354,13 +1357,11 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					Ui.new("TextButton", { Name = "OpenCard", Text = "", BackgroundTransparency = 1, ZIndex = 0, Size = UDim2.fromScale(1, 1), Parent = row }).Activated:Connect(function()
 						kit.card(m.id, m.name, m.town)
 					end)
-					local av = Ui.new("Frame", { Name = "Rank", Position = UDim2.fromOffset(18, 16), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = hex(RANKS[m.role].color), Parent = row }, {
-						Ui.round(),
-						Ui.stroke(3, Ui.LINE),
-					})
-					Ui.text({ Text = RANKS[m.role].icon, TextSize = 30, Size = UDim2.fromScale(1, 1), Parent = av })
-					if here[m.id] or mine then
-						Ui.new("Frame", { Name = "Here", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43c463"), Parent = av }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })
+					-- Their face, green dot while they're here, and the Leader's or Co-Leader's badge.
+					local av = kit.avatar(row, m.name, m.id, here[m.id] == true or mine, 60, UDim2.fromOffset(18, 16))
+					if m.role ~= "member" then
+						local rb = Ui.new("Frame", { Name = "Rank", Position = UDim2.fromOffset(-6, -6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = av }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+						Ui.text({ Text = RANKS[m.role].icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = rb })
 					end
 					-- What the Leader and Co-Leaders can do to them, in words, on a second line the row's ⚙️
 					-- opens (three bare icons on every row were easy to press by mistake).
@@ -1413,7 +1414,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					-- Buttons from the right: GO (their town), then ⚙️.
 					local buttons = {}
 					if not mine then
-						table.insert(buttons, { "🌀 GO", "Go", "garage", 104, function()
+						table.insert(buttons, { "🏠 VISIT", "Go", "garage", 132, function()
 							if kit.visit then
 								kit.visit(m.id)
 							end
@@ -1428,7 +1429,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					end
 					local right = 18
 					for _, b in buttons do
-						bigButton(row, b[2], b[1], b[3], UDim2.fromOffset(b[4], 54), UDim2.new(1, -right, 0, 21), Vector2.new(1, 0), b[5], if b[2] == "Go" then 20 else 24)
+						bigButton(row, b[2], b[1], b[3], UDim2.fromOffset(b[4], 54), UDim2.new(1, -right, 0, 21), Vector2.new(1, 0), b[5], if b[2] == "Go" then 22 else 24)
 						right += b[4] + 12
 					end
 					local nameText = if mine then `{m.name} (YOU)` else m.name
