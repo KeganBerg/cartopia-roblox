@@ -76,9 +76,11 @@ function ParkDetail.garden(K: any, boxes: { any }, winter: boolean, kind: string
 					end
 				end
 			end, false)
-			for j = 1, math.floor(long / 6 + 0.5) do
-				local o = (j - 0.5) * 6 - long / 2 + (j % 2) * 0.8
-				K.snow(b.x + (if b.w > b.d then o else 0), b.y + b.h / 2 + 0.2, b.z + (if b.w > b.d then 0 else o), if b.w > b.d then 4.6 else 1.7, if b.w > b.d then 1.7 else 4.6, 0.3)
+			-- (Snow all along its top, each bush's own running into the next: patches read as white ovals.)
+			for j = 1, n do
+				local o = ((j - 0.5) / n - 0.5) * (long - 0.6)
+				local w, d = long / n * 1.35, 1.9 + (j * 7 % 5) * 0.1
+				K.snow(b.x + (if b.w > b.d then o else 0), b.y + b.h / 2 + 0.12, b.z + (if b.w > b.d then 0 else o), if b.w > b.d then w else d, if b.w > b.d then d else w, 0.34 + (j * 3 % 4) * 0.06)
 			end
 		end
 	end
@@ -281,12 +283,6 @@ BUILD["decor:pond"] = function(K, winter)
 				continue -- (where one steps onto the jetty)
 			end
 			Nature.tuft(out, "Bank", 10 + math.cos(a) * 17, 1.02, 10 + math.sin(a) * 17, 1.1 + (i % 3) * 0.25, i * 3 + 50, blade, deep)
-		end
-		if winter then
-			for i = 0, 6 do
-				local a = i * 0.9 + 0.75
-				Nature.drift(out, "Bank", 10 + math.cos(a) * 16.9, 0.98, 10 + math.sin(a) * 16.9, 4.4, 0.4, -a + math.pi / 2, i * 9)
-			end
 		end
 	end, false)
 	-- Bulrushes among the reeds.

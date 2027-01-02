@@ -347,9 +347,9 @@ end
 
 BUILD["decor:picnic"] = function(K)
 	for _, s in { -1, 1 } do
-		K.drift(0, 2.53, s * 4.45, 12, 1.5, 0.2)
+		K.drift(0, 2.53, s * 4.45, 10.9, 1.4, 0.2)
 	end
-	K.drift(0, 4, 1.85, 12, 1.5, 0.16)
+	K.drift(0, 4, 1.65, 10.9, 1.4, 0.16)
 end
 
 BUILD["decor:lamp"] = function(K)
