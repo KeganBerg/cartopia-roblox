@@ -402,7 +402,7 @@ function PrisonCards.gates(ctx: any, d: Dials)
 		end
 		local mine = d.times and d.times[i]
 		Ui.text({ Name = "Yours", Text = "You got here", Body = true, TextSize = 18, TextColor3 = INK, TextTransparency = if mine then 0 else 0.5, Position = UDim2.fromOffset(2, 172), Size = UDim2.new(1, -4, 0, 20), Parent = t })
-		Ui.text({ Name = "Time", Text = if mine then string.format("%.1f", mine) else "?", TextSize = 28, TextColor3 = Color3.fromHex(if mine then "#2f7d46" else "#a08d60"), Stroke = 0, Position = UDim2.fromOffset(0, 192), Size = UDim2.new(1, 0, 0, 34), Parent = t })
+		Ui.text({ Name = "Time", Text = if mine then string.format("%.1f", mine) else "?", TextSize = 28, TextColor3 = Color3.fromHex(if mine then "#2f7d46" else "#4a6283"), Stroke = 0, Position = UDim2.fromOffset(0, 192), Size = UDim2.new(1, 0, 0, 34), Parent = t })
 	end
 	Kit.buttons(face, H - 62, { { text = "Practice", kind = "garage", go = function()
 		close()

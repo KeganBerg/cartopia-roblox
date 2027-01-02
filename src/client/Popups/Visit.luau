@@ -20,12 +20,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
 local Ui = require(script.Parent.Parent.Ui)
+local RankTiles = require(script.Parent.Parent.RankTiles)
 local BubbleRow = require(script.Parent.Parent.BubbleRow)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Town = require(script.Parent.Parent.Town)
 local Countryside = require(script.Parent.Parent.Countryside)
 local Builder = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Builder"))
+local TownRanks = require(ReplicatedStorage.Shared:WaitForChild("TownRanks")) :: any
 
 local Visit = {}
 
@@ -116,15 +118,24 @@ function Visit.start(ctx: any)
 
 	-- The banner along the bottom of the screen (web .visit-banner).
 	local function drawBanner()
-		local w = 640
+		-- (The town's rank, shared/TownRanks: its picture on the left, its name first in the line.)
+		local rank = math.clamp(tonumber(town.rank) or 0, 0, TownRanks.TOP)
+		local w = 704
 		local shadow, face = Ui.shadowed({ Name = "VisitBanner", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(w, 64), Parent = ctx.gui }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.SHEET })
 		banner = shadow
 		local title = `Visiting {town.townName}`
-		Ui.text({ Text = title, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 9), Size = UDim2.fromOffset(250, 24), Parent = face })
+		Ui.text({ Text = title, TextSize = 18, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 9), Size = UDim2.fromOffset(270, 24), Parent = face })
+		RankTiles.skyline(rank, Ui.new("Frame", { Name = "Rank", Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(50, 52), BackgroundTransparency = 1, Parent = face }), 50, 44)
 		local host = Players:GetPlayerByUserId(town.host)
 		local who = if host then `{host.DisplayName}   ` elseif town.away and town.hostName then `{town.hostName} (away)   ` else ""
-		Ui.text({ Text = `{who}⭐ {town.level}   🏆 {town.trophies}   🚗 {town.cars}`, Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 33), Size = UDim2.fromOffset(250, 18), Parent = face })
-		local row = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -1), Size = UDim2.fromOffset(w - 280, 40), BackgroundTransparency = 1, Parent = face }, {
+		local line = `⭐ {town.level}   🏆 {town.trophies}   🚗 {town.cars}`
+		local named = `{string.upper(TownRanks.name(rank))}   `
+		-- (A long host's name gives way: the rank and the numbers always fit.)
+		if Ui.textWidth(named .. who .. line, 13, Enum.Font.BuilderSansBold) > 262 then
+			who = ""
+		end
+		Ui.text({ Text = named .. who .. line, Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#607d8b"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 33), Size = UDim2.fromOffset(270, 18), Parent = face })
+		local row = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -1), Size = UDim2.fromOffset(w - 356, 40), BackgroundTransparency = 1, Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		-- The help meter: a pip per help today, green once done.
@@ -172,7 +183,7 @@ function Visit.start(ctx: any)
 		local row = Ui.new("Frame", { Name = "Row", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }),
 		})
-		local label = Ui.text({ Name = "Label", LayoutOrder = 1, Text = "Rate this town", TextSize = 15, TextColor3 = Color3.fromHex("#795548"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
+		local label = Ui.text({ Name = "Label", LayoutOrder = 1, Text = "Rate this town", TextSize = 15, TextColor3 = Ui.INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
 		local starRow = Ui.new("Frame", { Name = "Stars", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(5 * 34, 34), Parent = row })
 		local score = Ui.text({ Name = "Score", LayoutOrder = 3, Visible = false, Text = "", Body = true, TextSize = 13, TextColor3 = Color3.fromHex("#8d6e63"), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34), Parent = row })
 		local stars: { TextButton } = {}

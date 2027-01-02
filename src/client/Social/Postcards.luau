@@ -29,7 +29,7 @@ Postcards.MESSAGES = {
 }
 Postcards.GIFTS = {
 	{ item = "fuel", icon = "⛽", amount = 15 },
-	{ item = "parts", icon = "⚙", amount = 5 },
+	{ item = "parts", icon = "⚙️", amount = 5 },
 }
 
 function Postcards.cardOf(id: string): any

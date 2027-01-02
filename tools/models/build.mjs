@@ -33,6 +33,7 @@ import { cutDoors } from './doors.mjs'
 import { tuckWells } from './wells.mjs'
 import { freeBrakes } from './brakes.mjs'
 import { panes } from './panes.mjs'
+import { signals } from './signals.mjs'
 import { exhaustText, findExhausts } from './exhausts.mjs'
 import { kartScene } from './props/kartart.mjs'
 import { dressFar, dressStrip } from './props/venueart.mjs'
@@ -726,9 +727,9 @@ export function convert(data) {
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
     // (Its door, and the car with the door out of it, in one of their own: "door:<car>".)
-    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('avatar:') ? 'avatar' : model.id
+    const packOwner = model.id.startsWith('door:') || model.id.startsWith('shell:') ? `door:${model.id.split(':')[1]}` : model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('caves:') ? 'caves' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nature:') ? 'nature' : model.id.startsWith('motor:') ? 'motor' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('markers:') ? 'markers' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
-    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') ? 0.005 : THIN
+    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('caves:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -804,7 +805,7 @@ export function convert(data) {
         if (!m) {
           const from = open ? bothSides(geo, sub.idx) : { pos: geo.pos, nrm: geo.nrm, idx: sub.idx }
           if (open && process.env.WALK_LOG) console.log('  open tube', model.id, look)
-          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
+          m = cleanMesh(from.pos, from.nrm, from.idx, geo.simple || model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('caves:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nature:') || model.id.startsWith('motor:') || model.id.startsWith('nuggets:') || model.id.startsWith('markers:') || model.id.startsWith('avatar:'), isCarBody(model), isScenery(model))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1389,7 +1390,11 @@ export function convert(data) {
   const glass = {}
   for (const [id, p] of Object.entries(data.panes ?? {}))
     glass[id] = Object.fromEntries(Object.entries(p).map(([end, list]) => [end, list.map((x, n) => (n === list.length - 1 ? x : x * SCALE))]))
-  return { models: out, panes: glass, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, exhausts, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  // Each car's turn signals (tools/models/signals.mjs), in studs.
+  const blinks = {}
+  for (const [id, s] of Object.entries(data.signals ?? {}))
+    blinks[id] = Object.fromEntries(Object.entries(s).map(([end, list]) => [end, list.map((x, n) => (n === 5 ? x : x * SCALE))]))
+  return { models: out, panes: glass, signals: blinks, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, exhausts, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1582,6 +1587,8 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.brakes ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s windshield and rear window (tools/models/panes.mjs), for the rain that runs over them\n-- (client/RainGlass says what the numbers are), in studs from the car\'s middle on the ground.\nCatalog.PANES = {\n'
   for (const [car, p] of Object.entries(result.panes ?? {})) cat += `\t[${str(car)}] = { ${lists(p)} },\n`
+  cat += '}\n\n-- Each car\'s turn signals (tools/models/signals.mjs, client/CarSignals): the lit patch on its tail lamp and\n-- its headlight on the +x side: middle x y z, width, height, 1 if it\'s round. In studs from the car\'s\n-- middle on the ground.\nCatalog.SIGNALS = {\n'
+  for (const [car, p] of Object.entries(result.signals ?? {})) cat += `\t[${str(car)}] = { ${lists(p)} },\n`
   cat += exhaustBlock(result.exhausts)
   cat += '}\n\n-- Each car\'s stock rims (custom paint colours them).\nCatalog.RIMS = {\n'
   for (const [car, list] of Object.entries(result.rims ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
@@ -1763,6 +1770,7 @@ export function loadModels(file) {
     }
   }
   addBones(data)
+  addCaves(data)
   addDogs(data)
   addAnimals(data)
   addNature(data)
@@ -1773,6 +1781,7 @@ export function loadModels(file) {
   tuckWells(data)
   freeBrakes(data)
   data.panes = panes(data)
+  data.signals = signals(data)
   findExhausts(data)
   addKartCircuits(data)
   addStrips(data)
@@ -1790,6 +1799,14 @@ export function addBones(data) {
   const file = join(HERE, 'props/bones.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('bones:'))) return
   for (const b of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `bones:${b.name}`, b.subs, (key) => (key === 'dark' ? BONE_DARK : [1, 1, 1]))
+}
+
+// The rough things of Frostfall Cavern and the sewer under Velora (tools/models/props/caves.mjs, Roblox
+// only): each "caves:<name>" one white mesh, given its colour by the piece that draws it.
+export function addCaves(data) {
+  const file = join(HERE, 'props/caves.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('caves:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `caves:${a.name}`, { m: a.meshes[0] }, () => [1, 1, 1])
 }
 
 // The townspeople's dogs (tools/models/props/dogs.mjs, Roblox only): each "dogs:<breed>:<piece>" a

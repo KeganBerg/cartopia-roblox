@@ -22,7 +22,7 @@ local Popup = {}
 local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
 local PAPER = "#ffffff"
-local INK = Color3.fromHex("#3a2c22")
+local INK = Ui.INK
 local NAVY = "#1b2a4a"
 
 local saved: any = nil
@@ -63,7 +63,7 @@ end
 local function sheet(parent: Instance, x: number, y: number, w: number, h: number, top: string, bottom: string, go: () -> ()): TextButton
 	local b = Ui.new("TextButton", { Text = "", AutoButtonColor = true, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = above(parent), Parent = parent }, {
 		Ui.corner(10),
-		Ui.stroke(3, hex("#8a6a4a")),
+		Ui.stroke(3, hex("#a9bfdd")),
 		Ui.gradient(top, bottom),
 	}) :: TextButton
 	b.Activated:Connect(function()
@@ -175,7 +175,7 @@ function Popup.tireCard(ctx: any, remote: RemoteEvent?, k: number)
 		words(c.face, q[1], x, 58, 246, 26, 21, INK, true)
 		local p = Ui.new("Frame", { Position = UDim2.fromOffset(x, 90), Size = UDim2.fromOffset(246, 264), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, Parent = c.face }, {
 			Ui.corner(14),
-			Ui.stroke(3, hex(if i == 1 then "#8a6a4a" else "#5f666b")),
+			Ui.stroke(3, hex(if i == 1 then "#a9bfdd" else "#5f666b")),
 			Ui.gradient(if i == 1 then "#cfd6de" else "#c9d2d7", if i == 1 then "#aab4c0" else "#a7b2b8"),
 		})
 		tread(p, q[2], 246, 264)
@@ -240,7 +240,7 @@ function Popup.jukeCard(ctx: any, remote: RemoteEvent?, preset: { number }?)
 			local at = table.find(picked, k)
 			b.badge.Visible = at ~= nil
 			b.number.Text = if at then tostring(at) else ""
-			rim(b.face, if at then hex("#ff9d2e") else hex("#8a6a4a"), if at then 5 else 3)
+			rim(b.face, if at then hex("#ff9d2e") else hex("#a9bfdd"), if at then 5 else 3)
 		end
 	end
 	for k, name in Case.SONGS do
@@ -311,7 +311,7 @@ local function swapper(c: any, order: { number }, place: (i: number) -> (number,
 			end
 		end
 		make(b, order[i])
-		rim(b, hex(if held == i then "#ff9d2e" else "#8a6a4a"), if held == i then 5 else 3)
+		rim(b, hex(if held == i then "#ff9d2e" else "#a9bfdd"), if held == i then 5 else 3)
 	end
 	for i in order do
 		local x, y, w, h = place(i)
@@ -340,7 +340,7 @@ local function swapper(c: any, order: { number }, place: (i: number) -> (number,
 	end
 end
 
--- A little picture the sepia way: a clipped box to draw a street in.
+-- A little picture the black and white way: a clipped box to draw a street in.
 local function picture(parent: Instance, x: number, y: number, w: number, h: number, top: string, bottom: string): Frame
 	return Ui.new("Frame", { Name = "CardArt", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = above(parent), Parent = parent }, { Ui.gradient(top, bottom) }) :: Frame
 end
@@ -396,28 +396,28 @@ function Popup.reelCard(ctx: any, remote: RemoteEvent?, userId: number, right: b
 		return 26 + (i - 1) * 109, 126, 103, 116
 	end, "#ffffff", "#c9d6e6", function(b: Instance, id: number)
 		local f = Case.frame(id)
-		local p = picture(b, 3, 5, 97, 106, "#e9d9b0", "#cdb68a")
+		local p = picture(b, 3, 5, 97, 106, "#d4d9e1", "#b3b8c0")
 		-- (The shops behind, the road, the float with its flags, the balloon let go, and the truck.)
 		for k, h in { 34, 46, 28, 40 } do
-			shape(p, (k - 1) * 26 - 3, 72 - h, 24, h, "#a8906a")
+			shape(p, (k - 1) * 26 - 3, 72 - h, 24, h, "#8e939b")
 			for r = 0, 1 do
-				shape(p, (k - 1) * 26 + 3, 78 - h + r * 13, 6, 7, "#e9d9b0", 1)
+				shape(p, (k - 1) * 26 + 3, 78 - h + r * 13, 6, 7, "#d4d9e1", 1)
 			end
 		end
-		shape(p, 0, 72, 97, 34, "#8f7a5a")
+		shape(p, 0, 72, 97, 34, "#787d85")
 		if f.truck then
-			drawTruck(p, f.truck * 97, 82, 0.72, "#40342a", "#e9d9b0")
+			drawTruck(p, f.truck * 97, 82, 0.72, "#31363e", "#d4d9e1")
 		end
 		local x = f.float * 97
-		shape(p, x - 17, 84, 34, 11, "#5a4632", 4)
-		shape(p, x - 11, 77, 22, 8, "#f6ecd2", 3)
-		person(p, x, 78, 0.62, "#5a4632", "skirt", "#8a6a4a")
+		shape(p, x - 17, 84, 34, 11, "#454a52", 4)
+		shape(p, x - 11, 77, 22, 8, "#e7ecf4", 3)
+		person(p, x, 78, 0.62, "#454a52", "skirt", "#6b7078")
 		for _, e in { -11, 9 } do
-			shape(p, x + e, 92, 7, 7, "#241d1a", 4)
+			shape(p, x + e, 92, 7, 7, "#1a1f27", 4)
 		end
 		local by = 66 - f.balloon * 60
-		shape(p, 72, by + 11, 1, 12, "#5a4632")
-		shape(p, 67, by, 11, 13, "#6b3a2c", 6)
+		shape(p, 72, by + 11, 1, 12, "#454a52")
+		shape(p, 67, by, 11, 13, "#42474f", 6)
 	end)
 	c.on(function(action: string, _a: any, result: string)
 		if action ~= "reel" then
@@ -459,12 +459,12 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 	-- The sun sinking on the left, or the moon climbing on the right.
 	if s.moon then
 		local my = ground - 24 - s.moon * (ground - 30)
-		shape(p, w - 34, my, 18, 18, "#f6f3ea", 9)
-		shape(p, w - 30, my + 5, 4, 4, "#d8d4c6", 2)
-		shape(p, w - 25, my + 10, 3, 3, "#d8d4c6", 2)
+		shape(p, w - 34, my, 18, 18, "#eef3fb", 9)
+		shape(p, w - 30, my + 5, 4, 4, "#cfd4dc", 2)
+		shape(p, w - 25, my + 10, 3, 3, "#cfd4dc", 2)
 		for k, e in { { 0.12, 0.2 }, { 0.3, 0.1 }, { 0.62, 0.24 }, { 0.46, 0.34 } } do
 			if k <= 1 + s.moon * 5 then
-				shape(p, e[1] * w, e[2] * h, 2, 2, "#e8e4d8")
+				shape(p, e[1] * w, e[2] * h, 2, 2, "#dfe4ec")
 			end
 		end
 	else
@@ -473,7 +473,7 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 		shape(p, 12, sy, 20, 20, "#ffffff", 10)
 	end
 	-- The far side of the street, its windows lit after dark.
-	local wall, pane = grey(g * 0.7), if s.sun < 0.3 then "#e8dfc4" else grey(g * 0.5)
+	local wall, pane = grey(g * 0.7), if s.sun < 0.3 then "#dadfe7" else grey(g * 0.5)
 	for k, b in { { 0, 30, 24 }, { 25, 40, 26 }, { 52, 28, 30 }, { w - 78, 32, 28 }, { w - 49, 44, 24 }, { w - 24, 26, 24 } } do
 		shape(p, b[1], ground - b[2], b[3], b[2] + 1, wall)
 		for r = 0, 1 do
@@ -493,7 +493,7 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 			shape(p, from, y0 - 2, wide + s.shadow * 40, 5, "#1a1816", 2).BackgroundTransparency = 0.5
 		end
 	end
-	local dark, light = "#1f1d1b", "#f1ece0"
+	local dark, light = "#1f1d1b", "#e7ecf4"
 	if id == 1 then
 		-- (The Tomorrow: long, low, a bubble top and a fin; Dottie at its nose with a cloth.)
 		shade(cx - 40, 74)
@@ -520,7 +520,7 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 		end
 		shape(p, cx - 40, y0 - 54, 80, 9, dark, 2)
 		for k = 0, 3 do
-			person(p, cx - 27 + k * 18, y0 + 7, 0.8, dark, if k % 2 == 0 then "skirt" else nil, "#cfc8b8")
+			person(p, cx - 27 + k * 18, y0 + 7, 0.8, dark, if k % 2 == 0 then "skirt" else nil, "#c3c8d0")
 		end
 	elseif id == 3 then
 		-- (The picture house's canopy over the queue.)
@@ -535,7 +535,7 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 		end
 		shape(p, cx - 18, y0 - 32, 28, 30, "#8f897e", 1)
 		for k = 0, 4 do
-			person(p, cx - 40 + k * 18, y0 + 5, 0.95, dark, if k % 2 == 0 then "hat" else "skirt", "#d8d2c2")
+			person(p, cx - 40 + k * 18, y0 + 5, 0.95, dark, if k % 2 == 0 then "hat" else "skirt", "#cdd2da")
 		end
 	elseif id == 4 then
 		for _, e in { -46, 22 } do
@@ -547,15 +547,15 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 			shape(p, cx + e - 5, y0 - 61, 10, 4, dark, 1)
 			shape(p, cx + e - 20, y0 + 1, 40, 5, "#ffffff", 3).BackgroundTransparency = 0.75
 		end
-		person(p, cx - 18, y0 + 4, 0.95, dark, "hat", "#cfc8b8")
-		person(p, cx - 3, y0 + 4, 0.9, dark, "skirt", "#cfc8b8")
+		person(p, cx - 18, y0 + 4, 0.95, dark, "hat", "#c3c8d0")
+		person(p, cx - 3, y0 + 4, 0.9, dark, "skirt", "#c3c8d0")
 	elseif id == 5 then
 		cx -= 10
 		-- (Quill Motor Works, its big door up, the truck backed to it.)
 		shape(p, cx - 46, y0 - 62, 86, 60, "#57534d", 2)
 		shape(p, cx - 40, y0 - 57, 74, 11, light, 2)
 		words(p, "QUILL", cx - 40, y0 - 57, 74, 11, 10, hex(dark), true)
-		shape(p, cx - 36, y0 - 40, 50, 38, "#d9d0b6", 1)
+		shape(p, cx - 36, y0 - 40, 50, 38, "#cbd0d8", 1)
 		drawTruck(p, cx + 2, y0 + 5, 1.15, "#151311", "#c9c2b2")
 	else
 		-- (The phone booth, lit, a big man in a hat inside with his back to us.)
@@ -563,7 +563,7 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 		shape(p, cx - 18, y0 - 66, 36, 70, "#2a2724", 3)
 		shape(p, cx - 14, y0 - 64, 28, 8, light, 1)
 		words(p, "PHONE", cx - 14, y0 - 64, 28, 8, 7, hex(dark), true)
-		shape(p, cx - 14, y0 - 53, 28, 54, "#e8dfc4", 1)
+		shape(p, cx - 14, y0 - 53, 28, 54, "#dadfe7", 1)
 		person(p, cx, y0 + 1, 1.35, "#151311", "hat", "#8f897e")
 		shape(p, cx - 1, y0 - 53, 2, 54, "#2a2724")
 		shape(p, cx - 14, y0 - 24, 28, 2, "#2a2724")
@@ -572,7 +572,7 @@ local function photo(parent: Instance, x: number, y: number, w: number, h: numbe
 	if s.clock then
 		local H0, M0 = string.match(s.clock, "(%d+):(%d+)")
 		local hh, mm = tonumber(H0) :: number, tonumber(M0) :: number
-		local dial = shape(p, if s.moon then 8 else w - 42, 6, 34, 34, "#f6f3ea", 17)
+		local dial = shape(p, if s.moon then 8 else w - 42, 6, 34, 34, "#eef3fb", 17)
 		Ui.stroke(3, hex("#1d1b19")).Parent = dial
 		for i, q in { { (hh + mm / 60) * 30, 9, 4 }, { mm * 6, 14, 2.5 } } do
 			local hand = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(q[3], q[2] * 2), BackgroundTransparency = 1, Rotation = q[1], ZIndex = i, Parent = dial })
@@ -785,7 +785,7 @@ function Popup.boardCard(ctx: any, remote: RemoteEvent?, preset: number?)
 			local b = jacks[line]
 			rim(b, if right then hex("#3fae5a") else RED, 6)
 			task.delay(0.4, function()
-				rim(b, hex("#8a6a4a"), 3)
+				rim(b, hex("#a9bfdd"), 3)
 			end)
 		end
 		if state.missed >= Case.LIVES or state.k >= Case.CALLS then
@@ -1268,7 +1268,7 @@ local function portrait(parent: Instance, x: number, y: number, w: number, h: nu
 	end
 	shape(p, cx - 9, 66, 18, 24, s.skin, 6)
 	shape(p, cx - 42, h - 34, 84, 60, s.suit, 22)
-	shape(p, cx - 9, h - 38, 18, 20, "#f7f2e6", 6)
+	shape(p, cx - 9, h - 38, 18, 20, "#edf2fa", 6)
 	if not s.long then
 		shape(p, cx - 4, h - 30, 8, 34, s.tie, 3)
 	else
@@ -1339,7 +1339,7 @@ function Popup.stageCard(ctx: any, remote: RemoteEvent?, userId: number, preset:
 		for i, id in Case.table(userId) do
 			local b: TextButton
 			local function mark()
-				rim(b, if table.find(picked, id) then hex("#3fae5a") else hex("#8a6a4a"), if table.find(picked, id) then 5 else 3)
+				rim(b, if table.find(picked, id) then hex("#3fae5a") else hex("#a9bfdd"), if table.find(picked, id) then 5 else 3)
 			end
 			b = sheet(p, x0 + ((i - 1) % 2) * (w + gap), 104 + math.floor((i - 1) / 2) * (h + 10), w, h, "#ffffff", "#dbe6f4", function()
 				local at = table.find(picked, id)
@@ -1421,7 +1421,7 @@ function Popup.neonCard(ctx: any, remote: RemoteEvent?, preset: number?)
 	local function draw()
 		tube.Color = hex(Marks.NEON[pick].c)
 		for i, b in tiles do
-			rim(b, if i == pick then hex("#ffd23f") else hex("#8a6a4a"), if i == pick then 5 else 3)
+			rim(b, if i == pick then hex("#ffd23f") else hex("#a9bfdd"), if i == pick then 5 else 3)
 		end
 	end
 	for i, q in Marks.NEON do
@@ -1457,33 +1457,33 @@ function Popup.photoCard(ctx: any)
 	c.line.Visible = false
 	local PW, PH = 440, 196
 	local print = shape(c.face, (W - PW) / 2, 70, PW, PH, "#ffffff", 6, -1.5)
-	local pic = shape(print, 12, 12, PW - 24, PH - 44, "#d8c39a")
+	local pic = shape(print, 12, 12, PW - 24, PH - 44, "#c0c5cd")
 	pic.ClipsDescendants = true
 	local w = PW - 24
-	Ui.gradient("#e9d9b4", "#c9ae7e").Parent = pic
+	Ui.gradient("#d5dae2", "#acb1b9").Parent = pic
 	pic.BackgroundColor3 = Color3.new(1, 1, 1)
 	-- (The sun, the canyon's walls stepping down either side, the road running in to the rock.)
-	shape(pic, w / 2 - 23, 18, 46, 46, "#f6ead0", 23)
-	local rocks: { any } = { { -30, 34, 130, 140, "#a98a5e" }, { 70, 58, 74, 120, "#b89a6c" }, { w - 100, 30, 130, 140, "#a07f54" }, { w - 146, 56, 74, 120, "#b39365" }, { w / 2 - 74, 66, 148, 60, "#c0a477" } }
+	shape(pic, w / 2 - 23, 18, 46, 46, "#e6ebf3", 23)
+	local rocks: { any } = { { -30, 34, 130, 140, "#898e96" }, { 70, 58, 74, 120, "#999ea6" }, { w - 100, 30, 130, 140, "#7f848c" }, { w - 146, 56, 74, 120, "#9398a0" }, { w / 2 - 74, 66, 148, 60, "#a2a7af" } }
 	for _, q in rocks do
 		shape(pic, q[1], q[2], q[3], q[4], q[5], 10)
 	end
-	shape(pic, -10, 104, w + 20, 60, "#9a7d54")
+	shape(pic, -10, 104, w + 20, 60, "#7c8189")
 	for k = 0, 47 do
 		local rw = 26 + k * 3.2
-		shape(pic, w / 2 - rw / 2, 104 + k, rw, 2, "#6e5a40")
+		shape(pic, w / 2 - rw / 2, 104 + k, rw, 2, "#585d65")
 		if math.floor((k / 48) ^ 0.6 * 11) % 2 == 0 then
 			local lw = 2 + k * 0.1
-			shape(pic, w / 2 - lw / 2, 104 + k, lw, 2, "#efe0bd")
+			shape(pic, w / 2 - lw / 2, 104 + k, lw, 2, "#dce1e9")
 		end
 	end
-	local post = shape(pic, 58, 84, 6, 62, "#5a4630")
+	local post = shape(pic, 58, 84, 6, 62, "#454a52")
 	post.ZIndex += 1
-	local sign = shape(pic, 26, 58, 70, 46, "#f3e6c8", 8)
-	Ui.stroke(3, hex("#5a4630")).Parent = sign
-	words(sign, "ROUTE", 0, 3, 70, 16, 14, hex("#5a4630"), true)
-	words(sign, "55", 0, 16, 70, 28, 28, hex("#5a4630"), true)
-	words(print, "Route 55, summer 1955", 0, PH - 32, PW, 30, 18, hex("#6a563c"), true)
+	local sign = shape(pic, 26, 58, 70, 46, "#e2e7ef", 8)
+	Ui.stroke(3, hex("#454a52")).Parent = sign
+	words(sign, "ROUTE", 0, 3, 70, 16, 14, hex("#454a52"), true)
+	words(sign, "55", 0, 16, 70, 28, 28, hex("#454a52"), true)
+	words(print, "Route 55, summer 1955", 0, PH - 32, PW, 30, 18, hex("#545961"), true)
 	words(c.face, "Find the broken fence behind Velora's back yards, then hit 155 MPH before the rock wall!", 40, 280, W - 80, 84, 22, INK, true)
 	Kit.buttons(c.face, H - 66, { { text = "Got it", kind = "green", go = c.close } }, 48)
 end

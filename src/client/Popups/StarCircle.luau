@@ -103,7 +103,7 @@ local function card(ctx: any, w: number, h: number): (TextButton, Frame)
 		drop = 0,
 		dark = 0.25,
 		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
+		strokeColor = Ui.LINE,
 		class = "TextButton",
 	})
 	face.Selectable = false

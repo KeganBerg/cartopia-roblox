@@ -452,7 +452,7 @@ local function show(ctx: any, lu: any, done: () -> ())
 			local tag = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(Ui.textWidth(string.upper(it.tag), 11) + 14, 16), BackgroundColor3 = Ui.BLUE, ZIndex = 2, Parent = face }, { Ui.corner(6) })
 			Ui.text({ Text = string.upper(it.tag), TextSize = 11, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = tag })
 			Ui.text({ Text = it.name, TextSize = 15, TextColor3 = Ui.INK, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 120), Size = UDim2.new(1, -12, 0, 18), Parent = face })
-			Ui.text({ Text = if locked then `🔒 Level {it.level}` else it.price, TextSize = 15, TextColor3 = Color3.fromHex(if string.find(it.price, "💎") and not locked then "#0277bd" else "#8d5a00"), Position = UDim2.fromOffset(6, 139), Size = UDim2.new(1, -12, 0, 18), Parent = face })
+			Ui.text({ Text = if locked then `🔒 Level {it.level}` else it.price, TextSize = 15, TextColor3 = Color3.fromHex(if string.find(it.price, "💎") and not locked then "#0277bd" else "#1b2a4a"), Position = UDim2.fromOffset(6, 139), Size = UDim2.new(1, -12, 0, 18), Parent = face })
 			if not locked then
 				local label = `{TAG_GO[it.tag] or "Shop"} ›`
 				local gw = Ui.textWidth(label, 13) + 22

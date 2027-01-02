@@ -137,6 +137,117 @@ return function(test)
 		end
 	end)
 
+	test("eruption: every car's whole inside its start box, all pointing one way, clear of the rest", function()
+		local Shapes = require("../src/shared/CarShape") :: any
+		local wide, long = 0, 0
+		local B = E.BOX
+		for id, c in Shapes do
+			assert(c[1] + 0.4 <= B.wide - 2 * B.paint, `{id} is {c[1]} wide: it covers its box's paint`)
+			assert(c[3] + B.nose + 0.4 <= B.long, `{id} is {c[3]} long: it sticks out of its box`)
+			wide, long = math.max(wide, c[1]), math.max(long, c[3])
+		end
+		-- The widest abreast, the longest nose to tail: room between them still.
+		assert(2 * B.side - wide > 3 and B.apart - long > 4, "no room between two cars")
+		assert(2 * B.side - B.wide > 1 and B.apart - B.long > 2, "the boxes touch")
+		local _, _, _, hx, hz = E.at(B.front)
+		for i = 1, E.SLOTS do
+			local d, u = E.slot(i)
+			assert(E.onGrid(d) and d < 0 and d - B.long > E.LIP + 10, `box {i} is at {d}`)
+			assert(math.abs(u) + B.wide / 2 < E.GRID_HALF - 0.6, `box {i} is painted over the road's edge line`)
+			for back = 0, B.long, 2 do
+				local _, _, _, dx, dz = E.at(d - back)
+				assert(dx * hx + dz * hz > 0.99995, `the road bends in box {i}, {back} back`)
+			end
+		end
+	end)
+
+	test("eruption: a full wave sends the next one down to the wave after, never into a taken box", function()
+		local run = setmetatable({ down = {}, tried = {}, long = { [1] = 21.7, [3] = 12 } }, { __index = Server })
+		local waves = #E.WAVES
+		for uid = 1, E.SLOTS * waves do
+			local go = run:join(uid, NOON - 30)
+			assert(go == NOON + E.WAVES[(uid - 1) // E.SLOTS + 1], `{uid} is down for {go}`)
+		end
+		assert(run:join(99, NOON - 30) == nil and run.down[99] == nil, "one too many")
+		assert(run:join(2, NOON - 30) == NOON, "asking twice loses the place")
+		local order = run:called(NOON - 5)
+		assert(#order == E.SLOTS and order[1][1] == 3 and order[E.SLOTS][1] == 1, "the longest car isn't at the back")
+		-- Caught, and down again: somebody who's had no go yet takes their place, and they go a wave later.
+		local s = setmetatable({ down = {}, tried = {}, runs = {}, long = {} }, { __index = Server })
+		local t = NOON + 20
+		for uid = 1, E.SLOTS do
+			s:begin(uid, NOON, 0, 0)
+			assert(s:again(uid, t) == NOON + E.WAVES[2], "not down again")
+		end
+		local go, moved, to = s:join(50, t)
+		assert(go == NOON + E.WAVES[2] and moved == 1 and to == NOON + E.WAVES[3], `{go} {moved} {to}`)
+		go, moved = s:join(1, t)
+		assert(go == NOON + E.WAVES[3] and moved == nil, "a repeat try pushed somebody out")
+		-- (Everything full of first-timers: nobody's moved.)
+		for uid = 51, 50 + 2 * E.SLOTS do
+			s:join(uid, t)
+		end
+		assert(s:join(99, t) == nil, "pushed a first-timer out")
+		assert(E.after(t) == NOON + 1800, "the next eruption's at half past")
+		-- (Asking just as a wave's cars are being put on the line: the wave after.)
+		local late = setmetatable({ down = {}, tried = {}, runs = {}, long = {} }, { __index = Server })
+		late:join(1, NOON - 30)
+		for k = 65, 1, -1 do
+			late:called(NOON - k / 10)
+			assert(late:join(2, NOON - k / 10) == NOON + E.WAVES[2], `into a taken box {k / 10} s before`)
+			late.down[2] = nil
+		end
+	end)
+
+	test("eruption: every screen counts the places left", function()
+		local s = setmetatable({ down = {}, tried = {}, runs = {}, long = {} }, { __index = Server })
+		local t = NOON - 30
+		local go, left, all = E.free(s:places(t), t, true)
+		assert(go == NOON and left == E.SLOTS and all == 3 * E.SLOTS, "not all free")
+		s:join(1, t)
+		go, left, all = E.free(s:places(t), t, true)
+		assert(go == NOON and left == E.SLOTS - 1 and all == 3 * E.SLOTS - 1, "one's gone")
+		for uid = 2, E.SLOTS do
+			s:join(uid, t)
+		end
+		go, left = E.free(s:places(t), t, true)
+		assert(go == NOON + E.WAVES[2] and left == E.SLOTS, "a full wave's still offered")
+		for uid = E.SLOTS + 1, 3 * E.SLOTS do
+			s:join(uid, t)
+		end
+		go, left, all = E.free(s:places(t), t, true)
+		assert(go == nil and left == 0 and all == 0, "full, and it doesn't say")
+		-- (A first-timer can have the place of somebody who's had a go; somebody else who has can't.)
+		s.tried[1] = NOON
+		assert(E.free(s:places(t), t, true) == NOON and E.free(s:places(t), t, false) == nil, "first-timers")
+	end)
+
+	test("eruption: each car in the car park has a space of its own, clear of what stands there", function()
+		local Ember = require("../src/shared/IslandEmber") :: any
+		local P = Island.EMBER_PARK
+		local cars = {}
+		for i = 1, #E.PARK do
+			local at = E.parkAt(cars)
+			local x, _, z = E.parking(at)
+			for _, c in cars do
+				assert(math.abs(c.u - E.PARK[at][1]) > 10.15 or math.abs(c.v - E.PARK[at][2]) > 15.6, `{i} cars in, two in one space`)
+			end
+			table.insert(cars, { x = x, z = z, u = E.PARK[at][1], v = E.PARK[at][2] })
+		end
+		for _, s in Ember.spots() do
+			if s.kind == "emberpark" then
+				for _, p in s.make() do
+					local long = math.max(p.w, p.d)
+					if p.y + p.h / 2 > P.y + 0.7 and p.y - p.h / 2 < P.y + 8 and long < 30 then
+						for _, c in cars do
+							assert(math.abs(p.u - c.u) > 4.6 + math.min(p.w, p.d) / 2 or math.abs(p.v - c.v) > 8.2 + math.min(p.w, p.d) / 2, `a {p.n} stands in the space at {c.u}, {c.v}`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
 	test("eruption: a clean drive beats the lava; Gold takes boost and nerve; a tongue saves seconds", function()
 		local slow, close = drive(false, false)
 		assert(close > 0, "a clean drive's caught")

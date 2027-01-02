@@ -74,6 +74,8 @@ end
 remotes.Parent = game:GetService("ReplicatedStorage")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
+-- (The rank pictures as uploaded.)
+emu.require(game:GetService("ReplicatedStorage").Shared.IconImages).ranks = 1
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
@@ -119,7 +121,7 @@ for case, r in CASES do
 		end)
 		local ctx = { gui = root, toast = function() end }
 		pcall(Visit.start, ctx)
-		local ok, err = pcall(ctx.setVisit, { host = 99, townName = "Empyrean City", level = 14, trophies = 14, cars = 69, asking = {} })
+		local ok, err = pcall(ctx.setVisit, { host = 99, rank = tonumber(process.env.RANK) or 5, townName = "Empyrean City", level = 14, trophies = 14, cars = 69, asking = {} })
 		if not ok then
 			print("setVisit:", err)
 		end

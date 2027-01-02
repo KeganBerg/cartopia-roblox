@@ -49,6 +49,12 @@ function GuideMe.id(): string?
 	return if hint and ours() then hint.id else nil
 end
 
+-- All of it, or nil: the maps pin a place found with their search while it's being guided to
+-- (client/Popups/MapFind), as nothing else marks it.
+function GuideMe.spot(): any
+	return if hint and ours() then hint else nil
+end
+
 -- Where a hint's guide goes. Somewhere underground they've been to already: its way in.
 local function goal(h: Hint): { x: number, z: number, r: number?, door: boolean? }
 	if h.y then

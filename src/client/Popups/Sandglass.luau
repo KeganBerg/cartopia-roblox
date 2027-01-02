@@ -19,7 +19,7 @@ local Popup = {}
 
 local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
-local BROWN = Color3.fromHex("#4a2f1a")
+local INK = Ui.INK
 local INKY = Color3.fromHex("#6d4526")
 
 local saved: any = nil
@@ -87,10 +87,10 @@ function Popup.mapCard(ctx: any, s: any, storm: string?)
 	local W, H = 660, 480
 	local c = Manor._card(ctx, nil, W, H, "Dusty Mae's Map", nil, done)
 	c.line.Visible = false
-	local paper = Ui.new("Frame", { Name = "Paper", Position = UDim2.fromOffset((W - MW) / 2, 56), Size = UDim2.fromOffset(MW, MH), BackgroundColor3 = Color3.fromHex("#e9d3a2"), ClipsDescendants = true, Parent = c.face }, {
+	local paper = Ui.new("Frame", { Name = "Paper", Position = UDim2.fromOffset((W - MW) / 2, 56), Size = UDim2.fromOffset(MW, MH), BackgroundColor3 = Color3.fromHex("#ffc866"), ClipsDescendants = true, Parent = c.face }, {
 		Ui.corner(10),
-		Ui.stroke(3, Color3.fromHex("#8a6238")),
-		Ui.gradient("#f4e3b8", "#d9b77c"),
+		Ui.stroke(3, Ui.LINE),
+		Ui.gradient("#ffd480", "#f0a848"),
 	})
 	-- The Dune Sea along the bottom: round dunes one behind the other.
 	for row = 0, 2 do
@@ -100,18 +100,18 @@ function Popup.mapCard(ctx: any, s: any, storm: string?)
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.fromOffset(-20 + k * 74 + row * 31, MH - 62 + row * 21),
 				Size = UDim2.fromOffset(w, w),
-				BackgroundColor3 = Color3.fromHex(({ "#e3c288", "#dab474", "#cfa561" })[row + 1]),
+				BackgroundColor3 = Color3.fromHex(({ "#f5b456", "#eaa043", "#dc8c34" })[row + 1]),
 				BorderSizePixel = 0,
 				ZIndex = 2,
 				Parent = paper,
-			}, { Ui.round(), Ui.stroke(1.5, Color3.fromHex("#b98d52")) })
+			}, { Ui.round(), Ui.stroke(1.5, Color3.fromHex("#c87a2a")) })
 		end
 	end
 	local mx, my = onMap(Sand.MAE.x, Sand.MAE.z)
 	local dx, dy = onMap(Sand.DIAL.x, Sand.DIAL.z)
 	local held = Sand.shardsHeld(s)
 
-	local clue = Ui.text({ Name = "Clue", Text = "", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = BROWN, TextWrapped = true, Position = UDim2.fromOffset(28, 330), Size = UDim2.new(1, -56, 0, 78), Parent = c.face })
+	local clue = Ui.text({ Name = "Clue", Text = "", Body = true, Weight = "heavy", TextSize = 20, TextColor3 = INK, TextWrapped = true, Position = UDim2.fromOffset(28, 330), Size = UDim2.new(1, -56, 0, 78), Parent = c.face })
 	local rings: { [string]: Frame } = {}
 	local function choose(id: string)
 		for k, r in rings do
@@ -120,28 +120,28 @@ function Popup.mapCard(ctx: any, s: any, storm: string?)
 		local d = Sand.SHARD[id]
 		if d then
 			clue.Text = if s.have[id] then `You have the {d.name}! {d.icon}` else d.clue
-			clue.TextColor3 = if s.have[id] then GREEN else BROWN
+			clue.TextColor3 = if s.have[id] then GREEN else INK
 		elseif id == "dial" then
 			clue.Text = Popup.nextWords(s, storm) or `The great sun dial in Hoodoo Valley. Bring it all five shards. {held} / 5`
-			clue.TextColor3 = BROWN
+			clue.TextColor3 = INK
 		else
 			clue.Text = Popup.nextWords(s, storm) or ""
-			clue.TextColor3 = BROWN
+			clue.TextColor3 = INK
 		end
 	end
 	-- One place: its picture in a round, its name under it.
 	local function place(id: string, icon: string, name: string, x: number, y: number, colour: string, got: boolean)
 		x = math.clamp(x, 82, MW - 82)
-		local ring = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(62, 62), BackgroundColor3 = Color3.fromHex("#fff4cf"), ZIndex = 4, Visible = false, Parent = paper }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#c0392b")) }) :: Frame
+		local ring = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(62, 62), BackgroundColor3 = Color3.fromHex("#ffffff"), ZIndex = 4, Visible = false, Parent = paper }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#c0392b")) }) :: Frame
 		rings[id] = ring
-		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Color3.fromHex(if got then colour else "#fbeecb"), ZIndex = 5, Parent = paper }, { Ui.round(), Ui.stroke(3, BROWN) })
+		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Color3.fromHex(if got then colour else "#ffffff"), ZIndex = 5, Parent = paper }, { Ui.round(), Ui.stroke(3, INK) })
 		Ui.emojiIcon({ Text = icon, TextSize = 26, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = b })
 		if got then
 			local tick = dot(paper, x + 20, y - 18, 22, GREEN, 7)
 			Ui.stroke(2, Color3.new(1, 1, 1)).Parent = tick
 			Ui.text({ Text = "✓", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = tick })
 		end
-		Ui.text({ Text = name, TextSize = 17, TextColor3 = BROWN, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 27), Size = UDim2.fromOffset(170, 20), ZIndex = 6, Parent = paper })
+		Ui.text({ Text = name, TextSize = 17, TextColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 27), Size = UDim2.fromOffset(170, 20), ZIndex = 6, Parent = paper })
 		b.Activated:Connect(function()
 			play("click")
 			choose(id)
@@ -149,7 +149,7 @@ function Popup.mapCard(ctx: any, s: any, storm: string?)
 	end
 	-- (Her own trails, from the junction to each place, and on to the dial.)
 	dot(paper, mx, my, 16, Color3.fromHex("#c0392b"), 5)
-	Ui.text({ Text = "The Rusty Spur", TextSize = 17, TextColor3 = BROWN, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(mx + 14, my), Size = UDim2.fromOffset(150, 20), ZIndex = 6, Parent = paper })
+	Ui.text({ Text = "The Rusty Spur", TextSize = 17, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(mx + 14, my), Size = UDim2.fromOffset(150, 20), ZIndex = 6, Parent = paper })
 	local first: string? = nil
 	for i, id in Sand.SHARDS do
 		local d = Sand.SHARD[id]
@@ -199,7 +199,7 @@ function Popup.safeCard(ctx: any, remote: RemoteEvent?)
 			Ui.stroke(4, Color3.fromHex("#6a5414")),
 			Ui.gradient("#ffeaa8", "#d3a13a"),
 		})
-		shown[i] = Ui.text({ Text = "0", TextSize = 58, TextColor3 = BROWN, Size = UDim2.fromScale(1, 1), Parent = wheel })
+		shown[i] = Ui.text({ Text = "0", TextSize = 58, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = wheel })
 		Manor._knob(c.face, "▼", x, 256, DW, 40, function()
 			digits[i] = (digits[i] + 9) % 10
 			shown[i].Text = tostring(digits[i])

@@ -29,6 +29,9 @@ step("Generous")
 -- The same town fuel rebalance as the server (shared/TownFuel): refill rate and tank size on screen.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")))
 step("TownFuel")
+-- Town Ranks (shared/TownRanks): the shops' boosted pay and the free land, as the server counts them.
+;(require(ReplicatedStorage.Shared:WaitForChild("TownRanks")) :: any).apply(require(ReplicatedStorage.Shared.Game.data), require(ReplicatedStorage.Shared.Game:WaitForChild("store")))
+step("TownRanks")
 -- Sparkplug Customs builds (shared/CustomCars): each "cw:<n>" car's data and drawing, as they come.
 do
 	local CustomCars = require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any
@@ -426,6 +429,7 @@ local LATE = {
 	"StreetGlow", -- the city streets' lamplight, lit shops and traffic lights on past the nearest few
 	"StreetShine", -- traffic lights' colour on the road, and street lamps' shine sliding over your car
 	"FogLight", -- the warm fog lying under the street lamps at night
+	"FogWake", -- the fog curling off a car driving through it
 	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees
 	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
@@ -434,6 +438,7 @@ local LATE = {
 	"Raceway", -- the Cartopia Raceway in its arena downtown, drawn by distance
 	"Interiors", -- the insides of the city's shops
 	"InsidePeople", -- the people in them and on the towers' floors
+	"WindowPeople", -- someone home behind the town buildings' windows
 	"CityLife", -- the people on the cities' sidewalks, their traffic lights
 	"Farmland", -- the farmsteads past the mountains, drawn by distance
 	"PlantSway", -- the grass and shrubs leaning off whoever comes through, and in the breeze
