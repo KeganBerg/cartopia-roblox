@@ -455,7 +455,7 @@ function leafy(seed, clumps, { count, long, sides, core: coreTris, fork = 5.6, s
       while (far > 0.1 && field(...add(seat, d, far)) > 0) far -= 0.08
       const p = add(seat, d, far)
       // (Not inside the next clump along.)
-      if (clumps.some(([x, y, z, o]) => (x !== a || y !== b || z !== c) && Math.hypot(p[0] - x, (p[1] - y) * (p[1] < y ? 1.7 : 1.12), p[2] - z) < o * 0.93)) continue
+      if (clumps.some(([x, y, z, o]) => (x !== a || y !== b || z !== c) && Math.hypot(p[0] - x, (p[1] - y) * (p[1] < y ? 1.7 : 1.12), p[2] - z) < o * 0.78)) continue
       const nn = unit(grad(field, ...p, 0.25)), hang = unit(add([(rnd() - 0.5) * 1.5, -0.55 - rnd() * 0.5, (rnd() - 0.5) * 1.5], nn, 0.45))
       const along = unit(add(hang, nn, -dot(hang, nn) * 0.5)), side = unit(cross(along, nn)), size = long * (0.78 + rnd() * 0.5), wide = size * 0.46
       // Lighter where the light falls, darker underneath and here and there.
