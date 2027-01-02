@@ -27,6 +27,8 @@ local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Sfx = require(script.Parent.Sounds.Sfx)
 local TapTip = require(script.Parent.TapTip)
 
+local Themed = require(ReplicatedStorage.Shared:WaitForChild("ThemedStreets")) :: any
+
 local Placement = {}
 
 type Mode = "place" | "road" | "bulldoze" | "move" | "land" | "merge"
@@ -162,6 +164,41 @@ local function hintText(): string
 	end
 	return text
 end
+
+-- The Themed Street the shop under the pointer would join (shared/ThemedStreets), in place of the hint
+-- once there'd be two of its shops: "TASTY STREET  2 of 3", or what the street would pay.
+local street: any = nil
+local streetAt = ""
+local hintNavy: ColorSequence? = nil -- the hint pill's own colours
+local function streetText(): string
+	return if street.pay > 0 then `{street.theme.name}  🪙 {Themed.payText(street.pay)}` else `{street.theme.name}  {#street.defs} of {Themed.STEPS[1].kinds}`
+end
+local function drawHint()
+	local label, pill = hint, hintPill
+	if not label or not pill then
+		return
+	end
+	local text = if street then streetText() else hintText()
+	Ui.setText(label, text)
+	pill.Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, 14)) + 28, 31)
+	local paint = (label.Parent :: Instance):FindFirstChildOfClass("UIGradient")
+	if paint then
+		hintNavy = hintNavy or paint.Color
+		paint.Color = if street then Ui.seq(street.theme.board, street.theme.post) else hintNavy :: ColorSequence
+	end
+end
+local function overStreet(def: string?, x: number?, z: number?, r: number?, uid: string?)
+	local key = if def then `{def},{x},{z},{r},{uid}` else ""
+	if key == streetAt then
+		return
+	end
+	streetAt = key
+	local st = if def then Themed.preview(state(), def, x, z, r, uid) else nil
+	street = if st and #st.defs >= 2 then st else nil
+	drawHint()
+end
+
+Placement._overStreet = overStreet -- (For tools/emulate/themedstreets.luau, which has no pointer.)
 
 -- ── The plate under the pointer, the ghost, the marks ───────────────────────────────────────
 
@@ -650,11 +687,9 @@ function Placement.refresh()
 		return
 	end
 	if hint and bar then
-		local text = hintText()
-		Ui.setText(hint, text)
-		if hintPill then
-			hintPill.Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, 14)) + 28, 31)
-		end
+		-- (What a shop would join is asked again after a change: the same spot may be different now.)
+		street, streetAt = nil, ""
+		drawHint()
 		-- The tutorial's card says what to do instead, so one instruction shows at a time.
 		local info = bar:FindFirstChild("Info")
 		local pill = info and info:FindFirstChild("Hint")
@@ -686,6 +721,7 @@ local function hover(screen: Vector2)
 		local x, z, w, h = lotAt(placing, px, pz, chosen())
 		local ok = store.canPlace(s, placing, x, z, chosen())
 		showPlate(x, z, w, h, if ok then "#66bb6a" else "#ef5350", 0.35)
+		overStreet(if ok then placing else nil, x, z, chosen())
 		if ghost then
 			local c = Town.tileToWorld(x + (w - 1) / 2, z + (h - 1) / 2)
 			if c then
@@ -708,6 +744,7 @@ local function hover(screen: Vector2)
 			local x, z, w, h = lotAt(b.def, tx, tz, b.rot)
 			local ok = store.canPlace(s, b.def, x, z, b.rot, b.uid)
 			showPlate(x, z, w, h, if ok then "#66bb6a" else "#ef5350", 0.5)
+			overStreet(if ok then b.def else nil, x, z, b.rot, b.uid)
 			carry.x, carry.z = x, z
 		end
 	elseif mode == "road" then
@@ -900,6 +937,7 @@ local function ended(input: InputObject)
 			end
 		end
 		hidePlate()
+		overStreet(nil)
 	end
 	if TOUCH and (mode == "road" or mode == "bulldoze") then
 		hidePlate()

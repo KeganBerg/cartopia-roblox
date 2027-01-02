@@ -19,6 +19,7 @@ local data = require(Game.data) :: any
 local placement = require(Game.placement) :: any
 local lualib = require(Game.lualib_bundle) :: any
 local roadLayout = require(Game.scene_traffic_layout) :: any
+local ThemedStreets = require(Game.Parent:WaitForChild("ThemedStreets")) :: any
 local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local streetFurniture = require(Game.streetFurniture) :: any
 local merge = require(Game.merge) :: any
@@ -1819,6 +1820,11 @@ function TownView.render(self: TownView, save: any)
 	self:_renderLawn(save.land or {}, drawn, save.buildings or {})
 	self:_renderCars(save.cars or {}, save.buildings or {}, roadSet)
 	self:_publishLife(save)
+	-- (Its Themed Streets' arches, which client/StreetArches draws.)
+	local streets = ThemedStreets.publish(save.buildings or {}, list)
+	if self.folder:GetAttribute("Streets") ~= streets then
+		self.folder:SetAttribute("Streets", streets)
+	end
 end
 
 -- Draws again the buildings and cars built with stand-in boxes, once their shapes are in (a new

@@ -58,6 +58,8 @@ Generous.apply()
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- Town Ranks (shared/TownRanks, Kegan 2027-01-02): the shops' pay boost, the free land and the claim.
 ;(require(ReplicatedStorage.Shared:WaitForChild("TownRanks")) :: any).apply(require(Game.data), require(Game.store))
+-- Themed Streets (shared/ThemedStreets, Kegan 2027-01-02): matching shops on one road earn more.
+;(require(ReplicatedStorage.Shared:WaitForChild("ThemedStreets")) :: any).apply({ data = require(Game.data), merge = require(Game.merge), placement = require(Game.placement), store = require(Game.store), lualib = require(Game.lualib_bundle) })
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
 -- (And the Neon one, free for everyone: shared/NeonTown.)
 do
