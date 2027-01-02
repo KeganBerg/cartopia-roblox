@@ -4,6 +4,8 @@
 
 local Feel = require("../src/shared/AvatarFeel")
 
+local Idle = require("../src/shared/AvatarIdle")
+
 local function vec(x, y, z)
 	return { X = x, Y = y, Z = z }
 end
@@ -63,5 +65,28 @@ return function(test)
 		local s = run(Feel.new(), 1, function(t) return turning(2 * t, 26) end, 60)
 		run(s, 1.5, function(t) return turning(2 * t, 90) end, 60)
 		assert(Feel.still(s))
+	end)
+
+	test("avatar idle: waits a moment, moves from leg to leg, and shivers only in the cold", function()
+		for _, cold in { false, true } do
+			for seed = 1, 20 do
+				local s = Idle.new(seed * 131)
+				local left, right, looked, hugs = false, false, false, 0
+				for f = 1, 60 * 60 do
+					local was = s.hugTill
+					Idle.step(s, 1 / 60, true, cold)
+					assert(f > 55 or s.on == 0, "not the moment they stop")
+					assert(math.abs(s.lean) <= 1.05 and math.abs(s.yaw) < 0.8)
+					left, right, looked = left or s.lean < -0.5, right or s.lean > 0.5, looked or math.abs(s.yaw) > 0.25
+					hugs += if s.hugTill ~= was then 1 else 0
+				end
+				assert(left and right and looked, "both legs, and a look about")
+				assert(if cold then hugs >= 4 and hugs <= 9 else hugs == 0, `{hugs} shivers`)
+				for _ = 1, 12 do
+					Idle.step(s, 1 / 60, false, cold)
+				end
+				assert(s.on == 0 and s.lean == 0, "gone as they set off")
+			end
+		end
 	end)
 end

@@ -183,6 +183,12 @@ local function under(root: BasePart, character: Model, reach: number): RaycastRe
 	return if hit and hit.Material ~= Enum.Material.Water then hit else nil
 end
 
+-- Whether they're standing on snow or ice.
+function Footsteps.onSnow(character: Model, root: BasePart): boolean
+	local hit = under(root, character, 6)
+	return hit ~= nil and (Footsteps.ground(hit.Material) == SNOW or hit.Material == Enum.Material.Ice)
+end
+
 -- One frame of one player. `speed` along the ground, `landed` how hard they just came down (0: they didn't),
 -- `push` how fast they're speeding up (studs a second a second), `away` studs from the camera.
 function Footsteps.step(f: Feet, character: Model, root: BasePart, speed: number, sprint: number, landed: number, push: number, away: number, low: boolean, dt: number)

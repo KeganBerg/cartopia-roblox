@@ -84,6 +84,9 @@ jobs:
       - name: Check a player's hand lands on what they open
         run: lune run tools/emulate/reach.luau build/place.rbxl
 
+      - name: Check players standing still keep their feet put
+        run: lune run tools/emulate/idle.luau build/place.rbxl
+
       - name: Check every car's brakes stay with its wheels
         run: lune run tools/emulate/brakes.luau build/place.rbxl
 

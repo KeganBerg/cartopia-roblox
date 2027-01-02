@@ -12,6 +12,7 @@ local Footsteps = require(script.Parent:WaitForChild("Footsteps"))
 local Reach = require(script.Parent:WaitForChild("Reach"))
 local ArmReach = require(Shared:WaitForChild("ArmReach"))
 local Feel = require(Shared:WaitForChild("AvatarFeel"))
+local Idle = require(Shared:WaitForChild("AvatarIdle"))
 
 local AvatarMotion = {}
 
@@ -21,7 +22,8 @@ local NEAR, NEAR_LOW = 110, 55 -- studs from the camera
 local JOINTS = { "Root", "Waist", "Neck", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow" }
 
 type Joint = { name: string, it: any, base: CFrame, put: CFrame? }
-type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3, feet: Footsteps.Feet? }
+type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3, feet: Footsteps.Feet?,
+	idle: Idle.State, legs: Idle.Body, own: { [string]: boolean }, looked: number, free: boolean, cold: boolean }
 
 local sets: { [Player]: Set } = {}
 
@@ -32,6 +34,52 @@ local function reach(b: Instance?, top: string, foot: string): number?
 		return math.max(0.2, math.abs(a.Position.Y - c.Position.Y))
 	end
 	return nil
+end
+
+-- Their hips, from the joint the pelvis turns on.
+local function legs(character: Model, thigh: number, shin: number): Idle.Body
+	local pelvis = character:FindFirstChild("LowerTorso")
+	local hip, mid = pelvis and pelvis:FindFirstChild("RightHipRigAttachment"), pelvis and pelvis:FindFirstChild("RootRigAttachment")
+	if hip and mid and hip:IsA("Attachment") and mid:IsA("Attachment") then
+		return { wide = math.abs(hip.Position.X - mid.Position.X), rise = hip.Position.Y - mid.Position.Y, thigh = thigh, shin = shin }
+	end
+	return { wide = 0.5, rise = -0.2, thigh = thigh, shin = shin }
+end
+
+-- The animations they stand with (by number): Roblox's Animate script has them in folders by name. Anything else
+-- playing (an emote, a wave, a tool) is left alone.
+local function standing(character: Model): { [string]: boolean }
+	local own: { [string]: boolean } = {}
+	local animate = character:FindFirstChild("Animate")
+	for _, name in { "idle", "mood" } do
+		local f = animate and animate:FindFirstChild(name)
+		for _, a in if f then f:GetChildren() else {} do
+			local id = a:IsA("Animation") and string.match(a.AnimationId, "%d+")
+			if id then
+				own[id] = true
+			end
+		end
+	end
+	return own
+end
+
+-- Whether that's all they're doing.
+local function free(s: Set): boolean
+	local animator = s.humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		return false
+	end
+	local any = false
+	for _, t in animator:GetPlayingAnimationTracks() do
+		if t.WeightTarget > 0.01 then
+			local id = t.Animation and string.match(t.Animation.AnimationId, "%d+")
+			if not id or not s.own[id] then
+				return false
+			end
+			any = true
+		end
+	end
+	return any
 end
 
 -- Their joints and legs (nil: not an R15 body, or not all here yet).
@@ -62,6 +110,8 @@ local function meet(character: Model): Set?
 		character = character, humanoid = humanoid, root = root, joints = joints,
 		body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin },
 		state = Feel.new(), at = root.Position, feet = Footsteps.new(character),
+		idle = Idle.new(math.random(1, 9000)), legs = legs(character, thigh, shin), own = standing(character),
+		looked = 0, free = false, cold = false,
 	}
 end
 
@@ -79,9 +129,10 @@ local function off(joints: { Joint })
 	end
 end
 
--- Lays `adds` over whatever their animations hold, and takes the joints in `to` that much (`share`) of the way
--- to a turn of their own.
-local function lay(joints: { Joint }, adds: { [string]: CFrame }, to: { [string]: CFrame }?, share: number?)
+type Own = { to: { [string]: CFrame }, share: number }
+-- Lays `adds` over whatever their animations hold, and takes the joints in each of `owns` that much (`share`) of
+-- the way to a turn of their own.
+local function lay(joints: { Joint }, adds: { [string]: CFrame }, owns: { Own }?)
 	for _, j in joints do
 		local now: CFrame = j.it.Transform
 		-- (Roblox sets a joint again only when an animation moves it: what's ours isn't put on twice.)
@@ -90,15 +141,33 @@ local function lay(joints: { Joint }, adds: { [string]: CFrame }, to: { [string]
 		end
 		local add = adds[j.name]
 		local put = if add then add * j.base else j.base
-		local own = to and to[j.name]
-		if own then
-			put = put:Lerp(own, share or 1)
+		for _, o in owns or {} do
+			local own = o.to[j.name]
+			if own then
+				put = put:Lerp(own, o.share)
+			end
 		end
 		j.it.Transform = put
 		j.put = put
 	end
 end
 AvatarMotion._lay, AvatarMotion._off = lay, off
+
+-- Arms round themselves: each hand on the other arm, the right one over the left.
+function AvatarMotion.hug(character: Model): { [string]: CFrame }
+	local to: { [string]: CFrame } = {}
+	for _, e in { -1, 1 } do
+		local b = Reach.bones(character, e)
+		if b then
+			local across, deep = math.abs(b.sAt.X), b.chest.Size.Z / 2
+			local long = ArmReach.long(b.arm)
+			local at = Vector3.new(-e * across * 0.9, b.sAt.Y - long * (if e > 0 then 0.36 else 0.52), -deep - b.hand.Size.Z * (if e > 0 then 0.8 else 0.45))
+			local name = if e < 0 then "Left" else "Right"
+			to[name .. "Shoulder"], to[name .. "Elbow"] = ArmReach.solve(b.arm, at - b.sAt)
+		end
+	end
+	return to
+end
 
 local STANDING = {
 	[Enum.HumanoidStateType.Running] = true,
@@ -124,8 +193,25 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 	if on and s.feet then
 		Footsteps.step(s.feet, s.character, s.root, s.state.speed, s.state.sprint, s.state.landed, s.state.push, away, low, dt)
 	end
+	-- Standing still.
+	local quiet = on and seen and Feel.still(s.state) and s.state.speed < 0.5 and not p:GetAttribute("FishingNow") and not (p == Players.LocalPlayer and Reach.mine)
+	if quiet then
+		s.looked -= dt
+		if s.looked <= 0 then
+			s.looked = 0.4
+			s.free = free(s)
+			s.cold = s.free and not s.character:FindFirstChild("HubTreat") and Footsteps.onSnow(s.character, s.root)
+		end
+	else
+		s.looked, s.free = 0, false
+	end
+	Idle.step(s.idle, dt, quiet and s.free, s.cold)
+	local owns: { Own } = {}
+	local hug = Idle.arms(s.idle)
+	if hug > 0 then
+		table.insert(owns, { to = AvatarMotion.hug(s.character), share = hug })
+	end
 	-- (Your hand, on what you're opening.)
-	local to: { [string]: CFrame }?, share = nil, 0
 	if p == Players.LocalPlayer and Reach.mine then
 		local right, left = Reach.bones(s.character, 1), Reach.bones(s.character, -1)
 		if on and right and left and not p:GetAttribute("FishingNow") then
@@ -135,21 +221,24 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 			if w then
 				local up, fore = ArmReach.solve((if side < 0 then left else right).arm, goal)
 				local name = if side < 0 then "Left" else "Right"
-				to, share = { [name .. "Shoulder"] = up, [name .. "Elbow"] = fore }, w
+				table.insert(owns, { to = { [name .. "Shoulder"] = up, [name .. "Elbow"] = fore }, share = w })
 			end
 		else
 			Reach.mine = nil
 		end
 	end
-	if on and to then
-		lay(s.joints, Feel.adds(s.state, s.body), to, share)
-		return
-	end
-	if not on or not seen or Feel.still(s.state) then
+	local idle = s.idle.on > 0
+	if not on or (#owns == 0 and (not seen or (not idle and Feel.still(s.state)))) then
 		off(s.joints)
 		return
 	end
-	lay(s.joints, Feel.adds(s.state, s.body))
+	local adds = Feel.adds(s.state, s.body)
+	if idle then
+		for name, cf in Idle.adds(s.idle, s.legs) do
+			adds[name] = if adds[name] then adds[name] * cf else cf
+		end
+	end
+	lay(s.joints, adds, owns)
 end
 
 local function forget(p: Player)
