@@ -331,6 +331,11 @@ local function drawSignals(origin: Vector3, roads: { string })
 				part(folder, Enum.PartType.Cylinder, Vector3.new(0.02, 0.48, 0.48) * S, face * CFrame.new(-0.03 * S, 0, 0), "#fafafa")
 				part(folder, Enum.PartType.Cylinder, Vector3.new(0.01, 0.43, 0.43) * S, face * CFrame.new(-0.042 * S, 0, 0), "#c62828")
 				part(folder, nil, Vector3.new(0.24, 0.06, 0.005) * S, local_(0, 1.15, 0.05), "#fafafa")
+				-- (Its back: bare metal, and two brackets round the pole.)
+				part(folder, Enum.PartType.Cylinder, Vector3.new(0.006, 0.46, 0.46) * S, face * CFrame.new(-0.018 * S, 0, 0), "#a9b3b8", Enum.Material.Metal)
+				for _, y in { 1.05, 1.25 } do
+					part(folder, nil, Vector3.new(0.3, 0.035, 0.025) * S, local_(0, y, 0.004), "#67777f", Enum.Material.Metal)
+				end
 			else
 				-- Light: pole and base, the arm out over the road and the housing hung from it.
 				post(folder, 0.07, 1.5, local_(0, 0.75, 0), "#37474f")

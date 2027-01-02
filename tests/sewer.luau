@@ -11,6 +11,7 @@ local Quests = require("../src/shared/SideQuests")
 local Server = require("../src/server/SideQuests")
 
 local BoneShapes = require("../src/shared/BoneShapes")
+local CaveShapes = require("../src/shared/CaveShapes")
 
 local SHAPES = { Block = true, Cylinder = true, Ball = true, Egg = true, Wedge = true, Mesh = true }
 
@@ -18,7 +19,7 @@ local function pieces(list, what)
 	for k, p in list do
 		assert(SHAPES[p.s or "Block"], `{what} {k}: shape {p.s}`)
 		-- (A modelled bone names one of shared/BoneShapes' models, client/BoneMeshes.)
-		assert(p.s ~= "Mesh" or BoneShapes.SHAPES[p.mesh or ""], `{what} {k}: no bone model {p.mesh}`)
+		assert(p.s ~= "Mesh" or BoneShapes.SHAPES[p.mesh or ""] or CaveShapes.SHAPES[p.mesh or ""], `{what} {k}: no model {p.mesh}`)
 		for _, f in { "x", "y", "z", "w", "h", "d" } do
 			assert(type(p[f]) == "number" and p[f] == p[f], `{what} {k} ({p.n}): {f} = {p[f]}`)
 		end
@@ -208,7 +209,15 @@ return function(test)
 		local p = { sewer = 2 }
 		assert(#Quests.move(p, v1.x, v1.z, Metro.Y + 3) == 0, "a valve counted from the street")
 		assert(#Quests.move(p, v1.x, v1.z, nil) == 0, "a valve counted without a height")
-		local c = Quests.move(p, v1.x, v1.z, Sewer.FLOOR + 3)
+		-- (Standing by it isn't enough: the wheel has to be turned.)
+		assert(#Quests.move(p, v1.x, v1.z, Sewer.FLOOR + 3) == 0, "a valve counted without turning its wheel")
+		assert(v1.needs == Sewer.valveKey(1) and v1.valve == "I", "valve I's step")
+		for k, v in Sewer.valves() do
+			assert(Sewer.atValve(k, v.x, Sewer.FLOOR + 3, v.z), `valve {k}: out of reach from its cell's middle`)
+			assert(not Sewer.atValve(k, v.x, Metro.Y + 3, v.z), `valve {k} turns from the street`)
+			assert(not Sewer.atValve(k % 3 + 1, v.x, Sewer.FLOOR + 3, v.z), `another valve turns from valve {k}`)
+		end
+		local c = Quests.move(p, v1.x, v1.z, Sewer.FLOOR + 3, { [Sewer.valveKey(1)] = true })
 		assert(#c == 1 and c[1].step == 3, "the valve didn't count down there")
 		-- Paid once, with gems, and the title.
 		local paid = 0
@@ -218,6 +227,11 @@ return function(test)
 		end)
 		sq:load(1)
 		for k, st in q.steps do
+			if st.valve then
+				sq:touch(1, st.x, st.z, (st.band[1] + st.band[2]) / 2, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
+				assert(sq.progress[1].sewer == k, `valve {st.valve} counted before its wheel was turned`)
+				sq:mark(1, st.needs, 1)
+			end
 			if k == 6 then
 				-- (Not without all eight pages.)
 				sq:touch(1, st.x, st.z, (st.band[1] + st.band[2]) / 2, Server.flags(sq.progress[1], false, false, false, false, sq.state[1]))
@@ -244,6 +258,9 @@ return function(test)
 		local sq = Server.new(store, function() return open end)
 		sq:load(7)
 		sq:mark(7, Sewer.LOG_KEY, 1)
+		for k = 1, 3 do
+			sq:mark(7, Sewer.valveKey(k), 1)
+		end
 		for _, st in q.steps do
 			sq:touch(7, st.x, st.z, (st.band[1] + st.band[2]) / 2, Server.flags(sq.progress[7], false, false, false, false, sq.state[7]))
 		end

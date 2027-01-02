@@ -16,6 +16,7 @@ local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) 
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
 local TrophyArt = require(ReplicatedStorage.Shared:WaitForChild("TrophyArt")) :: any
 local AvatarFaces = require(ReplicatedStorage.Shared:WaitForChild("AvatarFaces")) :: any
+local KerbCars = require(ReplicatedStorage.Shared:WaitForChild("KerbCars")) :: any
 local Pictures = require(script.Parent.Pictures)
 
 local Splash = {}
@@ -25,8 +26,8 @@ local function resolve(id: number?)
 end
 
 -- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
--- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the car
--- it drives by default. Only those the build hasn't baked the image's own id in for
+-- the loading screen's wordmark, glow and event icons, its street's tiles, and the car
+-- it shows by default. Only those the build hasn't baked the image's own id in for
 -- (SplashImages.raw).
 local function splash(id: number?)
 	if id and (not Images.raw or Images.raw[id]) then
@@ -37,9 +38,14 @@ function Splash.start()
 	splash(Images.wordmark)
 	splash(Images.glow)
 	splash((Images.events or {}).id)
-	for _, key in { "street", "skyline" } do
-		for _, t in (Images[key] or {}).tiles or {} do
-			splash(t.id)
+	for _, t in Images.scene.tiles do
+		splash(t.id)
+	end
+	for _, h in Images.holidays or {} do
+		if h.season == Images.SEASON then
+			for _, t in h.tiles do
+				splash(t.id)
+			end
 		end
 	end
 	local hotshot = Images.cars.hotshot
@@ -122,14 +128,28 @@ function Splash.start()
 	end
 end
 
--- A player's car (a CARS id) and paint (#rrggbb) for their loading screen.
-function Splash.forPlayer(player: Player, model: string?, paint: string?)
+-- Which of a player's cars stand along the kerb (shared/KerbCars), of those with a picture there.
+function Splash.garage(cars: { any }, model: string?, price: (string) -> number): string
+	return KerbCars.pick(cars, model or "hotshot", price, function(id)
+		return (Images.more or {})[id] ~= nil
+	end)
+end
+
+-- A player's car (a CARS id) and paint (#rrggbb) for their loading screen, and the cars along the
+-- kerb (Splash.garage).
+function Splash.forPlayer(player: Player, model: string?, paint: string?, garage: string?)
 	local car = (model and Images.cars[model]) or Images.cars.hotshot
 	if car then
 		splash(car.sheet)
 	end
+	-- (Their headlights, and the parked cars.)
+	splash(((Images.more or {})[model or "hotshot"] or {}).sheet)
+	for id in string.gmatch(garage or "", "([%w_]+)=") do
+		splash(((Images.more or {})[id] or {}).sheet)
+	end
 	player:SetAttribute("SplashPaint", paint)
 	player:SetAttribute("SplashCar", model or "hotshot")
+	player:SetAttribute("SplashGarage", garage)
 end
 
 return Splash

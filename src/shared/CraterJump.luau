@@ -1,6 +1,6 @@
 --!strict
--- The crater jump on Mount Ember: a timber track off the car park's far end, round a left-hand bend over
--- the slope and straight at the crater. Fast enough and the car flies over the lava to the far rim, where a
+-- The crater jump on Mount Ember: a timber track off the car park's far end, out over the slope,
+-- round one long easy bend and straight at the crater. Fast enough and the car flies over the lava to the far rim, where a
 -- track runs down to the road; too slow and it drops in (client/CraterJump: it melts). Here its line, its
 -- flight and its rules, all worked from the crater's middle. Plain arithmetic, for the tests and previews.
 
@@ -17,14 +17,20 @@ local PARK = Island.EMBER_PARK
 
 local Jump = {}
 
-Jump.HALF = 9 -- the track's half width: the widest car's 11.2
-Jump.CLEAR = 52 -- studs a second off the kicker that carry a car right over
+Jump.HALF = 9 -- the far track's half width: the widest car's 11.2
+Jump.WIDE = 11.5 -- and the run-up's
+Jump.CLEAR = 44 -- studs a second off the kicker that carry a car right over
 Jump.CLIMB = 23 -- up over the rim's crest there
 Jump.KICK = 7 -- how much higher the lip is than the track before it
 Jump.DECK = 132 -- from the lip to the far deck's start, through the gap in the rim (Island.JUMP_GAP)
 Jump.TOUCH = 5 -- the point of the far deck it comes down on
-local BEND = 26
-local OUT = 45 -- straight on from the car park before the bend
+-- The run-up's bends, wide enough to take flat out (shared/CarFeel.turnRate: a starter car at its top speed, 58,
+-- swings round in 47 studs), and the straight after them, where even one that stopped gets up to speed.
+Jump.BEND = 62
+Jump.EASE = 62 -- the one the other way first, that makes room for it
+Jump.EVEN = 30 -- straight between the two, to swing the wheel over in
+local OUT = 7 -- straight on from the car park before the bends
+local DIP = 12 -- how far it drops away on the way round
 
 type Point = { x: number, y: number, z: number, tx: number, tz: number, s: number }
 
@@ -33,47 +39,87 @@ local function unit(x: number, z: number): (number, number)
 	return x / m, z / m
 end
 
--- Up to the lip: out of the car park, round, and the run at the crater, a point every 3 studs.
+-- Up to the lip, a point every 6 studs or so (3 on the kicker): out of the car park, out to the right, round to the left
+-- in one long bend, and the run at the crater.
+local LIP = { x = V.x + 34.47, z = V.z - 66.5, tx = -0.59227, tz = 0.80574 }
 local function runUp(): { Point }
+	local R, E, STEP = Jump.BEND, Jump.EASE, 6
 	local fx, fz = math.sin(PARK.yaw), math.cos(PARK.yaw) -- the way the car park goes on
-	local cx, cz = fz, -fx -- across, + toward the crater (the car park's u)
+	local cx, cz = fz, -fx -- its left: toward the crater (the car park's u)
 	local x, z = PARK.x + cx * 5 + fx * PARK.len / 2, PARK.z + cz * 5 + fz * PARK.len / 2
+	-- Heading `a` round to the left of the car park's way.
+	local function way(a: number): (number, number)
+		return fx * math.cos(a) + cx * math.sin(a), fz * math.cos(a) + cz * math.sin(a)
+	end
+	-- The long bend's middle, if the one before it turns `a` to the right.
+	local function middle(a: number): (number, number)
+		local hx, hz = way(-a)
+		local sx, sz = x + fx * OUT, z + fz * OUT
+		-- (Round the first one's middle, E to the right; then R to the left of where it ends.)
+		local px = sx - cx * E + hz * E + hx * Jump.EVEN
+		local pz = sz - cz * E - hx * E + hz * Jump.EVEN
+		return px + hz * R, pz - hx * R
+	end
+	-- How much it has to turn for that bend to come out on the line to the lip.
+	local function past(a: number): number
+		local mx, mz = middle(a)
+		return (mx - LIP.x) * LIP.tz - (mz - LIP.z) * LIP.tx - R
+	end
+	local lo, hi = 0.9, 1.65
+	for _ = 1, 40 do
+		local m = (lo + hi) / 2
+		if (past(m) > 0) == (past(lo) > 0) then
+			lo = m
+		else
+			hi = m
+		end
+	end
+	local a = (lo + hi) / 2
+	local mx, mz = middle(a)
+	local round = a + math.acos(fx * LIP.tx + fz * LIP.tz)
+	local run = (LIP.x - mx) * LIP.tx + (LIP.z - mz) * LIP.tz
+
 	local out: { Point } = {}
-	local s = 0
 	local function add(px: number, pz: number, tx: number, tz: number)
 		local last = out[#out]
-		if last then
-			s += math.sqrt((px - last.x) ^ 2 + (pz - last.z) ^ 2)
-		end
+		local s = if last then last.s + math.sqrt((px - last.x) ^ 2 + (pz - last.z) ^ 2) else 0
 		table.insert(out, { x = px, y = PARK.y, z = pz, tx = tx, tz = tz, s = s })
 	end
-	for d = 0, OUT, 3 do
+	for d = 0, OUT, 3.5 do
 		add(x + fx * d, z + fz * d, fx, fz)
 	end
-	-- Round to the left till it's pointing 25 studs to the near side of the crater's middle.
-	local bx, bz = x + fx * OUT + cx * BEND, z + fz * OUT + cz * BEND
-	local a = 0
-	local tx, tz, px, pz = fx, fz, x, z
-	repeat
-		a += 3 / BEND
-		-- (cx, cz is the left of the way it's going.)
-		tx, tz = fx * math.cos(a) + cx * math.sin(a), fz * math.cos(a) + cz * math.sin(a)
-		px, pz = bx + (fx * math.sin(a) - cx * math.cos(a)) * BEND, bz + (fz * math.sin(a) - cz * math.cos(a)) * BEND
-		add(px, pz, tx, tz)
-		local off = (V.x - px) * tz - (V.z - pz) * tx
-	until math.abs(off) < 25 or a > 3
-	-- Then straight, to the rim.
-	local along = (V.x - px) * tx + (V.z - pz) * tz - 74
-	local n = math.ceil(along / 3)
+	local sx, sz = x + fx * OUT, z + fz * OUT
+	local n = math.ceil(a * E / STEP)
 	for k = 1, n do
-		add(px + tx * along * k / n, pz + tz * along * k / n, tx, tz)
+		local hx, hz = way(-a * k / n)
+		add(sx - cx * E + hz * E, sz - cz * E - hx * E, hx, hz)
 	end
-	-- Its heights: level out of the car park, climbing over the rim, and up the kicker at the end.
+	local ex, ez = way(-a)
+	local from = out[#out]
+	for d = 6, Jump.EVEN - 1, 6 do
+		add(from.x + ex * d, from.z + ez * d, ex, ez)
+	end
+	n = math.ceil(round * R / STEP)
+	add(mx - ez * R, mz + ex * R, ex, ez)
+	for k = 1, n do
+		local hx, hz = way(-a + round * k / n)
+		add(mx - hz * R, mz + hx * R, hx, hz)
+	end
+	local n6 = math.ceil((run - 30) / STEP)
+	for k = 1, n6 + 10 do
+		local d = if k <= n6 then run - (run - 30) * k / n6 else 30 - 3 * (k - n6)
+		add(LIP.x - LIP.tx * d, LIP.z - LIP.tz * d, LIP.tx, LIP.tz)
+	end
+	Jump.STRAIGHT = run
+	-- Its heights: down a little on the way out, climbing over the rim on the run in, and up the kicker at the end.
 	local all = out[#out].s
+	local function ease(t: number): number
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
 	for _, p in out do
 		local k = math.clamp((p.s - all + 24) / 24, 0, 1)
-		local c = math.clamp((p.s - 20) / (all - 50), 0, 1)
-		p.y = PARK.y + Jump.CLIMB * c * c * (3 - 2 * c) + Jump.KICK * k * k
+		p.y = PARK.y - DIP * ease((p.s - 12) / 110) + (Jump.CLIMB + DIP) * ease((p.s - all + 190) / 165) + Jump.KICK * k * k
 	end
 	return out
 end

@@ -6,8 +6,9 @@
 --
 --   node tools/splash/build.mjs <web repo> && rojo build -o build/place.rbxl
 --   lune run tools/emulate/loading.luau build/place.rbxl [car] [#paint] [seconds] [standin|go]
+-- GARAGE=civic=#1565c0,miata=#ffb300 parks those along the kerb; DAY=12-24 shows that day's street.
 -- "standin" draws it before any picture has downloaded; "late" with the pictures arriving after
--- the layout has settled; "go" half way through the car speeding off.
+-- the layout has settled; "go" half way through the last move in.
 --   node tools/emulate/render.mjs <web repo> build/empty.json out.png build/loading-wide-gui.json
 
 local fs = require("@lune/fs")
@@ -54,6 +55,10 @@ local friends = {}
 for i = 1, tonumber(process.env.FRIENDS or "3") do
 	table.insert(friends, { userId = i, name = ({ "Mia", "Leo", "Zara", "Kai" })[i] or "Sam" })
 end
+local garage = {}
+for id, colour in string.gmatch(process.env.GARAGE or "", "([%w_]+)=([^,]*)") do
+	table.insert(garage, { model = id, paint = colour })
+end
 for _, size in { { "wide", 1280, 720 }, { "phone", 844, 390 }, { "tall", 390, 844 }, { "ipad", 1024, 768 } } do
 	local screen
 	screen = LoadingScreen.new(roblox.Instance.new("Folder"), {
@@ -68,8 +73,10 @@ for _, size in { { "wide", 1280, 720 }, { "phone", 844, 390 }, { "tall", 390, 84
 			return now + screen.clock
 		end,
 		hubEvents = HubEvents,
+		day = { month = tonumber(string.match(process.env.DAY or "1-2", "^%d+")), day = tonumber(string.match(process.env.DAY or "1-2", "%d+$")) },
 	})
 	screen:setCar(car, paint)
+	screen:setGarage(garage)
 	if #friends > 0 then
 		screen:setFriends(friends)
 	end

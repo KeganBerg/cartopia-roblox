@@ -11,7 +11,8 @@ return function(test)
 	test("crater jump: the track keeps clear of the ground, and a car fits round it", function()
 		for name, line in { up = Jump.UP, down = Jump.DOWN } do
 			for k, p in line do
-				for o = -Jump.HALF, Jump.HALF, 3 do
+				local half = if name == "up" then Jump.WIDE else Jump.HALF
+				for o = -half, half, half / 4 do
 					local x, z = p.x + p.tz * o, p.z - p.tx * o
 					local road = Island.ember(x, z, 13)
 					local under = #road > 0 and math.abs(road[1].y - p.y) < 6
@@ -29,6 +30,37 @@ return function(test)
 		end
 		assert(Jump.HALF * 2 > 11.2 + 4)
 		assert(math.abs(Jump.UP[1].y - Island.EMBER_PARK.y) < 0.01)
+	end)
+
+	test("crater jump: the slowest car in the game gets up to speed without boost, and never has to lift in the bends", function()
+		local Feel = require("../src/shared/CarFeel")
+		local line = Jump.UP
+		for _, pi in { 20, 30, 70, 120, 150 } do
+			local tune = Feel.tune(pi)
+			local s = { speed = 0, steer = 0, accel = 0, turn = 0 }
+			local x, z, yaw = line[1].x, line[1].z, math.atan2(line[1].tx, line[1].tz)
+			local worst, k, t = 0, 1, 0
+			while k < #line and t < 40 do
+				-- (Flat out all the way, the fast ones at no more than 70 till the straight, steering at the track a little ahead.)
+				while k < #line and (x - line[k + 1].x) * line[k + 1].tx + (z - line[k + 1].z) * line[k + 1].tz > 0 do
+					k += 1
+				end
+				local a = line[math.min(k + 3, #line)]
+				local off = (math.atan2(a.x - x, a.z - z) - yaw + math.pi) % (2 * math.pi) - math.pi
+				if k >= #line - 3 then
+					off = (math.atan2(line[#line].tx, line[#line].tz) - yaw + math.pi) % (2 * math.pi) - math.pi
+				end
+				s = Feel.step(s, 1 / 60, if pi > 60 and k < #line - 24 and s.speed > 70 then 0 else 1, math.clamp(-off * 5, -1, 1), false, tune)
+				yaw -= s.turn / 60
+				x += math.sin(yaw) * s.speed / 60
+				z += math.cos(yaw) * s.speed / 60
+				t += 1 / 60
+				local p = line[k]
+				worst = math.max(worst, math.abs((x - p.x) * p.tz - (z - p.z) * p.tx))
+			end
+			assert(k == #line and s.speed > Jump.CLEAR + 8, `PI {pi}: {s.speed} at the lip`)
+			assert(worst < Jump.WIDE - 5.6, `PI {pi}: {worst} off the middle`)
+		end
 	end)
 
 	test("crater jump: fast lands on the far track over everything, slow drops in the lake", function()
@@ -65,7 +97,7 @@ return function(test)
 				end
 			end
 		end
-		assert(n > 300 and n < 1400, n)
+		assert(n > 300 and n < 2000, n)
 	end)
 
 	test("melting: heavier and faster hit harder, and every car in the game goes right under", function()

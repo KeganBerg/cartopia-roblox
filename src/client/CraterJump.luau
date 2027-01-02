@@ -256,7 +256,7 @@ function CraterJump._step()
 	local p = at.Position - LIP_AT
 	local along, across = p:Dot(AHEAD), p:Dot(ACROSS)
 	local speed = CarDrive.speed()
-	local on = math.abs(across) < Jump.HALF + 1 and math.abs(p.Y) < 7
+	local on = math.abs(across) < Jump.WIDE + 1 and math.abs(p.Y) < 7
 	if on and before and before < 0 and along >= 0 and along < 25 and speed > 3 then
 		leap(speed)
 		return

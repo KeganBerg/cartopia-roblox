@@ -19,6 +19,7 @@ end
 local Island = shared("Island")
 local Kit = shared("IslandKit")
 local Spots = shared("IslandSpots")
+local Jump = shared("IslandJump")
 
 local Jungle = {}
 
@@ -342,7 +343,7 @@ local function clear(x: number, z: number, room: number): boolean
 	if #Island.ember(x, z, Island.EMBER.half + 4 + room) > 0 then
 		return false
 	end
-	if Spots.covers(x, z, 6) then
+	if Spots.covers(x, z, 6) or Jump.foot(x, z, 3 + room) then
 		return false
 	end
 	if Island.airstrip(x, z) < 8 + room or Island.plantation(x, z) < 6 + room or Island.inDunes(x, z, 4 + room) or Island.inMangroves(x, z, 2 + room) then

@@ -25,6 +25,7 @@ end
 local Metro = shared("Metro")
 -- The modelled skull, bones and bone-end slabs (tools/models/props/bones.mjs; client/BoneMeshes).
 local BoneShapes = shared("BoneShapes")
+local CaveShapes = shared("CaveShapes")
 
 local Sewer = {}
 
@@ -305,6 +306,16 @@ function Sewer.valves(): { Valve }
 	return out
 end
 
+-- The quest state the server marks once a player has turned valve k (server/SewerValves).
+function Sewer.valveKey(k: number): string
+	return `sewer.valve{k}`
+end
+Sewer.VALVE_NEAR = 15 -- studs from a wheel to turn it (its prompt shows at 10; a little for lag)
+function Sewer.atValve(k: number, x: number, y: number, z: number): boolean
+	local v = Sewer.valves()[k]
+	return v ~= nil and (x - v.wx) ^ 2 + (z - v.wz) ^ 2 <= Sewer.VALVE_NEAR ^ 2 and math.abs(y - Sewer.FLOOR - 3) <= 9
+end
+
 export type Exit = { i: number, j: number, x: number, y: number, z: number, ry: number, top: { x: number, y: number, z: number } }
 -- The ladders out: the foot of each (on its dead end's end wall) and the manhole on the street
 -- above it: on the nearest street's sidewalk (the city's side of an edge street), 24 studs out
@@ -482,6 +493,30 @@ Sewer.frame = frame
 -- kerbs, the water channel, pipes along the walls.
 -- Grime on a stretch of wall/walkway `len` long round l = 0: moss at the water line, dark drip
 -- streaks down from the springing, puddles, litter. `n` is how much (a straight cell: 1).
+-- A sculpted piece (shared/CaveShapes, drawn by client/BoneMeshes) through a frame writer: its
+-- box's middle at (a, y, l), stretched to w by h by d.
+local function sculpt(put: any, n: string, mesh: string, a: number, y: number, l: number, w: number, h: number, d: number, c: string, m: string, ry: number?, rz: number?): Piece
+	return put({ n = n, s = "Mesh", mesh = mesh, w = w, h = h, d = d, c = c, m = m, ry = ry, rz = rz }, a, y, l)
+end
+Sewer.sculpt = sculpt
+-- The same at its modelled size times `k`, standing on (a, y, l).
+local function stand(put: any, n: string, mesh: string, a: number, y: number, l: number, k: number, c: string, m: string, ry: number?): Piece
+	local sh = CaveShapes.SHAPES[mesh]
+	local t = ry or 0
+	local cx, cy, cz = sh.centre.x * k, sh.centre.y * k, sh.centre.z * k
+	return sculpt(put, n, mesh, a + cx * math.cos(t) + cz * math.sin(t), y + cy, l - cx * math.sin(t) + cz * math.cos(t), sh.size.x * k, sh.size.y * k, sh.size.z * k, c, m, ry)
+end
+
+-- A brick rib under the roof's arch at l, standing on a pilaster either side.
+local function archRib(put: any, look: Look, l: number)
+	local k = Sewer.HALF + 0.05
+	local stone = shade(look.rib, 1.75)
+	sculpt(put, "Rib", "archring", 0, Sewer.SPRING + 0.5112 * k, l, 2.04 * k, 1.0126 * k, 1.2, stone, look.wallM)
+	for _, side in { -1, 1 } do
+		put({ n = "RibFoot", s = "Block", w = 0.56, h = Sewer.SPRING + 0.1, d = 1.3, c = shade(look.rib, 1.5), m = look.wallM }, side * (Sewer.HALF - 0.22), (Sewer.SPRING + 0.1) / 2, l)
+	end
+end
+
 local DEBRIS = { "can", "bottle", "plank", "rubble", "can", "bottle" }
 local function grime(put: any, look: Look, len: number, seed: number, n: number, walls: boolean)
 	local H, S, C = Sewer.HALF, Sewer.SPRING, Sewer.CHANNEL
@@ -495,14 +530,23 @@ local function grime(put: any, look: Look, len: number, seed: number, n: number,
 	for k = 1, if walls then 2 * n else 0 do
 		local sd = side(20 + k)
 		local w = 2 + hash(seed, 30 + k) * 2.4
-		put({ n = "Moss", s = "Block", w = 0.12, h = 0.7 + hash(seed, 40 + k) * 0.8, d = w, c = if k % 2 == 0 then "#33492a" else "#2b3f27", m = "Grass" }, sd * (H - 0.06), 0.55, along(50 + k))
-		put({ n = "Moss", s = "Block", w = 0.5, h = 0.1, d = w * 0.7, c = "#2f4428", m = "Grass" }, sd * (H - 0.3), 0.03, along(50 + k))
+		-- (A ragged mat of it down the wall, over the walkway's edge.)
+		sculpt(put, "Moss", if k == 1 then "mossA" else "mossB", sd * (H - 0.12), 0.85 + hash(seed, 40 + k) * 0.5, along(50 + k), w * 1.4, 1.7, 0.34, if k % 2 == 0 then "#3d5a30" else "#33502b", "Grass", sd * HALF_PI)
 	end
 	-- Streaks where water runs down the brick.
 	for k = 1, if walls then 3 * n else 0 do
 		local sd = side(60 + k)
 		local h = 2.4 + hash(seed, 70 + k) * 2.2
 		put({ n = "Streak", s = "Block", w = 0.06, h = h, d = 0.4 + hash(seed, 80 + k) * 0.6, c = if k == 2 then "#28331f" else shade(look.wall, 0.42), m = look.wallM }, sd * (H - 0.03), S + 0.4 - h / 2, along(90 + k))
+	end
+	-- Bricks working loose, and roots feeling their way down through the joints.
+	if walls and look.wallM == "Brick" and hash(seed, 230) < 0.6 then
+		local sd = side(231)
+		sculpt(put, "LooseBricks", if hash(seed, 232) < 0.5 then "looseA" else "looseB", sd * (H - 0.06), 1.75, along(233) * 0.55, 4.2, 2.5, 0.62, shade(look.wall, 1.25), look.wallM, sd * HALF_PI)
+	end
+	if walls and hash(seed, 234) < 0.5 then
+		local sd = side(235)
+		sculpt(put, "Roots", if hash(seed, 236) < 0.5 then "rootsA" else "rootsB", sd * 3.4, S + 4.6, along(237) * 0.8, 2.2, 3.0, 1.7, "#4f3d29", "Wood", hash(seed, 238) * 6.28)
 	end
 	-- Puddles on the walkway: dark, a little shine.
 	for k = 1, if hash(seed, 99) < 0.5 then n else n + 1 do
@@ -530,9 +574,8 @@ local function grime(put: any, look: Look, len: number, seed: number, n: number,
 			-- Leant on the wall.
 			put({ n = "Plank", s = "Block", w = 3.2, h = 0.16, d = 0.6, rz = sd * 1.2, c = "#4a3a2b", m = "WoodPlanks" }, sd * (H - 0.9), 1.45, l)
 		else
-			for b = 0, 1 do
-				put({ n = "Rubble", s = "Block", w = 0.9, h = 0.42, d = 0.45, ry = ry + b * 1.3, c = shade(look.wall, 0.8 + 0.2 * b), m = look.wallM }, sd * (H - 0.7 - b * 0.5), 0.21, l + b * 0.7)
-			end
+			-- A little heap of fallen bricks against the wall.
+			stand(put, "Rubble", if k % 2 == 0 then "rubbleA" else "rubbleB", sd * (H - 1.0), 0, l, 0.5, shade(look.wall, 1.2), look.wallM, ry)
 		end
 	end
 end
@@ -541,16 +584,13 @@ Sewer.grime = grime
 -- A rusty valve on the big pipe at l: a body, a stem out over the walkway, a red wheel.
 local function pipeValve(put: any, look: Look, l: number)
 	local a = -(Sewer.HALF - 1.4)
-	put({ n = "ValveBody", s = "Block", w = 1.4, h = 2.0, d = 1.9, c = shade(look.pipe, 0.75), m = look.pipeM }, a, 5.2, l)
-	put({ n = "Stem", s = "Cylinder", w = 1.0, h = 0.3, d = 0.3, c = "#2f3436", m = "Metal" }, a + 1.1, 5.2, l)
-	local r = 0.85
-	for k = 0, 7 do
-		local th = k * math.pi / 4
-		put({ n = "Wheel", s = "Block", w = 0.7, h = 0.16, d = 0.16, ry = HALF_PI, rz = HALF_PI - th, c = "#8e2c20", m = "CorrodedMetal" }, a + 1.65, 5.2 + math.sin(th) * r, l + math.cos(th) * r)
+	put({ n = "ValveBody", s = "Cylinder", w = 1.3, h = 2.1, d = 2.1, ry = HALF_PI, c = shade(look.pipe, 0.75), m = look.pipeM }, a, 5.2, l)
+	for _, e in { -0.84, 0.84 } do
+		sculpt(put, "Flange", "flange", a, 5.2, l + e, 0.5, 2.5, 2.5, shade(look.pipe, 0.9), look.pipeM, HALF_PI)
 	end
-	put({ n = "Spoke", s = "Block", w = r * 2, h = 0.1, d = 0.1, ry = HALF_PI, c = "#6e231a", m = "CorrodedMetal" }, a + 1.65, 5.2, l)
-	put({ n = "Spoke", s = "Block", w = r * 2, h = 0.1, d = 0.1, ry = HALF_PI, rz = HALF_PI, c = "#6e231a", m = "CorrodedMetal" }, a + 1.65, 5.2, l)
-	put({ n = "Hub", s = "Ball", w = 0.34, h = 0.34, d = 0.34, c = "#2f3436", m = "Metal" }, a + 1.72, 5.2, l)
+	put({ n = "Stem", s = "Cylinder", w = 1.4, h = 0.34, d = 0.34, c = "#4a5053", m = "Metal" }, a + 1.2, 5.2, l)
+	-- (The wheel faces out over the walkway.)
+	sculpt(put, "Wheel", "wheel", a + 1.8, 5.2, l, 2.0, 2.0, 0.3, "#a5352a", "Metal", -HALF_PI)
 end
 
 -- A pipe (at a, y, size d) bending up into the roof at l: an elbow, a riser, a collar.
@@ -577,7 +617,9 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 	for k = 0, 7 do
 		local phi = (k + 0.5) * math.pi / 8
 		local tone = 0.9 + 0.2 * hash(seed, k)
-		put({ n = "Roof", s = "Block", w = slat, h = 1, d = len, rz = phi - HALF_PI, c = shade(look.wall, tone), m = look.wallM, solid = true, wall = true }, R * math.cos(phi), S + R * math.sin(phi), 0)
+		-- (Every other slat a hair further into the chamber: ends in one plane would flicker.)
+		local nose = if inner and k % 2 == 1 then 0.02 else 0
+		put({ n = "Roof", s = "Block", w = slat, h = 1, d = len + nose, rz = phi - HALF_PI, c = shade(look.wall, tone), m = look.wallM, solid = true, wall = true }, R * math.cos(phi), S + R * math.sin(phi), (inner or 0) * nose / 2)
 	end
 	for _, side in { -1, 1 } do
 		put({ n = "Wall", s = "Block", w = 1, h = S + 2.4, d = len, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + 0.5), (S - 2.4) / 2, 0)
@@ -620,9 +662,13 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		if kind == 1 or kind == 3 then
 			-- A flange where one length meets the next (each cell puts the one at its +l end).
 			if not inner then
-				-- (Reaching just past the cell's end, so it doesn't end flush with the pipe.)
-				put({ n = "Flange", s = "Cylinder", w = 0.34, h = d + 0.4, d = d + 0.4, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, len / 2 - 0.15)
+				-- (Its face stops short of the pipe's end: flush, the two would flicker.)
+				sculpt(put, "Flange", "flange", a, y, len / 2 - 0.22, 0.55, d + 0.6, d + 0.6, shade(colour, 0.8), m, HALF_PI)
 			end
+		end
+		if kind == 1 and not inner then
+			-- (And one in the lamplight.)
+			sculpt(put, "Flange", "flange", a, y, 2, 0.55, d + 0.6, d + 0.6, shade(colour, 0.9), m, HALF_PI)
 		end
 		if inner then
 			-- Every pipe and cable bends up into the roof here. (The smaller ones used to end in a
@@ -644,9 +690,13 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 			pipeValve(put, look, -3)
 		end
 	end
+	-- (Clear of the drain at -7 and the spray paint round 5; lit by the lamp at 0.)
+	for _, l in { -4.9, 10.9 } do
+		archRib(put, look, l)
+	end
 	grime(put, look, len, seed, 1, true)
 	-- Scum drifting on the water (client/Sewer floats it along; drift = how far before it loops).
-	for k = 1, 4 do
+	for k = 1, 2 do
 		local r = 0.35 + hash(seed, 190 + k) * 0.5
 		local l = (hash(seed, 200 + k) - 0.5) * len
 		put({ n = "Scum", s = "Cylinder", w = 0.03, h = r * 1.5, d = r, rz = HALF_PI, ry = hash(seed, 210 + k) * 3, c = if k % 2 == 0 then "#4d5634" else "#5f5d44", m = "Fabric", drift = { len = len, l = l } }, (hash(seed, 220 + k) - 0.5) * (C * 1.4), -1.0, l)
@@ -682,7 +732,7 @@ end
 -- runs from the hood to a foot ring, every piece on the next (11 pieces: the maze's budget).
 -- (Kegan, 2026-12-21: the bare neon ball blew out into a glaring disc behind loose bars, and
 -- the bars hung from nothing at the bottom.)
-local function lamp(put: any, look: Look, a: number, y: number, l: number, flicker: boolean)
+local function lamp(put: any, look: Look, a: number, y: number, l: number, flicker: boolean, boss: boolean?)
 	local iron = "#2b3033"
 	-- The globe: frosted, faintly the lamp's colour; the bulb inside does the glowing.
 	put({ n = "Globe", s = "Ball", w = 0.8, h = 0.8, d = 0.8, c = shade(look.lamp, 0.85), m = "Glass", t = 0.45 }, a, y, l)
@@ -699,7 +749,9 @@ local function lamp(put: any, look: Look, a: number, y: number, l: number, flick
 	put({ n = "Foot", s = "Cylinder", w = 0.12, h = R * 2 + 0.12, d = R * 2 + 0.12, rz = HALF_PI, c = iron, m = "Metal" }, a, y - 0.66, l)
 	-- The chain up to a plate on the crown.
 	put({ n = "Chain", s = "Block", w = 0.12, h = Sewer.CROWN - y - 1.15, d = 0.12, c = iron, m = "Metal" }, a, (Sewer.CROWN + y + 1.15) / 2, l)
-	put({ n = "CeilingPlate", s = "Cylinder", w = 0.12, h = 0.7, d = 0.7, rz = HALF_PI, c = iron, m = "Metal" }, a, Sewer.CROWN - 0.06, l)
+	if not boss then -- (a chamber's lamp hangs from its stone boss)
+		put({ n = "CeilingPlate", s = "Cylinder", w = 0.12, h = 0.7, d = 0.7, rz = HALF_PI, c = iron, m = "Metal" }, a, Sewer.CROWN - 0.06, l)
+	end
 end
 
 -- Lore (Kegan, 2026-12-15: "as detailed as possible for maximum engagement and community lore
@@ -937,7 +989,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 			end
 			-- Slime spilling out of it: in most, a sickly green glow.
 			local glows = hash(seed, 5) < 0.65
-			put({ n = "Slime", s = "Block", w = Sewer.HALF - Sewer.CHANNEL - 0.6, h = 0.06, d = 1.4, c = if glows then "#3c8c52" else "#2f4a30", m = "Glass", t = 0.2 }, side * (Sewer.CHANNEL + (Sewer.HALF - Sewer.CHANNEL) / 2), 0.03, -7)
+			put({ n = "Slime", s = "Block", w = Sewer.HALF - Sewer.CHANNEL - 0.6, h = 0.06, d = 1.4, c = if glows then "#2f6b3f" else "#2a4029", m = "SmoothPlastic", t = 0.12 }, side * (Sewer.CHANNEL + (Sewer.HALF - Sewer.CHANNEL) / 2), 0.03, -7)
 			if glows then
 				put({ n = "Ooze", s = "Block", w = 0.08, h = 1.1, d = 0.8, c = "#4fe08a", m = "Neon", t = 0.35, lamp = { colour = "#59f59a", range = 13, brightness = 1.1 } }, side * (Sewer.HALF - 0.2), 0.55, -7)
 			end
@@ -960,7 +1012,15 @@ function Sewer.cell(i: number, j: number): { Piece }
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		put({ n = "Pier", s = "Block", w = 1.4, h = Sewer.CROWN + 2.4, d = 1.4, c = look.rib, m = look.wallM, solid = true, wall = true }, c[1] * (W - 0.4), (Sewer.CROWN - 2.4) / 2, c[2] * (W - 0.4))
 	end
-	lamp(put, look, 0, 7.6, 0, hash(seed, 2) < 0.4)
+	-- Two brick ribs crossing under the ceiling from pier to pier, a stone boss where they meet.
+	local span = (W - 1.0) * math.sqrt(2)
+	for k, turn in { math.pi / 4, -math.pi / 4 } do
+		-- (One a hair under the other: no shared faces at the crossing.)
+		sculpt(put, "Rib", "archring", 0, Sewer.SPRING + 3.44 - k * 0.06, 0, span * 2, 6.9, 1.2, shade(look.rib, 1.35), look.wallM, turn)
+	end
+	put({ n = "Boss", s = "Cylinder", w = 1.1, h = 2.2, d = 2.2, rz = HALF_PI, c = look.rib, m = look.wallM }, 0, Sewer.CROWN - 0.55, 0)
+	put({ n = "SumpRim", s = "Cylinder", w = 0.16, h = 5.7, d = 5.7, rz = HALF_PI, c = look.kerb, m = "Concrete" }, 0, 0.0, 0)
+	lamp(put, look, 0, 7.6, 0, hash(seed, 2) < 0.4, true)
 	-- Some sumps glow green from below.
 	if hash(seed, 6) < 0.45 then
 		put({ n = "SumpGlow", s = "Cylinder", w = 0.04, h = 3.8, d = 3.8, rz = HALF_PI, c = "#3fd07e", m = "Neon", t = 0.45, lamp = { colour = "#59f59a", range = 14, brightness = 0.9 } }, 0, 0.14, 0)
@@ -970,16 +1030,27 @@ function Sewer.cell(i: number, j: number): { Piece }
 	if hash(seed, 41) < 0.45 then
 		local ca, cl = if hash(seed, 42) < 0.5 then -1 else 1, if hash(seed, 43) < 0.5 then -1 else 1
 		local cp = frame(out, cu + ca * (W - 2.8), cv + cl * (W - 2.8), hash(seed, 44) * 6.28)
-		local kind = math.floor(hash(seed, 45) * 3)
+		local kind = math.floor(hash(seed, 45) * 5)
 		if kind == 0 then
-			cp({ n = "Cone", s = "Block", w = 1.6, h = 0.2, d = 1.6, c = "#e8682c", m = "SmoothPlastic" }, 0, 0.1, 0)
-			for k = 0, 3 do
-				local sz = 1.1 - k * 0.25
-				cp({ n = "Cone", s = "Cylinder", w = 0.5, h = sz, d = sz, rz = HALF_PI, c = if k % 2 == 1 then "#f2f2f2" else "#e8682c", m = "SmoothPlastic" }, 0, 0.45 + k * 0.48, 0)
-			end
+			stand(cp, "Cone", "cone", 0, 0, 0, 1.15, "#e8682c", "SmoothPlastic")
+			stand(cp, "ConeBand", "coneband", 0, 0, 0, 1.15, "#f2f2f2", "SmoothPlastic")
 		elseif kind == 1 then
 			cp({ n = "Hubcap", s = "Cylinder", w = 0.15, h = 1.7, d = 1.7, rz = HALF_PI + 0.12, c = "#b8bec4", m = "Metal" }, 0, 0.12, 0)
 			cp({ n = "Hub", s = "Cylinder", w = 0.12, h = 0.6, d = 0.6, rz = HALF_PI + 0.12, c = "#7d858c", m = "Metal" }, 0.02, 0.22, 0)
+			stand(cp, "Tyre", "tyre", -0.5, 0, 0.9, 0.95, "#1d1d1e", "Rubber")
+		elseif kind == 2 then
+			-- Two dented oil drums, one on its side.
+			stand(cp, "Barrel", "drum", -0.2, 0, -0.3, 1.1, "#3a6b46", "CorrodedMetal")
+			sculpt(cp, "Barrel", "drum", 0.3, 1.1, 2.0, 2.2, 3.2, 2.2, "#9a4431", "CorrodedMetal", 0.3, HALF_PI)
+		elseif kind == 3 then
+			-- Nailed crates off some long-gone boat, and a tyre.
+			for k, q in { { 0, 0.95, 0, 2.2, 1.9, 0.3 }, { 0.15, 2.5, 0.1, 1.5, 1.2, -0.25 } } do
+				cp({ n = "Crate", s = "Block", w = q[4], h = q[5], d = q[4], ry = q[6], c = if k == 1 then "#7a5a3a" else "#6d4f33", m = "WoodPlanks" }, q[1], q[2], q[3])
+				for _, e in if k == 1 then { -1, 1 } else {} do
+					cp({ n = "CrateBand", s = "Block", w = q[4] + 0.16, h = 0.3, d = q[4] + 0.16, ry = q[6], c = "#4c3722", m = "Wood" }, q[1], q[2] + e * (q[5] / 2 - 0.22), q[3])
+				end
+			end
+			stand(cp, "Tyre", "tyre", 0.2, 0, 2.5, 0.85, "#1d1d1e", "Rubber")
 		else
 			bonePiece(cp, "femur", "Bone", 0, 0.28, 0, 1, 1.5, 1.5, "#d8d0b8", 1)
 			cp({ n = "Cheese", s = "Wedge", w = 1.1, h = 0.65, d = 1.4, ry = 0.8, c = "#f2c94c", m = "SmoothPlastic" }, 0.4, 0.33, 1.2)
@@ -1062,20 +1133,24 @@ function Sewer.cell(i: number, j: number): { Piece }
 		local ou, ov = deadEnd(i, j)
 		local back = frame(out, cu - ou * (W - 2.6), cv - ov * (W - 2.6), math.atan2(ou, ov))
 		-- Things the city lost down its drains: a traffic cone, a hubcap, a gnawed bone, cheese.
-		back({ n = "Cone", s = "Cylinder", w = 0.25, h = 1.6, d = 1.6, rz = HALF_PI, c = "#e8682c", m = "SmoothPlastic" }, -0.9, 0.12, 1.4)
-		for k = 0, 3 do
-			local sz = 1.1 - k * 0.25
-			back({ n = "Cone", s = "Cylinder", w = 0.5, h = sz, d = sz, rz = HALF_PI, c = if k % 2 == 1 then "#f2f2f2" else "#e8682c", m = "SmoothPlastic" }, -0.9, 0.5 + k * 0.48, 1.4)
-		end
+		stand(back, "Cone", "cone", -0.9, 0, 1.6, 1.15, "#e8682c", "SmoothPlastic")
+		stand(back, "ConeBand", "coneband", -0.9, 0, 1.6, 1.15, "#f2f2f2", "SmoothPlastic")
 		back({ n = "Hubcap", s = "Cylinder", w = 0.15, h = 1.7, d = 1.7, rz = 0.1, ry = 0.5, c = "#b8bec4", m = "Metal" }, 1.6, 0.1, 1.6)
 		bonePiece(back, "femur", "Bone", 0.6, 0.3, 2.6, 2.6 / 2.5, 1.5, 1.5, "#d8d0b8", 1, 0.7)
 		back({ n = "Cheese", s = "Wedge", w = 1.2, h = 0.7, d = 1.5, ry = -0.6, c = "#f2c94c", m = "SmoothPlastic" }, -2.3, 0.35, 2.4)
-		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, rz = HALF_PI, c = "#2e5e3a", m = "Metal" }, -3.4, 1.6, 0)
-		back({ n = "Hoop", s = "Cylinder", w = 0.25, h = 2.5, d = 2.5, rz = HALF_PI, c = "#1f2a22", m = "Metal" }, -3.4, 2.6, 0)
-		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, ry = 0.4, c = "#8a3a2a", m = "Metal" }, -2.2, 1.2, 1.6)
-		back({ n = "Crate", s = "Block", w = 2.6, h = 2.2, d = 2.6, ry = 0.3, c = "#7a5a3a", m = "WoodPlanks" }, 3.0, 1.1, -0.4)
-		back({ n = "Crate", s = "Block", w = 1.8, h = 1.6, d = 1.8, ry = -0.2, c = "#6d4f33", m = "WoodPlanks" }, 3.3, 3.0, -0.2)
-		back({ n = "Tyre", s = "Cylinder", w = 0.9, h = 2.6, d = 2.6, rz = HALF_PI, c = "#1b1b1b", m = "Rubber" }, 0.6, 0.45, -1.2)
+		-- Two dented oil drums, one on its side; nailed crates; a tyre leant on them.
+		stand(back, "Barrel", "drum", -4.2, 0, -0.6, 1.2, "#3a6b46", "CorrodedMetal")
+		sculpt(back, "Barrel", "drum", -2.9, 1.18, 1.3, 2.4, 3.5, 2.36, "#9a4431", "CorrodedMetal", 0.5, HALF_PI)
+		for k, q in { { 3.0, 1.1, -0.4, 2.5, 2.2, 0.3 }, { 3.3, 2.95, -0.2, 1.8, 1.5, -0.2 } } do
+			back({ n = "Crate", s = "Block", w = q[4], h = q[5], d = q[4], ry = q[6], c = if k == 1 then "#7a5a3a" else "#6d4f33", m = "WoodPlanks" }, q[1], q[2], q[3])
+			for _, e in { -1, 1 } do
+				back({ n = "CrateBand", s = "Block", w = q[4] + 0.16, h = 0.34, d = q[4] + 0.16, ry = q[6], c = "#4c3722", m = "Wood" }, q[1], q[2] + e * (q[5] / 2 - 0.24), q[3])
+			end
+		end
+		stand(back, "Tyre", "tyre", 0.9, 0, -0.7, 0.95, "#1d1d1e", "Rubber")
+		stand(back, "Tyre", "tyre", 1.1, 0.72, -0.6, 0.95, "#242425", "Rubber", 0.8)
+		-- Bricks clawed out round the hole Joe's family comes and goes by.
+		stand(back, "Rubble", "rubbleA", -1.3, 0, -1.5, 0.6, shade(look.wall, 1.25), look.wallM, 0.9)
 		back({ n = "RatHole", s = "Egg", w = 2.2, h = 1.6, d = 0.3, c = "#050707", m = "SmoothPlastic" }, 0.4, 0.8, -2.5)
 		for _, e in { -0.35, 0.35 } do
 			back({ n = "Eyes", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = "#ff3b30", m = "Neon" }, 0.4 + e, 0.9, -2.36)
