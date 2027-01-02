@@ -869,6 +869,25 @@ local function heart(parent: Instance)
 			part(parent, "ArchFoot", Vector3.new(1.2, 6.6, 1.8), wall * CFrame.new(e * 10.7, 3.3, -1.3), "#7a624c", "Brick")
 		end
 	end
+	-- The floor: a drain running round the room under grates, a paved middle with its joints running
+	-- out from the lift, and puddles the flood left.
+	local flat = CFrame.Angles(0, 0, HALF_PI)
+	local function disc(name: string, wide: number, top: number, colour: string, material: string)
+		part(parent, name, Vector3.new(0.3, wide * 2, wide * 2), base * CFrame.new(0, top - 0.15, 0) * flat, colour, material, Enum.PartType.Cylinder)
+	end
+	disc("DrainKerb", R * 0.66, 0.06, "#6a6c66", "Concrete")
+	disc("DrainWater", R * 0.66 - 0.7, 0.1, "#10201b", "SmoothPlastic")
+	disc("Paving", R * 0.66 - 2.6, 0.15, "#565a54", "Cobblestone")
+	for k = 0, 11 do
+		local turn = base * CFrame.Angles(0, (k + 0.5) / 12 * math.pi * 2, 0)
+		local from, to = 7.4, R * 0.66 - 2.7
+		part(parent, "Joint", Vector3.new(0.34, 0.08, to - from), turn * CFrame.new(0, 0.16, (from + to) / 2), "#3a3e3a", "Slate")
+		part(parent, "DrainGrate", Vector3.new(3.4, 0.1, 2.3), turn * CFrame.new(0, 0.14, R * 0.66 - 1.65), "#2f3436", "DiamondPlate")
+	end
+	for k, a in { 0.4, 1.7, 3.1, 4.5, 5.6 } do
+		local wide = 4 + (k * 1.7) % 3
+		part(parent, "Puddle", Vector3.new(0.06, wide, wide), base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.05, R * (if k % 2 == 0 then 0.78 else 0.8)) * flat, "#1d2b27", "Glass", Enum.PartType.Cylinder)
+	end
 	-- What floats in on a flood, left round the walls: oil drums, a tyre, fallen brick.
 	for k, a in { 0.95, 2.5, 4.05, 5.1 } do
 		local spot = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, R - 5.5) * CFrame.Angles(0, k * 1.3, 0)
@@ -979,6 +998,15 @@ local function heart(parent: Instance)
 	end
 	local warn = part(parent, "GateSign", Vector3.new(7, 1.4, 0.2), gcf * CFrame.new(0, Layout.CROWN - 1.6, 0.8), "#d6a640", "Metal")
 	sign(warn, "FLOOD GATE", "#1b1b1b", Enum.NormalId.Back)
+	-- A hooded strip lamp over the sign, so the gate reads from down the tunnel.
+	part(parent, "SignHood", Vector3.new(5.4, 0.16, 1.0), gcf * CFrame.new(0, Layout.CROWN - 0.72, 1.2), "#2f3436", "Metal")
+	local tube = part(parent, "SignTube", Vector3.new(4.6, 0.14, 0.2), gcf * CFrame.new(0, Layout.CROWN - 0.86, 1.35), "#ffd9a0", "Neon")
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromHex("#ffcf96")
+	glow.Range = 17
+	glow.Brightness = 1.1
+	glow.Shadows = false
+	glow.Parent = tube
 	-- Under it a lamp for each valve, red till it's turned: how far you've got, and what's missing.
 	local panel = part(parent, "GateLamps", Vector3.new(5.6, 1.5, 0.2), gcf * CFrame.new(0, Layout.CROWN - 3.1, 0.8), "#23292c", "Metal")
 	local lamps: { BasePart } = {}

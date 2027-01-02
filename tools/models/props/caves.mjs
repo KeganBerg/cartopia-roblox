@@ -135,7 +135,8 @@ function cliff(seed, nx = 8, ny = 10) {
     // (Each layer juts out at its foot and cuts back to the next: a saw's teeth, broken up by noise.)
     const layer = (y + x * tilt) / 2.9 + 0.7 * n(x * 0.25, y * 0.16), tooth = layer - Math.floor(layer)
     const out = 1.1 * n(x * 0.2 + 7, y * 0.14) + 0.9 * tooth + 0.5 * n(x * 0.8, y * 0.8 + 3) + 1.5
-    return [x + (edge ? (rnd() - 0.5) * 0.9 : 0), y + (edge ? (rnd() - 0.5) * 0.9 : 0), -Math.max(0.15, edge ? out * 0.35 : out)]
+    // (Inside its rim it always stands clear of the flat slab it covers: dipping behind it read as holes.)
+    return [x + (edge ? (rnd() - 0.5) * 0.9 : 0), y + (edge ? (rnd() - 0.5) * 0.9 : 0), -(edge ? Math.max(0.15, out * 0.35) : Math.max(0.95, out))]
   }))
   // (Seen from the front, -z, x runs to the left.)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
