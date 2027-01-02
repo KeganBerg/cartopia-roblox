@@ -48,25 +48,38 @@ local VIEWS = {
 	-- At a traffic light (client/StreetShine): the nearest ones are on the left and right of the crossing.
 	{ "signal", -5538, 29, -8771, -5604, 23, -8837 },
 	{ "signalold", -4729, 29, -9036, -4795, 23, -9102 },
+	{ "up1", -8273, 27, -8273, -8132, 251, -8132 },
+	{ "up2", -8273, 27, -8273, -8415, 251, -8415 },
+	{ "up3", -8542, 27, -8004, -8407, 221, -8139 },
+	{ "upclassic", -5671, 60, -8205, -5672, 58, -8165 },
+	{ "corner1", -5190.6, 51, -8650.3, -5192.7, 79, -8716.1 },
+	{ "corner2", -7157.3, 51, -8867.1, -7091.6, 79, -8865 },
+	{ "corner3", -10790.3, 51, -6815.2, -10792.4, 79, -6881 },
+	{ "corner4", -5519, 51, -8862.1, -5521.2, 79, -8927.9 },
+	{ "skyline", -7000, 500, -9300, -8300, 400, -8300 },
 	{ "alley2", -4681, 33, -8625, -4725, 55, -8677 },
 }
 local NAMES = {}
 for i, v in VIEWS do
 	NAMES[i] = v[1]
 end
-local NIGHT = { sky = true, tower = true, street = true, glass = true, brick = true, deco = true, topmarket = true, drivedown = true, driveold = true, drivemarket = true, drivefin = true, walkdown = true, signal = true, signalold = true }
+local NIGHT = { up1 = true, skyline = true, sky = true, tower = true, street = true, glass = true, brick = true, deco = true, topmarket = true, drivedown = true, driveold = true, drivemarket = true, drivefin = true, walkdown = true, signal = true, signalold = true }
 local WET = { signal = true, signalold = true, drivemarket = true, drivefin = true, driveold = true, walkdown = true }
 local DUSK = { drivedown = true, driveold = true, walkdown = true, street = true }
 
 local seeing: CFrame? = nil
-RunService:BindToRenderStep("VeloraCam", 5001, function()
+local function hold()
 	local cam = workspace.CurrentCamera
 	if seeing and cam then
 		cam.CFrame = seeing
 		cam.Focus = seeing * CFrame.new(0, 0, -30)
 		cam.FieldOfView = 70
 	end
-end)
+end
+-- (Before the game's own steps read the camera too: held only at the end, the fog, the street's glow
+-- and the traffic lights' colour were laid round wherever the game's camera was, and never in the picture.)
+RunService:BindToRenderStep("VeloraCamFirst", Enum.RenderPriority.Camera.Value + 2, hold)
+RunService:BindToRenderStep("VeloraCam", 5001, hold)
 local function look(v)
 	local at = Vector3.new(v[2], v[3], v[4])
 	seeing = CFrame.lookAt(at, Vector3.new(v[5], v[6], v[7]))

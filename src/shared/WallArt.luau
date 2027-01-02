@@ -22,4 +22,8 @@ return {
 	["mural-night"] = { image = 0, name = "mural-night-3f6c3a9d", shape = 1.000 },
 	["mural-shapes"] = { image = 0, name = "mural-shapes-458c001b", shape = 2.462 },
 	["mural-whale"] = { image = 0, name = "mural-whale-3c62da53", shape = 1.000 },
+	["shop-cafe"] = { image = 0, name = "shop-cafe-fd2b75c0", shape = 2.000 },
+	["shop-clothes"] = { image = 0, name = "shop-clothes-24ff9bb0", shape = 2.000 },
+	["shop-shelves"] = { image = 0, name = "shop-shelves-6b719c3f", shape = 2.000 },
+	["sky-rise"] = { image = 0, name = "sky-rise-6b32a759", shape = 1.000 },
 } :: { [string]: { image: number, name: string, shape: number } }

@@ -151,7 +151,9 @@ return function(test)
 			end
 		end
 		for name in WallArt do
-			assert(used[name], `{name} is on no wall`)
+			-- (sky-rise is the sky in the towers' glass, client/Horizon; shop-* the shops down the street,
+			-- client/StreetGlow.)
+			assert(used[name] or name == "sky-rise" or string.sub(name, 1, 5) == "shop-", `{name} is on no wall`)
 		end
 		assert(escapes > 40, `only {escapes} fire escapes`)
 	end)

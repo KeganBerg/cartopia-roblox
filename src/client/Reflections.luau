@@ -51,7 +51,7 @@ Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.from
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
-Reflections.STREAK = { strength = 0.7, perHeight = 1.8, min = 10, max = 110, brightness = 1, near = 40 }
+Reflections.STREAK = { strength = 0.7, perHeight = 1.8, min = 10, max = 110, brightness = 1.6, near = 40 }
 
 -- ---------- The lamps ----------
 -- Lit lamps anywhere in the world: small Neon parts named like a lamp, in a bright colour.

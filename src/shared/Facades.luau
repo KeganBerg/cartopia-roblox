@@ -24,7 +24,7 @@
 --            ones every visit
 --   contents what's in each room (Facades.furnish: desks, cabinets and plants in offices; sofas,
 --            shelves, beds and TVs in flats), built only for the chunks nearest the player
--- Every building wears one of a dozen styles (Facades.STYLES): glass curtain walls, ribbon windows,
+-- Every building wears one of thirteen styles (Facades.STYLES): glass curtain walls, ribbon windows,
 -- bright fins over dark glass, Art Deco limestone, bronze, precast concrete, brick, classic stone,
 -- render, flats with balconies, brick lofts. A style sets the opening's shape in its cell, which of
 -- the wall's piers and spandrels stands in front, what they're made of (real brick, stone, concrete
@@ -106,6 +106,8 @@ Facades.STYLES = {
 	-- floor's edge.
 	{ name = "glass", l = 0.035, r = 0.965, b = 0.13, t = 0.95, frame = "#8fa0ac", metal = true, glass = "#2c6288", clear = 0.3, shine = 0.38, wall = "Metal", pierBack = 0.1, bandBack = 0.35, band = 1, bandC = "#1f4560", bandM = "Glass", mulls = { 1 / 3, 2 / 3 }, transoms = {}, blinds = 0.13, curtains = 0, rooms = "office", crown = "parapet" },
 	{ name = "teal", l = 0.05, r = 0.95, b = 0.2, t = 0.94, frame = "#2b3a3d", metal = true, glass = "#2f7674", clear = 0.3, shine = 0.38, wall = "Metal", pierBack = 0.1, bandBack = 0.35, band = 1, bandC = "#1d4a4b", bandM = "Glass", mulls = { 0.5 }, transoms = { 0.72 }, blinds = 0.13, curtains = 0, rooms = "office", crown = "parapet" },
+	-- The same in pale mirrored glass.
+	{ name = "silver", l = 0.03, r = 0.97, b = 0.1, t = 0.95, frame = "#dfe6ea", metal = true, glass = "#8fb2c6", clear = 0.24, shine = 0.42, wall = "Metal", pierBack = 0.1, bandBack = 0.35, band = 1, bandC = "#a7bcc9", bandM = "Glass", mulls = { 0.5 }, transoms = {}, blinds = 0.1, curtains = 0, rooms = "office", crown = "parapet" },
 	-- Ribbon windows: pale bands right round the building, dark glass between.
 	{ name = "ribbon", l = 0.02, r = 0.98, b = 0.34, t = 0.86, frame = "#2f3a42", metal = true, glass = "#35596c", clear = 0.36, shine = 0.32, wall = "Concrete", pierBack = 1.3, bandBack = 0, band = 1, mulls = { 0.25, 0.5, 0.75 }, transoms = {}, blinds = 0.2, curtains = 0, rooms = "office", crown = "parapet" },
 	-- Bright upright fins over dark glass.
@@ -129,6 +131,7 @@ Facades.STYLES = {
 -- building's colour says what it's built of, wherever it's drawn from.
 Facades.PAINT = {
 	glass = { "#6f818e", "#7c8d99", "#5f7483" },
+	silver = { "#c9d3d9", "#bccad2" },
 	teal = { "#3a4a4d", "#46575a" },
 	ribbon = { "#dcdad2", "#cfd6da", "#d8cfc0", "#bcc8cd" },
 	fins = { "#4b565f", "#565f66" },
@@ -240,6 +243,36 @@ function Facades.paint(seed: number, h: number, district: string?, last: string?
 	return list[1 + math.floor(hash(seed, 67) * #list)]
 end
 
+-- The tallest towers' colours, so no two near each other are built alike: from the street the four at
+-- the city's middle were one blue glass from end to end. places: { u, v, h, seed }, tallest first;
+-- each takes the style the towers already done round it wear least.
+local SKYLINE = { "glass", "deco", "silver", "bronze", "teal", "fins", "ribbon", "classic" }
+-- (Much alike from far off: pale stone, blue glass, dark glass.)
+local KIN = { deco = 1, classic = 1, ribbon = 2, glass = 3, silver = 4, teal = 5, fins = 5, bronze = 6 } :: { [string]: number }
+function Facades.skyline(places: { { number } }): { string }
+	local out, worn = {}, {}
+	for k, p in places do
+		local best, least = SKYLINE[1], math.huge
+		for i, name in SKYLINE do
+			local near = hash(p[4], 400 + i) * 0.35
+			for q = 1, k - 1 do
+				local like = if worn[q] == name then 1 elseif KIN[worn[q]] == KIN[name] then 0.5 else 0
+				if like > 0 then
+					local o = places[q]
+					near += like * (380 / math.max(150, math.sqrt((o[1] - p[1]) ^ 2 + (o[2] - p[2]) ^ 2))) ^ 2
+				end
+			end
+			if near < least then
+				best, least = name, near
+			end
+		end
+		worn[k] = best
+		local list = Facades.PAINT[best]
+		out[k] = list[1 + math.floor(hash(p[4], 67) * #list)]
+	end
+	return out
+end
+
 export type Face = {
 	w: number, -- across
 	h: number, -- up
@@ -258,6 +291,9 @@ export type Face = {
 	first: number?,
 	-- How high up another building stands right in front of it, across an alley: no balconies there.
 	front: number?,
+	-- What stands against it (Facades.ends): each from x0 to x1 across it and y0 to y1 up, its own
+	-- windows' skin counted. A window it would cut into is set clear of it (Facades.opening).
+	cover: { { number } }?,
 }
 
 -- A face w across and h up, of a tower coloured wall; seed tells its windows apart, style is its
@@ -271,6 +307,8 @@ end
 -- The most one front stands out past the one it meets on the same street, and a little (shared/Metro's
 -- steps).
 Facades.STEP = 14
+-- A front standing out less than this past its own building's wall has a plain side, no windows.
+Facades.SHALLOW = 5
 
 -- Two buildings closer than this (studs) have an alley between them (shared/Metro's are 8), too
 -- narrow for real windows down both sides.
@@ -278,7 +316,7 @@ local ALLEY = 11
 
 -- A building's body, for Facades.ends: its middle (x, z), its foot and top, its size along its own
 -- two sides and its turn.
-export type Body = { x: number, z: number, y0: number, y1: number, w: number, d: number, yaw: number }
+export type Body = { x: number, z: number, y0: number, y1: number, w: number, d: number, yaw: number, seed: number? }
 
 -- Works out where a face's end piers may wrap its corners (f.capL, f.capR). Shops' buildings stand
 -- wall to wall: a pier wrapped round a corner there ran PROUD studs into the next building's
@@ -292,12 +330,14 @@ function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number
 	local nx, nz = -at.az, at.ax
 	-- The highest building over a spot (across the face, half its skin's depth out), its windows'
 	-- skin counted (skin), over the face's foot.
-	local function cap(across: number, skin: number, out: number?): number?
+	-- (mine: only the parts of this very building, or only the others.)
+	local own = (f.seed - 1) // 4
+	local function cap(across: number, skin: number, out: number?, mine: boolean?): number?
 		local off = out or P / 2
 		local px, pz = at.x + at.ax * across + nx * off, at.z + at.az * across + nz * off
 		local high = 0
 		for _, o in others do
-			if o.y0 <= at.y + 1 and o.y1 > at.y + 0.5 then
+			if o.y0 <= at.y + 1 and o.y1 > at.y + 0.5 and (mine == nil or mine == (o.seed == own)) then
 				local c, s = math.cos(o.yaw), math.sin(o.yaw)
 				local dx, dz = px - o.x, pz - o.z
 				-- (In its own frame.)
@@ -311,25 +351,31 @@ function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number
 	-- (Across an alley too: two corners wrapped into it shut its mouth.)
 	local l, r = cap(-f.w / 2 - P / 2, P + ALLEY - P * 1.5), cap(f.w / 2 + P / 2, P + ALLEY - P * 1.5)
 	-- (Nor round one that stands out past the front it meets: its side is a plain wall back to it,
-	-- shared/Metro's "Return", and a pier wrapped round there would stand in the other's windows.)
+	-- shared/Metro's "Return", and a pier wrapped round there would stand in the other's windows.
+	-- One of the same building's with room for windows down its side has them, and its corner's whole.)
 	local function past(a: number?, across: number): number?
-		local b = cap(across, 0, -Facades.STEP)
+		local b, c = cap(across, 0, -Facades.STEP, false), cap(across, 0, -Facades.SHALLOW, true)
+		b = if b and c then math.max(b, c) else b or c
 		return if a and b then math.max(a, b) else a or b
 	end
 	l, r = past(l, -f.w / 2 - 0.5), past(r, f.w / 2 + 0.5)
-	-- (A strip STEP wide at most may show at either end, where the two fronts don't line up.)
-	local edge = math.min(Facades.STEP, f.w * 0.4)
-	local behind = math.min(cap(-f.w / 2 + edge, 0) or 0, cap(0, 0) or 0, cap(f.w / 2 - edge, 0) or 0)
-	-- (And every window between: bays out of a long wall can stand over all three of those.)
-	for i = 0, f.nU - 1 do
-		if behind <= 0 then
-			break
+	-- (A strip STEP wide at most may show at either end, where the two fronts don't line up; of a
+	-- bay out of its own building's wall, any strip that shows is its side, and is built.)
+	local function buried(edge: number, mine: boolean?): number
+		local low = math.min(cap(-f.w / 2 + edge, 0, nil, mine) or 0, cap(0, 0, nil, mine) or 0, cap(f.w / 2 - edge, 0, nil, mine) or 0)
+		-- (And every window between: bays out of a long wall can stand over all three of those.)
+		for i = 0, f.nU - 1 do
+			if low <= 0 then
+				break
+			end
+			local across = (i + 0.5) * f.cu - f.w / 2
+			if math.abs(across) < f.w / 2 - edge then
+				low = math.min(low, cap(across, 0, nil, mine) or 0)
+			end
 		end
-		local across = (i + 0.5) * f.cu - f.w / 2
-		if math.abs(across) < f.w / 2 - edge then
-			behind = math.min(behind, cap(across, 0) or 0)
-		end
+		return low
 	end
+	local behind = math.max(buried(math.min(Facades.STEP, f.w * 0.4), false), buried(math.min(0.5, f.w * 0.1)))
 	-- (So does a wall PROUD thick down both its sides, over the fire escapes and dumpsters: a face
 	-- looking into one keeps its flat picture, up to where the other building ends.)
 	local facing = math.huge
@@ -366,7 +412,45 @@ function Facades.ends(f: Face, at: { x: number, y: number, z: number, ax: number
 			r = f.h + 1
 		end
 	end
-	local changed = l ~= f.capL or r ~= f.capR or first ~= (f.first or 0) or front ~= (f.front or 0)
+	-- What cuts into its windows: whatever stands out past its wall, or on it.
+	local cover = {}
+	for _, o in others do
+		local dx, dz = o.x - at.x, o.z - at.z
+		local across, out = dx * at.ax + dz * at.az, dx * nx + dz * nz
+		-- (Its own two sides along this face and out of it. One at a slant isn't on this block.)
+		local along = math.abs(math.cos(o.yaw) * at.ax - math.sin(o.yaw) * at.az)
+		local ha, ho = o.w / 2, o.d / 2
+		if along < 0.5 then
+			ha, ho = ho, ha
+		end
+		if along > 0.01 and along < 0.99 or out + ho < 0.5 or out - ho > P then
+			continue
+		end
+		local same = o.seed == own
+		-- (Its side's own windows stand PROUD out of it; another building's side is a plain wall. And
+		-- another's roof has its parapet over it.)
+		local skin = if same then P else 0.6
+		local x0, x1, y0, y1 = across - ha - skin, across + ha + skin, o.y0 - at.y, o.y1 - at.y + (if same then 0 else 2.6)
+		if x1 > -f.w / 2 + 0.1 and x0 < f.w / 2 - 0.1 and y1 > 0.1 and y0 < f.h then
+			table.insert(cover, { x0, x1, y0, y1 })
+		end
+	end
+	table.sort(cover, function(a, b)
+		for k = 1, 4 do
+			if a[k] ~= b[k] then
+				return a[k] < b[k]
+			end
+		end
+		return false
+	end)
+	local moved = #cover ~= #(f.cover or {})
+	for k, c in cover do
+		for q = 1, 4 do
+			moved = moved or math.abs(c[q] - (f.cover :: any)[k][q]) > 0.01
+		end
+	end
+	f.cover = cover
+	local changed = moved or l ~= f.capL or r ~= f.capR or first ~= (f.first or 0) or front ~= (f.front or 0)
 	f.capL, f.capR, f.first, f.front = l, r, first, front
 	return changed
 end
@@ -382,6 +466,36 @@ function Facades.rect(f: Face, ci: number, cj: number): (number, number, number,
 	local i0, j0 = ci * C, cj * C
 	local i1, j1 = math.min(i0 + C, f.nU), math.min(j0 + C, f.nV)
 	return -f.w / 2 + i0 * f.cu, -f.w / 2 + i1 * f.cu, j0 * f.cv, j1 * f.cv
+end
+
+-- The narrowest a window by an inside corner may be; narrower, it's wall.
+local NARROW = 4
+
+-- A window's opening across the face (from, to), i across and j up: the style's own, or where another
+-- wall comes out of this one (Facades.ends), what's clear of it with the same margin beside it as
+-- any window's. None where too little is left, or a roof stands across it.
+function Facades.opening(f: Face, i: number, j: number): (number?, number?)
+	local s = f.style
+	local left = -f.w / 2 + i * f.cu
+	local a, b = left + s.l * f.cu, left + s.r * f.cu
+	local ml, mr = s.l * f.cu, (1 - s.r) * f.cu
+	local lo, hi = (j + s.b) * f.cv, (j + s.t) * f.cv
+	local from, to = a, b
+	for _, c in f.cover or {} do
+		if c[4] > lo + 0.05 and c[3] < hi - 0.05 and c[2] + ml > from and c[1] - mr < to then
+			if c[1] - mr <= from and c[2] + ml >= to then
+				return nil, nil
+			elseif c[1] + c[2] < a + b then
+				from = math.max(from, c[2] + ml)
+			else
+				to = math.min(to, c[1] - mr)
+			end
+		end
+	end
+	if to - from < NARROW then
+		return nil, nil
+	end
+	return from, to
 end
 
 -- The lit windows of the far pictures at night: 16 windows across, 16 floors down from the tile's
@@ -469,7 +583,7 @@ end
 Facades.BALCONIES = { "X..X", "X..X", ".XX.", "X..X", "X..X", ".XX.", ".XX.", "X..X" }
 Facades.BALCONY = 3.2 -- how far one stands out from the wall
 function Facades.balcony(f: Face, i: number, j: number): boolean
-	if not f.style.balconies or j < 2 or j * f.cv < (f.front or 0) or (i == 0 and f.capL ~= nil) or (i == f.nU - 1 and f.capR ~= nil) then
+	if not f.style.balconies or j < 2 or (Facades.opening(f, i, j)) ~= -f.w / 2 + (i + f.style.l) * f.cu or select(2, Facades.opening(f, i, j)) ~= -f.w / 2 + (i + f.style.r) * f.cu or j * f.cv < (f.front or 0) or (i == 0 and f.capL ~= nil) or (i == f.nU - 1 and f.capR ~= nil) then
 		return false
 	end
 	local row = Facades.BALCONIES[(f.nV - 1 - j) % Facades.TILE_V + 1]
@@ -478,8 +592,9 @@ end
 
 -- The pieces of one chunk (ci across, cj up, from 0), in the face's frame. low (phones and low
 -- graphics, client/Detail): the rooms without their ceiling lamps, and one floor along each row
--- (seen from the street a room's floor hardly shows), about a quarter fewer parts.
-function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece }
+-- (seen from the street a room's floor hardly shows), about a quarter fewer parts. foot: the chunk
+-- under it isn't built (it's inside a lower building), so the wall under its first windows is its own.
+function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?, foot: boolean?): { Piece }
 	local out: { Piece } = {}
 	local s = f.style
 	local C, D, R = Facades.CHUNK, Facades.DEPTH, Facades.ROOM
@@ -566,7 +681,7 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 	-- Fins: thin ones over every pier's middle, or broad ones every other.
 	-- (At the face's very foot and top the fins, the bands and the piers stop each a little short of
 	-- the next: level, their undersides flickered over the shops.)
-	local atFoot, atTop = cj == 0 or first >= j0, j1 == f.nV - 1
+	local atFoot, atTop = cj == 0 or first >= j0 or foot == true, j1 == f.nV - 1
 	local fin = s.fin
 	if fin then
 		local fy0, fy1 = y0 + (if atFoot then 0.1 else 0), y1 - (if atTop then 0.1 else 0)
@@ -580,14 +695,14 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 	-- last's (up to the next chunk's first window: one piece, not half of one from each).
 	local bandM = if s.bandM then s.bandM else wallM
 	for j = j0, j1 + 1 do
-		local foot, top = j == j0, j == j1 + 1
-		local a = if foot then y0 + (if atFoot then 0.05 else 0) else select(2, oy(j - 1))
+		local lowest, top = j == j0, j == j1 + 1
+		local a = if lowest then y0 + (if atFoot then 0.05 else 0) else select(2, oy(j - 1))
 		local b = if top then y1 - (if atTop then 0.05 else 0) else (oy(j))
-		if not foot or cj == 0 or first >= j0 then
+		if not lowest or atFoot then
 			local sb = if top and j1 < f.nV - 1 then (oy(j)) else b
 			add({ n = "Spandrel", x = (x0 - wrapL(bandZ) + x1 + wrapR(bandZ)) / 2, y = (a + sb) / 2, z = bandZ / 2, w = x1 - x0 + wrapL(bandZ) + wrapR(bandZ), h = sb - a, d = bandZ, c = s.bandC or shade(f.wall, s.band), m = bandM, k = if s.bandC then nil else s.band, shadow = true })
 		end
-		local fa = if foot then gy0 else a - RIM
+		local fa = if lowest then gy0 else a - RIM
 		local fb = if top then gy1 else b + RIM
 		add({ n = "Frame", x = (gx0 + gx1) / 2, y = (fa + fb) / 2, z = R + FRAME / 2 + 0.02, w = gx1 - gx0, h = fb - fa, d = FRAME, c = s.frame, m = frameM })
 	end
@@ -599,11 +714,40 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 			add({ n = "RoomFloor", x = (gx0 + gx1) / 2, y = lo - 0.15 + SKIN / 2, z = LZ, w = gx1 - gx0, h = 0.3 + SKIN, d = LD, c = fl })
 		end
 	end
-	-- Mullions down each column of windows (hidden in the spandrels between floors).
+	-- Mullions down each column of windows (hidden in the spandrels between floors: only on a glass
+	-- wall do they run on over them), a run of floors with the same opening at a time. Where another
+	-- wall stands in the window (Facades.opening) the pier beside it is that much wider.
+	local md = math.min(0.94, (if s.bandM == "Glass" then P else bandZ - 0.08) - R)
 	for i = i0, i1 do
 		local a, b = ox(i)
-		for _, at in s.mulls do
-			add({ n = "Mullion", x = a + (b - a) * at, y = gy, z = R + 0.47, w = if #s.mulls > 1 then 0.3 else 0.4, h = gh, d = 0.94, c = s.frame, m = frameM })
+		local from = j0
+		for j = j0, j1 do
+			local l, r = Facades.opening(f, i, j)
+			if j < j1 then
+				local l2, r2 = Facades.opening(f, i, j + 1)
+				if l2 == l and r2 == r then
+					continue
+				end
+			end
+			local ya = if from == j0 then gy0 else from * cv
+			local yb = if j == j1 then gy1 else (j + 1) * cv
+			if l and r then
+				for _, at in s.mulls do
+					add({ n = "Mullion", x = l + (r - l) * at, y = (ya + yb) / 2, z = R + md / 2, w = if #s.mulls > 1 then 0.3 else 0.4, h = yb - ya, d = md, c = s.frame, m = frameM })
+				end
+			end
+			for _, side in { { a, l or b, 1 }, { r or b, if l then b else a, -1 } } do
+				local sa, sb = side[1] :: number, side[2] :: number
+				if sb - sa > 0.05 then
+					local top = if j == j1 then y1 else yb
+					local foot = if from == j0 then y0 else ya
+					add({ n = "Nook", x = (sa + sb) / 2, y = (foot + top) / 2, z = pierZ / 2, w = sb - sa, h = top - foot, d = pierZ, c = f.wall, m = wallM, k = 1 })
+					if l then
+						add({ n = "Frame", x = if side[3] == 1 then sb + RIM / 2 else sa - RIM / 2, y = (ya + yb) / 2, z = R + FRAME / 2, w = RIM, h = yb - ya, d = FRAME, c = s.frame, m = frameM })
+					end
+				end
+			end
+			from = j + 1
 		end
 	end
 	for j = j0, j1 do
@@ -667,6 +811,13 @@ function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece 
 				add({ n = "RoomFloor", x = (a + b) / 2, y = lo - 0.15 + SKIN / 2, z = LZ, w = ow, h = 0.3 + SKIN, d = LD, c = fl, lit = if lit then FLOOR_LIT[lit == Facades.WARM] else nil, on = on })
 				add({ n = "RoomLamp", x = (a + b) / 2, y = hi - SKIN - 0.06, z = R * 0.45, w = ow * 0.42, h = 0.12, d = R * 0.32, c = LAMP, lit = lit, on = on })
 			end
+			-- (What hangs in it fits what's left of it beside another wall.)
+			local wa, wb = Facades.opening(f, i, j)
+			if not wa or not wb then
+				continue
+			end
+			local a, b = wa :: number, wb :: number
+			local ow = b - a
 			if k < s.blinds then
 				-- Blinds part-way down.
 				local down = 0.25 + 0.75 * hash(f.seed + i * 5, j * 3 + 1)
@@ -823,7 +974,10 @@ function Facades.sills(f: Face, ci: number, cj: number, winter: boolean?): { Pie
 			if j < (f.first or 0) then
 				continue
 			end
-			local a, b = -f.w / 2 + (i + f.style.l) * f.cu, -f.w / 2 + (i + f.style.r) * f.cu
+			local a, b = Facades.opening(f, i, j)
+			if not a or not b or b - a < f.cu * (f.style.r - f.style.l) - 0.1 then
+				continue
+			end
 			local lo = (j + f.style.b) * f.cv
 			local h = hash(f.seed * 13 + i * 31, j * 19 + 5)
 			local h2 = hash(f.seed * 7 + j * 3, i * 41 + 11)
