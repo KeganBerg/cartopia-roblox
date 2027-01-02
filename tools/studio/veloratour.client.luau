@@ -63,9 +63,11 @@ local NAMES = {}
 for i, v in VIEWS do
 	NAMES[i] = v[1]
 end
-local NIGHT = { up1 = true, skyline = true, sky = true, tower = true, street = true, glass = true, brick = true, deco = true, topmarket = true, drivedown = true, driveold = true, drivemarket = true, drivefin = true, walkdown = true, signal = true, signalold = true }
+-- (By day: a whole round of every view took longer than a turn in Studio. Add names to look at more.)
+local DAY = { street = true, tower = true, sky = true, deco = true, drivemarket = true, up1 = true, up2 = true, up3 = true, upclassic = true, corner1 = true, corner2 = true, corner3 = true, corner4 = true, skyline = true }
+local NIGHT = { up1 = true, skyline = true, sky = true, tower = true, street = true, drivedown = true, driveold = true, drivemarket = true, drivefin = true, walkdown = true, signal = true, signalold = true }
 local WET = { signal = true, signalold = true, drivemarket = true, drivefin = true, driveold = true, walkdown = true }
-local DUSK = { drivedown = true, driveold = true, walkdown = true, street = true }
+local DUSK = { drivedown = true, street = true }
 
 local seeing: CFrame? = nil
 local function hold()
@@ -115,6 +117,9 @@ task.spawn(function()
 		TownWeather.pin(if hour[1] == "wet" then "clearing" else "clear")
 		task.wait(3)
 		for _, v in VIEWS do
+			if hour[1] == "day" and not DAY[v[1]] then
+				continue
+			end
 			if hour[1] == "night" and not NIGHT[v[1]] then
 				continue
 			end
@@ -153,6 +158,20 @@ task.spawn(function()
 			end
 		end
 		local root = player.Character.HumanoidRootPart
+		-- (Nobody else's car in the picture.)
+		local traffic = workspace:FindFirstChild("RoadTraffic", true)
+		if traffic then
+			for _, p in traffic:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Transparency = 1
+				end
+			end
+			traffic.DescendantAdded:Connect(function(p)
+				if p:IsA("BasePart") then
+					p.Transparency = 1
+				end
+			end)
+		end
 		for k = 0, 4 do
 			local at = Vector3.new(-5900 - 14.3 * k, 21, -9041 + 15.3 * k)
 			local way = CFrame.lookAt(at, at + Vector3.new(-68, 0, 73))

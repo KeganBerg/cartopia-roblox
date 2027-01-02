@@ -6,7 +6,7 @@ tools/studio/veloratour's script.
   python tools/studio/velorabuild.py <copy>      (the copy must be under the temp folder)
   rojo build <copy> -o "<copy>/TEST BUILD velora (Claude).rbxl"
 
-It runs by itself after Play (about 15 minutes). It prints FAKECHECK: play the place only when it says
+It runs by itself after Play (about 11 minutes). It prints FAKECHECK: play the place only when it says
 real=0. Never publish what it builds."""
 import json, pathlib, runpy, sys
 
