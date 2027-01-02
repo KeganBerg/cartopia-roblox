@@ -459,6 +459,76 @@ function track() {
   return o
 }
 
+// Adds what `make` draws into a fresh shape to `o`, turned (x, y, z) and then moved to `at`.
+function within(o, at, [x, y, z], make) {
+  const s = new Shape(), k = o.pos.length / 3
+  make(s)
+  for (let i = 0; i < s.pos.length; i += 3) { o.pos.push(...add(turn(s.pos.slice(i, i + 3), x, y, z), at)); o.nrm.push(...turn(s.nrm.slice(i, i + 3), x, y, z)) }
+  o.idx.push(...s.idx.map((i) => i + k))
+}
+// (A lathe's rings along x, the first at the -x end: y up turned to lie along +x.)
+const ALONG = [0, 0, -Math.PI / 2]
+const drumOf = (r, a, b, e = 0.08) => [[0.001, a], [r - e, a, 1], [r, a + e], [r, b - e], [r - e, b, 1], [0.001, b]]
+// One of the old pumps in the sewer's lift room, 9.6 long, its front to -z: the painted castings
+// (a snail-shell casing with its outlet going up, a finned motor), or its iron (bed, shaft, bolted
+// flanges, bearing).
+function pump(iron) {
+  const o = new Shape(), y = 2.7, X = -2.5
+  const ringBolts = (at, r, turned) => { for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * Math.PI * 2; within(o, at, turned, (s) => s.box([Math.cos(a) * r, 0, Math.sin(a) * r], [0.2, 0.52, 0.2], [0, a, 0])) } }
+  if (!iron) {
+    within(o, [X, y, 0], ALONG, (s) => lathe(s, [[0.9, -1.5, 1], [0.9, -0.95, 1], [1.5, -0.88], [2.05, -0.62], [2.2, -0.2], [2.2, 0.2], [2.05, 0.62], [1.5, 0.88], [0.6, 0.95, 1], [0.6, 1.3, 1], [0.001, 1.3]], 24))
+    // (The outlet, leaving the casing at its back edge and going up.)
+    within(o, [X, y, 1.35], [0, 0, 0], (s) => lathe(s, [[0.84, 0], [0.8, 1.6], [0.74, 2.5, 1], [0.74, 2.9]], 18))
+    // The motor: a round body with cooling ribs along it, a cowl on its end, a box for its cables.
+    within(o, [2.3, y, 0], ALONG, (s) => lathe(s, [[0.001, -2.1], [0.9, -2.1, 1], [1.3, -1.85], [1.32, 1.5, 1], [1.56, 1.5, 1], [1.56, 2.2], [1.35, 2.4, 1], [0.001, 2.4]], 22))
+    for (let k = 0; k < 20; k++) { const a = (k / 20) * Math.PI * 2; o.box([2.13, y + Math.cos(a) * 1.4, Math.sin(a) * 1.4], [3.1, 0.34, 0.1], [a, 0, 0]) }
+    o.box([1.8, y + 1.75, 0], [1.3, 0.75, 1.1]); o.box([1.8, y + 2.17, 0], [1.42, 0.12, 1.22])
+    return o
+  }
+  // The bed: two rails on a slab, and the feet.
+  o.box([0, 0.3, 0], [9.6, 0.6, 3.9]); for (const s of [-1, 1]) o.box([0, 0.75, s * 1.3], [9.2, 0.34, 0.5])
+  for (const x of [1.0, 3.4]) for (const s of [-1, 1]) { o.box([x, 1.25, s * 1.05], [0.7, 0.9, 0.55]); o.box([x, 0.98, s * 1.5], [0.28, 0.2, 0.28]) }
+  o.box([X, 0.9, 0], [1.3, 0.9, 2.2])
+  // The shaft, its coupling and the bearing between.
+  within(o, [-0.9, y, 0], ALONG, (s) => lathe(s, drumOf(0.24, -0.6, 1.3), 10))
+  within(o, [-0.15, y, 0], ALONG, (s) => lathe(s, [[0.3, -0.34, 1], [0.66, -0.34, 1], [0.66, -0.05, 1], [0.5, -0.05, 1], [0.5, 0.05, 1], [0.66, 0.05, 1], [0.66, 0.34, 1], [0.3, 0.34]], 16))
+  // Flanges: where the water comes in (its end), and on the outlet's top; the casing's own belt.
+  within(o, [X - 1.55, y, 0], ALONG, (s) => lathe(s, drumOf(1.3, -0.2, 0.2), 20)); ringBolts([X - 1.55, y, 0], 1.1, ALONG)
+  within(o, [X, y + 2.85, 1.35], [0, 0, 0], (s) => lathe(s, drumOf(1.15, -0.2, 0.2), 20)); ringBolts([X, y + 2.85, 1.35], 0.96, [0, 0, 0])
+  within(o, [X, y, 0], ALONG, (s) => lathe(s, [[2.1, -0.14, 1], [2.36, -0.14, 1], [2.36, 0.14, 1], [2.1, 0.14]], 24))
+  // The guard's ribs on the motor's cowl.
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI; within(o, [4.72, y, 0], [a, 0, 0], (s) => s.box([0, 0, 0], [0.08, 2.5, 0.12])) }
+  return o
+}
+// The pump men's workbench, 8 long and 2.8 deep, its front to -z: its timber (a top of thick
+// planks, legs, a shelf, a back board), or the iron on it (a vice, spanners hung up in order of
+// size, a hammer, an oil can).
+function bench(iron) {
+  const o = new Shape(), rnd = random(44)
+  if (!iron) {
+    for (let k = 0; k < 4; k++) o.box([(rnd() - 0.5) * 0.12, 3.2, -1.05 + k * 0.7], [8, 0.34, 0.66], [0, 0, 0], 0.05, rnd)
+    for (const x of [-3.5, 3.5]) { for (const z of [-1, 1]) o.box([x, 1.52, z], [0.5, 3.04, 0.5]); o.box([x, 0.9, 0], [0.36, 0.36, 1.6]) }
+    o.box([0, 2.75, -1.05], [6.6, 0.5, 0.2]); for (let k = 0; k < 3; k++) o.box([0, 1.16, -0.7 + k * 0.7], [7.3, 0.16, 0.62], [0, 0, 0], 0.04, rnd)
+    for (let k = 0; k < 4; k++) o.box([0, 3.75 + k * 0.72, 1.3], [7.9, 0.68, 0.16], [0, 0, 0], 0.05, rnd)
+    for (const x of [-3.4, 0, 3.4]) o.box([x, 4.85, 1.42], [0.34, 3, 0.14])
+    return o
+  }
+  // The vice: a foot, a fixed jaw, a sliding one on its screw, the bar.
+  const V = [-2.7, 3.37, -0.75]
+  o.box(add(V, [0, 0.14, 0.1]), [0.9, 0.28, 1]); o.box(add(V, [0, 0.55, 0.3]), [0.6, 0.6, 0.5]); o.box(add(V, [0, 0.95, 0.24]), [1, 0.3, 0.42]); o.box(add(V, [0, 0.6, -0.42]), [0.56, 0.7, 0.34]); o.box(add(V, [0, 0.95, -0.36]), [1, 0.3, 0.3])
+  within(o, add(V, [0, 0.56, -1.05]), [Math.PI / 2, 0, 0], (s) => lathe(s, drumOf(0.11, -0.2, 0.9, 0.02), 8)); within(o, add(V, [0, 0.56, -1.12]), ALONG, (s) => lathe(s, drumOf(0.05, -0.5, 0.5, 0.01), 6))
+  // Spanners on the board.
+  for (let k = 0; k < 6; k++) {
+    const x = -0.9 + k * 0.62, L = 1.75 - k * 0.19, w = 0.2 - k * 0.014, z = 1.17
+    o.box([x, 5.68 - L / 2, z], [w, L, 0.08])
+    for (const e of [0, -L]) { o.box([x - w * 0.95, 5.68 + e + (e ? -0.14 : 0.14), z], [w * 0.75, w * 2.1, 0.1], [0, 0, 0.25]); o.box([x + w * 0.95, 5.68 + e + (e ? -0.14 : 0.14), z], [w * 0.75, w * 2.1, 0.1], [0, 0, -0.25]); o.box([x, 5.68 + e, z], [w * 2.3, w, 0.1]) }
+  }
+  // The hammer and the oil can.
+  o.box([0.5, 3.52, -0.55], [0.95, 0.3, 0.32], [0, 0.5, 0]); within(o, [0.95, 3.5, 0.15], [Math.PI / 2, 0.5, 0], (s) => lathe(s, drumOf(0.08, -0.85, 0.75, 0.02), 7))
+  within(o, [2.5, 3.37, -0.2], [0, 0, 0], (s) => lathe(s, [[0.5, 0, 1], [0.5, 0.5], [0.34, 0.72], [0.12, 0.9, 1], [0.12, 1.02], [0.04, 1.02]], 14)); within(o, [2.5, 4.35, -0.2], [-0.9, 0.5, 0], (s) => lathe(s, [[0.06, 0], [0.025, 0.95]], 6))
+  return o
+}
+
 // The vault's old chest, 7 wide, 5.9 high, 4.5 deep, front to -z: its boards (a barrel lid of
 // staves), and its iron (bands, corner straps, hasp, hinges, rivets and carrying rings).
 function chest(iron) {
@@ -488,7 +558,7 @@ export const SHAPES = {
   cliffA: () => cliff(6), cliffB: () => cliff(17), cliffC: () => cliff(29), icefallA: () => icefall(3), icefallB: () => icefall(22), tongueA: () => icefall(8, true), tongueB: () => icefall(31, true), fish,
   floeA: () => floe(5, false), floeB: () => floe(12, false), floeR: () => floe(9, true), bandA: () => floe(5, false, true), bandB: () => floe(12, false, true), bandR: () => floe(9, true, true),
   cragA: () => crag(4), cragB: () => crag(15), coin: single, hoardA: () => hoard(3, 34), hoardB: () => hoard(16, 24), stackA: () => stack(2, 7), stackB: () => stack(9, 4), dais,
-  gatebars: () => gate(false), gateiron: () => gate(true), gatetrack: track,
+  gatebars: () => gate(false), gateiron: () => gate(true), gatetrack: track, pumpcast: () => pump(false), pumpiron: () => pump(true), benchwood: () => bench(false), benchiron: () => bench(true),
   cracksA: () => cracks(3), cracksB: () => cracks(11), star, halo, ribbonA: () => ribbon(1), ribbonB: () => ribbon(4),
   archring, looseA: () => loose(7), looseB: () => loose(18), rubbleA: () => rubble(5, 13), rubbleB: () => rubble(21, 9),
   chestwood: () => chest(false), chestiron: () => chest(true),

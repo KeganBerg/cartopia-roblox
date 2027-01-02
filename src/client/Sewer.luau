@@ -903,6 +903,63 @@ local function heart(parent: Instance)
 		sculpted(parent, "Tyre", "tyre", Vector3.new(2.7, 0.76, 2.7), spot * CFrame.new(-2.9, 0.38, 0.8), "#1d1d1e", "Rubber")
 		sculpted(parent, "Rubble", "rubbleA", Vector3.new(3.0, 1.2, 2.9), spot * CFrame.new(-1.6, 0.55, -2.4), "#7a5e48", "Brick")
 	end
+	-- The pump men's old machines, dead since the flood (Kegan, 2027-01-01: the room was bare round
+	-- the lift): three pumps against the wall, each with its pipe up to the roof, one down into the
+	-- floor and a gauge board, and the bench they were mended on.
+	local function modelled(name: string, mesh: string, cf: CFrame, colour: string, mat: string)
+		local sh = CaveShapes.SHAPES[mesh]
+		sculpted(parent, name, mesh, Vector3.new(sh.size.x, sh.size.y, sh.size.z), cf * CFrame.new(sh.centre.x, sh.centre.y, sh.centre.z), colour, mat)
+	end
+	for k, deg in { 110, 170, 260 } do
+		-- (Its front, -z, looks into the room.)
+		local spot = base * CFrame.Angles(0, math.rad(deg), 0) * CFrame.new(0, 0, R - 5.2)
+		modelled("Pump", "pumpcast", spot, if k == 2 then "#8a4a32" else "#3f6652", "Metal")
+		modelled("PumpIron", "pumpiron", spot, "#40474a", "Metal")
+		part(parent, "PumpBump", Vector3.new(9.6, 5, 3.9), spot * CFrame.new(0, 2.5, 0), "#40474a", "Metal", nil, true).Transparency = 1
+		local function pipe(x: number, z: number, from: number, to: number, wide: number)
+			part(parent, "PumpPipe", Vector3.new(to - from, wide, wide), spot * CFrame.new(x, (from + to) / 2, z) * flat, "#6b4032", "CorrodedMetal", Enum.PartType.Cylinder)
+		end
+		pipe(-2.5, 1.35, 5.7, H, 1.5)
+		for _, y in { 11, 17 } do
+			sculpted(parent, "Flange", "flange", Vector3.new(0.8, 2.3, 2.3), spot * CFrame.new(-2.5, y, 1.35) * flat, "#5a3328", "Metal")
+		end
+		-- The way in: an elbow at the casing's end and down through the floor.
+		part(parent, "PumpPipe", Vector3.new(1.3, 1.8, 1.8), spot * CFrame.new(-4.75, 2.7, 0), "#6b4032", "CorrodedMetal", Enum.PartType.Cylinder)
+		part(parent, "PumpElbow", Vector3.new(1.84, 1.84, 1.84), spot * CFrame.new(-5.4, 2.7, 0), "#6b4032", "CorrodedMetal", Enum.PartType.Ball)
+		pipe(-5.4, 0, -0.2, 2.7, 1.8)
+		sculpted(parent, "Flange", "flange", Vector3.new(0.5, 2.6, 2.6), spot * CFrame.new(-5.4, 0.3, 0) * flat, "#5a3328", "Metal")
+		-- Its gauges, dropped to nothing, on a board beside the pipe; the pump's number under them.
+		local gauges = spot * CFrame.new(2.2, 7.4, 2.6)
+		part(parent, "GaugeBoard", Vector3.new(4.4, 2.5, 0.24), gauges, "#2c3538", "Metal")
+		for _, x in { -1.7, 1.7 } do
+			part(parent, "GaugePost", Vector3.new(0.26, 6.2, 0.26), spot * CFrame.new(2.2 + x, 3.1, 2.7), "#2f3436", "Metal")
+		end
+		for g = -1, 1 do
+			local dial = gauges * CFrame.new(g * 1.35, 0.35, -0.16)
+			part(parent, "GaugeRim", Vector3.new(0.16, 1.2, 1.2), dial * CFrame.Angles(0, HALF_PI, 0), "#a07a3a", "Metal", Enum.PartType.Cylinder)
+			part(parent, "GaugeFace", Vector3.new(0.18, 1.0, 1.0), dial * CFrame.Angles(0, HALF_PI, 0), "#e4dcc4", "SmoothPlastic", Enum.PartType.Cylinder)
+			part(parent, "GaugeNeedle", Vector3.new(0.07, 0.44, 0.03), dial * CFrame.Angles(0, 0, 2.3) * CFrame.new(0, 0.17, -0.11), "#b0392c", "SmoothPlastic")
+		end
+		local plate = part(parent, "PumpPlate", Vector3.new(2.6, 0.62, 0.08), gauges * CFrame.new(0, -0.78, -0.15), "#3a2a12", "Metal")
+		sign(plate, `PUMP {k}`, "#ffe2a0", Enum.NormalId.Front)
+	end
+	do
+		local spot = base * CFrame.Angles(0, math.rad(200), 0) * CFrame.new(0, 0, R - 4.6)
+		modelled("Bench", "benchwood", spot, "#7a5636", "WoodPlanks")
+		modelled("BenchIron", "benchiron", spot, "#555d61", "Metal")
+		part(parent, "BenchBump", Vector3.new(8, 3.4, 2.8), spot * CFrame.new(0, 1.7, 0), "#7a5636", "Wood", nil, true).Transparency = 1
+		-- On its shelf: a red toolbox, and a coil of hose.
+		local box = spot * CFrame.new(-1.9, 1.24, -0.1)
+		part(parent, "Toolbox", Vector3.new(2, 0.8, 1.0), box * CFrame.new(0, 0.4, 0), "#a5382c", "Metal")
+		part(parent, "ToolboxLid", Vector3.new(2.08, 0.2, 1.08), box * CFrame.new(0, 0.88, 0), "#8a2c22", "Metal")
+		part(parent, "ToolboxHandle", Vector3.new(0.9, 0.1, 0.14), box * CFrame.new(0, 1.16, 0), "#2f3436", "Metal")
+		for _, x in { -0.4, 0.4 } do
+			part(parent, "ToolboxHandle", Vector3.new(0.1, 0.2, 0.14), box * CFrame.new(x, 1.06, 0), "#2f3436", "Metal")
+		end
+		for h = 0, 2 do
+			sculpted(parent, "Hose", "halo", Vector3.new(1.9 - h * 0.1, 1.9 - h * 0.1, 0.36), spot * CFrame.new(1.7 + h * 0.06, 1.4 + h * 0.28, 0) * CFrame.Angles(HALF_PI, 0, 0), "#2b3a30", "Rubber")
+		end
+	end
 	-- Fill over the doorway's arch (the door is a tunnel's height; the room is taller).
 	local door = base * CFrame.new(0, 0, R + 0.6)
 	part(parent, "OverDoor", Vector3.new(16, H - Layout.CROWN + 1.6, 1.2), door * CFrame.new(0, (Layout.CROWN + H + 1.6) / 2, 0), "#6e5a48", "Brick", nil, true).CanQuery = true
