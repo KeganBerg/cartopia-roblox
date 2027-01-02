@@ -1047,7 +1047,7 @@ local function build(): { Quest }
 		local g = Sewer.GRATE
 		local deep = { Sewer.FLOOR - 4, Sewer.FLOOR + 14 }
 		local steps = {
-			{ x = g.x, y = g.y, z = g.z, band = { g.y - 4, g.y + 30 }, text = "A rusty drain in the square, squeaking and dripping. Climb down: three old valves hold the water back somewhere below." },
+			{ x = g.x, y = g.y, z = g.z, band = { g.y - 4, g.y + 30 }, text = "A rusty drain in the square, squeaking and dripping. Climb down: three old valves hold the water back somewhere below. Find each wheel and hold it till it gives." },
 		}
 		local names = { "I", "II", "III" }
 		local after = {
@@ -1056,7 +1056,7 @@ local function build(): { Quest }
 			"Valve III! Joe's Cistern drains. Take the lift in the maze's heart down to face Rat Joe.",
 		}
 		for k, v in Sewer.valves() do
-			table.insert(steps, { x = v.x, y = v.y, z = v.z, band = deep, text = after[k], valve = names[k] })
+			table.insert(steps, { x = v.x, y = v.y, z = v.z, band = deep, text = after[k], valve = names[k], needs = Sewer.valveKey(k) })
 		end
 		local vault = Sewer.VAULT
 		table.insert(steps, { x = vault.x, y = vault.y, z = vault.z, band = { vault.y - 4, vault.y + 20 }, text = "Rat Joe's vault! Gold everywhere, but not his real treasure. By Gus's stool, a note: 'I tore my log up and hid eight pages round the maze. Find them all before Joe comes back.'" })
