@@ -861,7 +861,8 @@ local function heart(parent: Instance)
 	end
 	-- A blind brick arch in each bay between the ribs (not over the door; deep, as the round wall
 	-- comes in 1.3 studs by its feet).
-	for k = 0, 10 do
+	-- (Not the one beside the door: its foot stood in the doorway, Studio check 2027-01-02.)
+	for k = 1, 10 do
 		local a = math.rad(20 + k * 30)
 		local wall = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, R - 0.1)
 		sculpted(parent, "WallArch", "archring", Vector3.new(22.4, 11.1, 3.0), wall * CFrame.new(0, 6.5 + 5.6, -0.6), "#8a7058", "Brick")
