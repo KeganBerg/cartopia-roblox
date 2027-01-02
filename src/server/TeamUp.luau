@@ -3,16 +3,14 @@
 -- for, the showdown's race at the Cartopia Raceway ten times a second, and each player's "Squad" and
 -- "Showdown" attributes, which their game draws (client/Squads, client/Showdown).
 
-local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Ev = require(Shared:WaitForChild("HubEvents")) :: any
-local Raceway = require(Shared:WaitForChild("Raceway")) :: any
-local HubRace = require(script.Parent.HubRace) :: any
-local Showdown = require(script.Parent.Showdown) :: any
-local Squads = require(script.Parent.Squads) :: any
+-- (Also loadable outside Roblox for tests/teamup.luau, which hands start its own players and clock.)
+local roblox: any = (getfenv(1) :: any).game
+local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
+local Ev = (if Shared then require(Shared:WaitForChild("HubEvents")) else (require :: any)("../shared/HubEvents")) :: any
+local Raceway = (if Shared then require(Shared:WaitForChild("Raceway")) else (require :: any)("../shared/Raceway")) :: any
+local HubRace = (if roblox then require((script :: any).Parent.HubRace) else (require :: any)("./HubRace")) :: any
+local Showdown = (if roblox then require((script :: any).Parent.Showdown) else (require :: any)("./Showdown")) :: any
+local Squads = (if roblox then require((script :: any).Parent.Squads) else (require :: any)("./Squads")) :: any
 
 local TeamUp = {}
 
@@ -30,18 +28,41 @@ export type Hooks = {
 	finished: (userId: number, won: boolean) -> (), -- a showdown race counts for their crew
 }
 
-local function put(userId: number, key: string, view: any?)
-	local player = Players:GetPlayerByUserId(userId)
-	if player then
-		player:SetAttribute(key, if view then HttpService:JSONEncode(view) else nil)
-	end
+export type World = {
+	players: any, -- Players
+	clock: () -> number,
+	encode: (view: any) -> any,
+	spawn: (run: () -> ()) -> (),
+}
+local function live(): World
+	local http = roblox:GetService("HttpService")
+	return {
+		players = roblox:GetService("Players"),
+		clock = function(): number
+			return workspace:GetServerTimeNow()
+		end,
+		encode = function(view: any): any
+			return http:JSONEncode(view)
+		end,
+		spawn = function(run: () -> ())
+			task.spawn(run)
+		end,
+	}
 end
 
 local function look(c: any): any
 	return { id = c.id, name = c.name, tag = c.tag, emblem = c.emblem, color = c.color }
 end
 
-function TeamUp.start(remotes: Instance, hooks: Hooks): any
+function TeamUp.start(remotes: any, hooks: Hooks, with: World?): any
+	local world = with or live()
+	local Players, clock = world.players, world.clock
+	local function put(userId: number, key: string, view: any?)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			player:SetAttribute(key, if view then world.encode(view) else nil)
+		end
+	end
 	local route = table.clone(Ev.RACE)
 	route.id, route.name = "showdown", "Crew Showdown"
 	local race = HubRace.new(route, hooks.pitch, Raceway.onGrid)
@@ -49,9 +70,6 @@ function TeamUp.start(remotes: Instance, hooks: Hooks): any
 		return Raceway.FLOOR_Y
 	end)
 
-	local function clock(): number
-		return workspace:GetServerTimeNow()
-	end
 	-- In something of their own: a race, a heist, a derby, a run down the Depths.
 	local function busy(userId: number): boolean
 		local p = Players:GetPlayerByUserId(userId)
@@ -134,7 +152,7 @@ function TeamUp.start(remotes: Instance, hooks: Hooks): any
 		local v, pos = root.AssemblyLinearVelocity, root.Position
 		return pos.X, pos.Z, Vector3.new(v.X, 0, v.Z).Magnitude, p:GetAttribute("Driving") == true
 	end
-	task.spawn(function()
+	world.spawn(function()
 		trial = remotes:WaitForChild("Trial", 60) :: RemoteEvent?
 		if trial then
 			trial.OnServerEvent:Connect(function(player: Player, op: any, i: any, when: any)
