@@ -132,7 +132,7 @@ function Grand.lampModel(model: Instance)
 					if p:IsA("MeshPart") and math.min(s.X, s.Y, s.Z) < 0.15 and math.max(s.X, s.Y, s.Z) < 1 then
 						break -- (A traffic light's lens, a small dial.)
 					end
-					local hex = if area > 6 then "#b98d50" else "#ffc873"
+					local hex = if area > 6 then "#b27f3c" else "#ffb454"
 					p.Color = Color3.fromHex("#f0ede4"):Lerp(Color3.fromHex(hex), 0.3)
 					p.Material = Enum.Material.SmoothPlastic
 					p:SetAttribute("Night", hex)

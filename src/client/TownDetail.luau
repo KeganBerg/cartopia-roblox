@@ -223,7 +223,7 @@ function TownDetail.start()
 			if not l then
 				local new = Instance.new("PointLight")
 				new.Name = "LanternLight"
-				new.Color = Color3.fromHex("#ffc873")
+				new.Color = Color3.fromHex("#ffbe66")
 				new.Range = 11
 				new.Shadows = false
 				new.Brightness = 0

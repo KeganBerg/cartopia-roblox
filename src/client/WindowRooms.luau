@@ -303,6 +303,9 @@ local function find(pane: BasePart): Found | false
 end
 
 local function resolve(pane: BasePart): Found | false
+	if not isBlock(pane) then
+		return false -- (An arched top or a round window: a square room would show outside it.)
+	end
 	local k = idOf(pane)
 	local f = found[k]
 	if f == nil or (type(f) == "number" and os.clock() - f > RETRY) then

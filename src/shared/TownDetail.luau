@@ -523,6 +523,21 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		if w < 1.1 or h < 1.1 or (plain and f.wall.m == "SmoothPlastic") then
 			continue
 		end
+		-- (Mostly behind something bigger standing out from the wall, a porch's gable say: what shows of
+		-- it is only a corner, and a frame round that looks loose.)
+		local behind = 0
+		for _, b in near(f) do
+			if b ~= p and b ~= f.wall and not b.pane and not b.slope then
+				local q = rectOn(f, b)
+				if q.n1 > r.n1 + 0.5 and q.u1 - q.u0 > w and q.v1 - q.v0 > 1.5 then
+					local over = math.max(0, math.min(q.u1, r.u1) - math.max(q.u0, r.u0)) * math.max(0, math.min(q.v1, r.v1) - math.max(q.v0, r.v0))
+					behind = math.max(behind, over / (w * h))
+				end
+			end
+		end
+		if behind > 0.5 then
+			continue
+		end
 		local trim, stone = trimOf[f.wall], stoneOf[f.wall]
 		local front = r.n1
 		-- What the model already has round and across it. (A lamp on the wall, over part of a side,
@@ -1159,6 +1174,16 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		local function room(y0: number, y1: number, k: number): boolean
 			return free(x - w * k, x + w * k, y0, y1, z - d * k, z + d * k, b, nil, by)
 		end
+		-- (Under it, an awning its top is tucked behind doesn't count.)
+		local below = {}
+		for _, o in by do
+			if not o.slope and o.y1 < b.y0 + 0.1 then
+				table.insert(below, o)
+			end
+		end
+		local function under(y0: number, y1: number, k: number): boolean
+			return free(x - w * k, x + w * k, y0, y1, z - d * k, z + d * k, b, nil, below)
+		end
 		if b.lamp == "ball" then
 			-- A globe: the cup it sits in and a small crown.
 			if w >= 0.75 and free(x - 0.2, x + 0.2, b.y0 - 0.3, b.y0 - 0.05, z - 0.2, z + 0.2, b, nil, by) then
@@ -1181,6 +1206,9 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				piece(b.x0 - 0.12, b.x1 + 0.12, b.y1 - 0.02, b.y1 + 0.1, b.z0 - 0.02, b.z1 + 0.16)
 			end
 			local top = if over then b.y1 - 0.02 else b.y1 + 0.02
+			if under(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
+				piece(b.x0 - 0.09, b.x1 + 0.09, b.y0 - 0.11, b.y0 - 0.01, b.z0 - 0.02, b.z1 + 0.1)
+			end
 			if w >= d then
 				piece(b.x0 - 0.06, b.x0 + 0.06, b.y0 - 0.05, top, b.z0 - 0.04, b.z1 + 0.06)
 				piece(b.x1 - 0.06, b.x1 + 0.06, b.y0 - 0.05, top, b.z0 - 0.04, b.z1 + 0.06)
@@ -1197,9 +1225,9 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				piece(cx - t / 2, cx + t / 2, b.y0 + 0.02, b.y1 - 0.02, cz - t / 2, cz + t / 2)
 			end
 		end
-		if room(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
+		if under(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
 			piece(b.x0 - 0.1, b.x1 + 0.1, b.y0 - 0.1, b.y0 + 0.04, b.z0 - 0.1, b.z1 + 0.1)
-			if room(b.y0 - 0.3, b.y0 - 0.12, 0.2) then
+			if under(b.y0 - 0.3, b.y0 - 0.12, 0.2) then
 				piece(x - w * 0.18, x + w * 0.18, b.y0 - 0.24, b.y0 - 0.1, z - d * 0.18, z + d * 0.18)
 			end
 		end

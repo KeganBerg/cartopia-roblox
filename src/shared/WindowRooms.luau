@@ -408,7 +408,7 @@ end
 
 local WOOD = { "#8a6a4a", "#6e5038", "#a68462" }
 local FABRIC = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#7a5c8e", "#4f6b74" }
-local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84", "#5b8e7d" }
+local ART = { "#e07a5f", "#3d85c6", "#d5e2e8", "#81b29a", "#c06c84", "#5b8e7d" }
 local GOODS = { "#e4572e", "#f3a712", "#29335c", "#669bbc", "#a8c686", "#db5461", "#f0e2a3" }
 local BOOKS = { "#8e3b46", "#2e5266", "#6e8b3d", "#c9a227", "#5d4e6d", "#a44a3f" }
 local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
@@ -592,7 +592,8 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 			if wares and p.street and RD >= 1.1 and p.u1 - p.u0 >= 1.8 and p.v1 - p.v0 >= 1.8 then
 				local deep = math.min(1.5, RD * 0.6)
 				local top = math.max(f + 0.1, p.v0 + 0.06)
-				local l, q = math.max(L, p.u0), math.min(R, p.u1)
+				-- (Clear of the window's frame, and of a door's beside it.)
+				local l, q = math.max(L, p.u0 + 0.2), math.min(R, p.u1 - 0.2)
 				local function put(nm: string, u: number, tw: number, y0: number, y1: number, wc: number, td: number, extra: { [string]: any })
 					extra.pane = i
 					table.insert(out, box(axis, sign, nm, u - tw / 2, u + tw / 2, y0, y1, wc - td / 2, wc + td / 2, extra))
@@ -676,6 +677,11 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 				local function art(cuu: number, m: number, y: number)
 					back("Frame", cuu, 0.9 * m, y, y + 0.65 * m, 0.04, { c = "#3a3230" })
 					back("Art", cuu, 0.78 * m, y + 0.06 * m, y + 0.59 * m, 0.06, { c = pick(ART, hs * 11) })
+					if not low then
+						-- (Hills along the foot of it, so it reads as a picture when the wall behind is lit.)
+						back("Art", cuu - 0.14 * m, 0.5 * m, y + 0.06 * m, y + 0.24 * m, 0.075, { c = "#2f4f4a" })
+						back("Art", cuu + 0.2 * m, 0.38 * m, y + 0.06 * m, y + 0.32 * m, 0.07, { c = "#47706a" })
+					end
 				end
 				local function chair(cuu: number, wc: number, m: number, facing: number)
 					stand("Seat", cuu, 0.5 * m, f + 0.42 * m, f + 0.5 * m, wc, 0.5 * m, { c = cloth, m = "Fabric" })
@@ -789,7 +795,14 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					local board = if what == "whiteboard" then "#e3e7e5" elseif what == "chalkboard" then "#2f4a3a" else "#2b2826"
 					local y0 = f + (if what == "menu" then 1.2 else 0.85) * m
 					back("BoardFrame", cu, 1.7 * m, y0, y0 + 1.0 * m, 0.05, { c = if what == "whiteboard" then METAL else wood, m = if what == "whiteboard" then nil else "Wood" })
-					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board, lit = if what == "menu" then "#d4a85e" else nil })
+					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board })
+					if what == "menu" and not low then
+						-- (Its lines of chalk: the board stays dark when the room's lit.)
+						for i, long in { 0.7, 1.2, 1.0, 1.25 } do
+							local v = y0 + (0.88 - i * 0.185) * m
+							back("Line", cu - (1.3 - long) * 0.5 * m, long * m, v, v + 0.06 * m, 0.085, { c = if i == 1 then "#f0b95a" else "#dfe4e2" })
+						end
+					end
 					if what == "menu" then
 						back("Counter", cu, math.min(sw - 0.1, 1.9 * m), f, f + 0.95 * m, 0.6 * m, { c = wood, m = "Wood" })
 					elseif not low then

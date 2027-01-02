@@ -30,7 +30,8 @@ local NeonTown = require(Shared:WaitForChild("NeonTown")) :: any
 
 local WindowLights = {}
 
-local WARM = { Color3.fromHex("#ffd98a"), Color3.fromHex("#ffe7b3"), Color3.fromHex("#ffc970") }
+-- (Amber, a good way under white: paler ones burnt out to blank sheets, Studio 2027-01-02.)
+local WARM = { Color3.fromHex("#e2ad5c"), Color3.fromHex("#dcb878"), Color3.fromHex("#dc9c48") }
 -- The share of windows lit at night.
 local LIT = 0.5
 -- More of them in the Neon town theme: a small shop could draw none and sit dark.
