@@ -444,21 +444,25 @@ end
 -- A baked icon (IconImages.at: "coin", "bucks", "parts", "fuel", "car", "town", the garage's), size pixels square: vector
 -- art baked into one picture by tools/icons/build.mjs, so it stays smooth and centred at any size.
 -- Until that picture is uploaded, the coin is drawn with frames and the rest are emoji.
-local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟", warp = "🌀", gift = "🎁", wheel = "🎡", chest = "🧰", pass = "⭐", tree = "🎄", cup = "🏆", goldkey = "🔑", tag = "🏷️", ticket = "🎟️", mytown = "🏙️", home = "🏠", fountain = "⛲", skyline = "🌆", pals = "👋", bookmark = "📖", stall = "🌭" }
+local EMOJI = { bucks = "💎", parts = "⚙️", fuel = "⛽", car = "🚗", town = "🏙️", lock = "🔒", check = "✔", star = "⭐", heart = "❤", flag = "🏁", bolt = "⚡", trophy = "🏆", potion_lucky = "🧪", potion_super = "⚗️", potion_mega = "🔮", potion_miracle = "🌟", warp = "🌀", gift = "🎁", wheel = "🎡", chest = "🧰", pass = "⭐", tree = "🎄", cup = "🏆", goldkey = "🔑", tag = "🏷️", ticket = "🎟️", mytown = "🏙️", home = "🏠", fountain = "⛲", skyline = "🌆", pals = "👋", bookmark = "📖", stall = "🌭", plot = "🏞️", levelup = "⬆️" }
 function Icons.picture(kind: string, parent: Instance, size: number): GuiObject
 	local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 	local at = IconImages.at[kind]
-	if IconImages.sheet ~= 0 and at then
+	-- (The Town Ranks' pictures are a sheet of their own: IconImages.rankAt.)
+	local rankAt = IconImages.rankAt and IconImages.rankAt[kind]
+	local sheet = if rankAt then IconImages.ranks else IconImages.sheet
+	if sheet ~= 0 and (rankAt or at) then
+		local px = if rankAt then IconImages.rankSize else IconImages.size
 		local img = Instance.new("ImageLabel")
 		img.Name = "Icon"
 		img.BackgroundTransparency = 1
 		img.Size = UDim2.fromOffset(size, size)
-		img.ImageRectOffset = at
-		img.ImageRectSize = Vector2.new(IconImages.size, IconImages.size)
+		img.ImageRectOffset = rankAt or at
+		img.ImageRectSize = Vector2.new(px, px)
 		img.ResampleMode = Enum.ResamplerMode.Default
-		Pictures.set(img, "Image", IconImages.sheet)
+		Pictures.set(img, "Image", sheet)
 		-- For the previews (tools/emulate/render.mjs finds the sheet by this).
-		img:SetAttribute("Key", "icons:icons")
+		img:SetAttribute("Key", if rankAt then "icons:ranks" else "icons:icons")
 		img.Parent = parent
 		return img
 	end

@@ -47,6 +47,7 @@
     "src/server/Streaming.luau",
     "src/server/TaxiRank.luau",
     "src/server/ThemePark.luau",
+    "src/server/TownRank.luau",
     "src/server/TownScore.luau",
     "src/server/TownView.luau",
     "src/server/TrialGates.luau",

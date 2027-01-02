@@ -30,7 +30,7 @@ local SUB = Color3.fromHex("#37506a")
 local thumb = Card.thumb
 
 -- One card: white, rounded, outlined; its header's title and count; the car slots' frame.
-local function card(list: Instance, name: string, order: number, title: string, count: string, countColor: Color3): (Frame, TextLabel, Frame)
+local function card(list: Instance, name: string, order: number, title: string, count: string, countColor: Color3, lead: number?): (Frame, TextLabel, Frame)
 	local row = Ui.new("Frame", { Name = name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(16),
 		Ui.stroke(3, Ui.EDGE),
@@ -38,9 +38,10 @@ local function card(list: Instance, name: string, order: number, title: string, 
 	-- Title, then the count right after it, both centred on the header line (buttons go right).
 	-- (A long name steps its size down, 17 at the least, before it loses its end.)
 	local size = Ui.fitSize(title, 24, 216, 17)
+	local x = PAD + 2 + (lead or 0)
 	local tw = math.min(math.ceil(Ui.textWidth(title, size)) + 4, 220)
-	Ui.text({ Name = "Title", Text = title, TextSize = size, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(PAD + 2, PAD + HEAD / 2), Size = UDim2.fromOffset(tw, 32), Parent = row })
-	local countLabel = Ui.text({ Name = "Count", Text = count, Body = true, Weight = "heavy", TextSize = 20, TextColor3 = countColor, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(PAD + 2 + tw + 12, PAD + HEAD / 2), Size = UDim2.fromOffset(90, 32), Parent = row })
+	Ui.text({ Name = "Title", Text = title, TextSize = size, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x, PAD + HEAD / 2), Size = UDim2.fromOffset(tw, 32), Parent = row })
+	local countLabel = Ui.text({ Name = "Count", Text = count, Body = true, Weight = "heavy", TextSize = 20, TextColor3 = countColor, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x + tw + 12, PAD + HEAD / 2), Size = UDim2.fromOffset(90, 32), Parent = row })
 	local lot = Ui.new("Frame", { Name = "Lot", Position = UDim2.fromOffset(PAD, PAD + HEAD + GAP), Size = UDim2.new(1, -PAD * 2, 0, CAR), BackgroundTransparency = 1, Parent = row }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
@@ -149,8 +150,10 @@ function Meet.draw(list: Instance, kit: any, state: any)
 		end
 		for _, d in res.displays do
 			order += 1
-			local name = (if d.here then "🟢 " else "") .. tostring(d.name or "Driver")
-			local row, _, cars = card(list, `Display{d.id}`, order, name, `⭐ {d.level or 1}`, SUB)
+			local name = tostring(d.name or "Driver")
+			local row, _, cars = card(list, `Display{d.id}`, order, name, `⭐ {d.level or 1}`, SUB, HEAD + 10)
+			-- Their face before the name, with the green dot while they're in this server.
+			kit.avatar(row, name, d.id, d.here == true, HEAD, UDim2.fromOffset(PAD, PAD))
 			-- Tapping the driver or their cars opens their card.
 			Ui.new("TextButton", { Name = "Open", Text = "", BackgroundTransparency = 1, ZIndex = 0, Size = UDim2.fromScale(1, 1), Parent = row }).Activated:Connect(function()
 				kit.card(d.id, tostring(d.name or "Driver"), d.town)

@@ -548,7 +548,58 @@ const badgeSheet = await sharp({ create: { width: BADGE_CELL_W * 2, height: BADG
   .toBuffer()
 writeFileSync(join(OUT, 'badges.png'), badgeSheet)
 const badgeEntry = { key: 'badges', name: `badges-${createHash('sha1').update(badgeSheet).digest('hex').slice(0, 8)}`, file: 'badges.png' }
-writeFileSync(join(OUT, 'list.json'), JSON.stringify([entry, dialEntry, badgeEntry], null, 1))
+// Town Ranks (client/Panels/TownRank; the look Kegan approved 2027-01-02): a little town for each rank,
+// Roadside to Metropolis, in colour and in grey for the ones still ahead, and two icons of the
+// page's own: a free plot of land and a shop going up a level. RANK px square each, in one picture.
+const RANK = 196
+const RANK_CELL = 200
+const RANK_COLS = 5
+const INK = '#14233f'
+const TOWN_COLORS = ['#ff8a5c', '#e25555', '#f7b731', '#27ae60', '#2d8cff', '#7a5cff', '#d64fb5']
+// Each building: x, width, height, colour, roof (1 a pitched one, 2 a flat one with a mast).
+const TOWNS = [
+  [[38, 24, 20, 0, 1]],
+  [[16, 24, 20, 1, 1], [44, 34, 26, 0, 0]],
+  [[8, 22, 22, 1, 1], [32, 26, 34, 2, 0], [62, 28, 24, 0, 1]],
+  [[6, 20, 24, 1, 1], [28, 22, 44, 3, 0], [52, 20, 32, 2, 0], [74, 20, 24, 0, 1]],
+  [[5, 18, 30, 1, 0], [24, 20, 52, 3, 0], [46, 18, 38, 4, 0], [65, 14, 26, 2, 1], [80, 16, 34, 0, 0]],
+  [[4, 16, 38, 1, 0], [21, 17, 58, 4, 0], [39, 20, 44, 3, 0], [60, 16, 66, 5, 0], [77, 19, 36, 2, 0]],
+  [[3, 15, 46, 1, 0], [19, 15, 66, 4, 0], [35, 16, 54, 6, 0], [52, 17, 76, 5, 2], [70, 12, 48, 3, 0], [83, 14, 38, 2, 0]],
+  [[2, 14, 54, 1, 0], [17, 14, 74, 4, 2], [32, 15, 62, 6, 0], [48, 16, 84, 5, 2], [65, 14, 68, 3, 0], [80, 16, 50, 2, 0]],
+]
+const townArt = (i, ahead) => {
+  let o = `<ellipse cx="50" cy="92" rx="49" ry="4" fill="${ahead ? '#8ea3bf' : '#4caf50'}" stroke="${INK}" stroke-width="2"/>`
+  for (const [x, w, h, c, roof] of TOWNS[i]) {
+    const y = 92 - h
+    if (roof === 2) o += `<path d="M${x + w / 2} ${y - 9}V${y}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`
+    o += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${ahead ? '#9fb2cb' : TOWN_COLORS[c]}" stroke="${INK}" stroke-width="2.5"/>`
+    if (roof === 1) o += `<path d="M${x - 3} ${y}L${x + w / 2} ${y - 11}L${x + w + 3} ${y}Z" fill="${ahead ? '#8ea3bf' : '#8c3b2e'}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`
+    else o += `<rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="5" rx="1" fill="${ahead ? '#b4c4d8' : '#fff'}" stroke="${INK}" stroke-width="2"/>`
+    const cols = Math.floor((w - 5) / 6), left = (w - cols * 6) / 2 + 1
+    for (let wy = y + 8; wy < 83; wy += 8) for (let k = 0; k < cols; k++) o += `<rect x="${x + left + k * 6}" y="${wy}" width="4" height="4.6" fill="${ahead ? '#c5d2e3' : '#dff1ff'}"/>`
+  }
+  return `<svg viewBox="-3 -5 106 106" width="RANKpx" height="RANKpx">${o}</svg>`
+}
+const RANK_ART = {}
+TOWNS.forEach((_, i) => { RANK_ART[`rank${i}`] = townArt(i, false) })
+TOWNS.forEach((_, i) => { RANK_ART[`rank${i}off`] = townArt(i, true) })
+// A plot of grass with a flag in it.
+RANK_ART.plot = `<svg viewBox="0 -7 60 60" width="RANKpx" height="RANKpx"><path d="M3 24V29L30 44L57 29V24L30 39Z" fill="#9a6336" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M30 10L57 24L30 39L3 24Z" fill="#6ad15a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M30 13.500L50.500 24L30 35.200L9.500 24Z" fill="#83e070"/><path d="M30 25V3" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M31 3L47 8.500L31 14Z" fill="#ff4d4d" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+RANK_ART.levelup = `<svg viewBox="0 0 48 48" width="RANKpx" height="RANKpx"><path d="M24 4L43 23H33V44H15V23H5Z" fill="#57d163" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`
+const rankNames = Object.keys(RANK_ART)
+const rankLayers = []
+for (const [i, name] of rankNames.entries()) {
+  const svg = RANK_ART[name].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll('RANKpx', String(RANK))
+  const png = await sharp(Buffer.from(svg)).resize(RANK, RANK).png().toBuffer()
+  rankLayers.push({ input: png, left: (i % RANK_COLS) * RANK_CELL + 2, top: Math.floor(i / RANK_COLS) * RANK_CELL + 2 })
+}
+const rankSheet = await sharp({ create: { width: RANK_CELL * RANK_COLS, height: RANK_CELL * Math.ceil(rankNames.length / RANK_COLS), channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  .composite(rankLayers)
+  .png({ compressionLevel: 9 })
+  .toBuffer()
+writeFileSync(join(OUT, 'ranks.png'), rankSheet)
+const rankEntry = { key: 'ranks', name: `ranks-${createHash('sha1').update(rankSheet).digest('hex').slice(0, 8)}`, file: 'ranks.png' }
+writeFileSync(join(OUT, 'list.json'), JSON.stringify([entry, dialEntry, badgeEntry, rankEntry], null, 1))
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
 const IMAGES = join(ROOT, 'tools/models/images.json')
@@ -559,6 +610,8 @@ const dialDecal = assets[`icons:${dialEntry.name}`]
 const dialId = dialDecal ? images[dialDecal] ?? dialDecal : 0
 const badgeDecal = assets[`icons:${badgeEntry.name}`]
 const badgeId = badgeDecal ? images[badgeDecal] ?? badgeDecal : 0
+const rankDecal = assets[`icons:${rankEntry.name}`]
+const rankId = rankDecal ? images[rankDecal] ?? rankDecal : 0
 const lines = [
   '--!strict',
   '-- Generated by tools/icons/build.mjs from the web game\'s currency icons (ui/Icon.tsx); do not edit.',
@@ -586,9 +639,16 @@ const lines = [
   '\tbadgeAt = {',
   ...badgeNames.map((n, i) => `\t\t${n} = Vector2.new(${(i % 2) * BADGE_CELL_W + 2}, ${Math.floor(i / 2) * BADGE_CELL_H + 2}),`),
   '\t},',
+  '\t-- Town Ranks (client/Panels/TownRank): rank0 to rank7 and their grey ones, a plot, a shop going up;',
+  '\t-- rankSize pixels square at rankAt[name] (0 until uploaded).',
+  `\tranks = ${rankId},`,
+  `\trankSize = ${RANK},`,
+  '\trankAt = {',
+  ...rankNames.map((n, i) => `\t\t${n} = Vector2.new(${(i % RANK_COLS) * RANK_CELL + 2}, ${Math.floor(i / RANK_COLS) * RANK_CELL + 2}),`),
+  '\t},',
   '\t-- Which of these are the image\'s own id already (tools/models/images.json), so the server',
   '\t-- needn\'t look them up (server/Splash).',
-  `\tbaked = { ${[['sheet', decal], ['dial', dialDecal], ['badges', badgeDecal]].filter(([, d]) => d && images[d]).map(([k]) => `${k} = true`).join(', ')} },`,
+  `\tbaked = { ${[['sheet', decal], ['dial', dialDecal], ['badges', badgeDecal], ['ranks', rankDecal]].filter(([, d]) => d && images[d]).map(([k]) => `${k} = true`).join(', ')} },`,
   '\tat = {',
   ...names.map((n, i) => `\t\t${n} = Vector2.new(${(i % COLS) * CELL + 2}, ${Math.floor(i / COLS) * CELL + 2}),`),
   '\t},',

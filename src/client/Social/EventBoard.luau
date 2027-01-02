@@ -88,7 +88,8 @@ function EventBoard.draw(list: Instance, kit: any, period: string, order: number
 				name = name,
 				userId = r.id,
 				on = r.here == true or mine,
-				line = `{place}   🔥 {Ui.commas(r.value or 0)} pts`,
+				place = place,
+				line = `🔥 {Ui.commas(r.value or 0)} pts`,
 				buttons = buttons,
 				onTap = function()
 					kit.card(r.id, r.name, "")
@@ -117,17 +118,19 @@ function EventBoard.draw(list: Instance, kit: any, period: string, order: number
 				end
 			end
 			-- Their title on the name's line, right after the name.
+			local nameLabel = rowFrame:FindFirstChild("RowName")
+			local nameX = if nameLabel then nameLabel.Position.X.Offset else 80
 			local nameW = math.ceil(Ui.textWidth(name, 21))
 			if type(r.title) == "string" and r.title ~= "" then
 				local tw = math.ceil(Ui.textWidth(string.upper(r.title), 15)) + 22
 				local tk = TrophyPic.parse(r.trophy)
-				local chip = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(80 + nameW + 10, 26), Size = UDim2.fromOffset(tw, 24), BackgroundColor3 = Color3.fromHex((TrophyPic.colors(tk or kind))), ZIndex = 3, Parent = rowFrame }, { Ui.round(), Ui.stroke(2, INK) })
+				local chip = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(nameX + nameW + 10, 26), Size = UDim2.fromOffset(tw, 24), BackgroundColor3 = Color3.fromHex((TrophyPic.colors(tk or kind))), ZIndex = 3, Parent = rowFrame }, { Ui.round(), Ui.stroke(2, INK) })
 				Ui.text({ Text = string.upper(r.title), TextSize = 15, Stroke = 1.5, StrokeColor = INK, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = chip })
 			end
 			-- The name and line give the right side its room.
 			for _, t in rowFrame:GetChildren() do
-				if t:IsA("TextLabel") and t.Position.X.Offset == 80 then
-					t.Size = UDim2.new(1, -80 - right, 0, t.Size.Y.Offset)
+				if t.Name == "RowName" or t.Name == "RowLine" then
+					t.Size = UDim2.new(1, -nameX - right, 0, t.Size.Y.Offset)
 				end
 			end
 		end

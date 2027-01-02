@@ -308,7 +308,7 @@ function Kit.overlay(ctx: any, rays: boolean?, onTap: (() -> ())?): TextButton
 	return o
 end
 
--- The splash card (.lvl / .prize): a white panel with a navy outline, a gold ring inside
+-- The splash card (.lvl / .prize): a white panel with a navy outline, a soft blue ring inside
 -- it and a drop shadow. Centred in the overlay; size it with the returned shadow.
 function Kit.card(overlay: Instance, w: number, h: number, yOffset: number?): (Frame, TextButton)
 	local shadow, face = Ui.shadowed({
@@ -326,7 +326,7 @@ function Kit.card(overlay: Instance, w: number, h: number, yOffset: number?): (F
 		Size = UDim2.new(1, -4, 1, -4),
 		BackgroundTransparency = 1,
 		Parent = face,
-	}, { Ui.corner(22), Ui.stroke(4, Kit.GOLD) })
+	}, { Ui.corner(22), Ui.stroke(4, Ui.EDGE) })
 	Kit.popIn(shadow)
 	return shadow, face
 end

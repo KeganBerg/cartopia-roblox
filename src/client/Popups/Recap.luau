@@ -65,13 +65,13 @@ function Recap.show(ctx: any, r: any, close: () -> ())
 		drop = 0,
 		dark = 0.25,
 		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
+		strokeColor = Ui.LINE,
 		class = "TextButton",
 	})
 	face.Selectable = false
 	Kit.popIn(card)
 	local y = 18
-	Ui.text({ Name = "Eyebrow", Text = "SEASON RECAP", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Color3.fromHex("#8a6d00"), Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 16), Parent = face })
+	Ui.text({ Name = "Eyebrow", Text = "SEASON RECAP", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 16), Parent = face })
 	y += 18
 	Ui.text({ Name = "Title", Text = `{r.icon} {r.name}`, TextSize = 26, TextColor3 = H2, Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -44, 0, 30), Parent = face })
 	y += 30 + 10

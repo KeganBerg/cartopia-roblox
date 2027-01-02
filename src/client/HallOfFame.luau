@@ -238,7 +238,7 @@ function HallOfFame.attach(top: number): Model
 		local aspect = Instance.new("UIAspectRatioConstraint")
 		aspect.Parent = pic
 		local title = label(card, { Name = "Town", Text = "", TextColor3 = Color3.fromHex("#263238"), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.66, 0.46), Position = UDim2.fromScale(0.32, 0.08) })
-		local line = label(card, { Name = "Line", Text = "", TextColor3 = Color3.fromHex("#6d4c41"), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.66, 0.34), Position = UDim2.fromScale(0.32, 0.56) })
+		local line = label(card, { Name = "Line", Text = "", TextColor3 = Color3.fromHex("#1b2a4a"), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.66, 0.34), Position = UDim2.fromScale(0.32, 0.56) })
 		spots[i] = { plinth = plinth, table = turn, at = base * CFrame.new(0, st.h + 1.8, 0), gui = gui, title = title, line = line, pic = pic }
 	end
 
