@@ -25,17 +25,21 @@ return function(test)
 	test("landing: one cleared away sinks out of sight, and is back if it's never taken", function()
 		for _, far in { 4, 40, 90 } do
 			local long = Landing.sinking(far)
-			assert(long > 0.8 and long < 1.5 and Landing.touch("sink", far) == 0 and Landing.at("sink", far, 0) == 0)
+			assert(long > 0.4 and long < 0.75 and Landing.touch("sink", far) == 0 and Landing.at("sink", far, 0) == 0)
 			assert(Landing.at("sink", far, long) == -far and Landing.at("sink", far, long + 1) == -far)
 			assert(Landing.at("sink", far, long + 3) == nil)
 			assert(Landing.paving(far, long / 2) == 0 and Landing.paving(far, long) == 1, "its paving goes with it")
-			-- (Smooth all the way: no more than a little faster or slower from one frame to the next.)
-			local last, pace = 0, 0
+			-- (Up a little, then down; smooth all the way: no more than a little faster or slower from one
+			-- frame to the next.)
+			local last, pace, high = 0, 0, 0
 			for f = 1, math.ceil(long * 60) + 1 do
 				local y = Landing.at("sink", far, f / 60)
-				assert(y <= last and math.abs((last - y) - pace) < far * 0.0025, `{far} jerks at frame {f}`)
+				high = math.max(high, y)
+				assert(math.abs((last - y) - pace) < far * 0.02, `{far} jerks at frame {f}`)
 				last, pace = y, last - y
 			end
+			assert(high > 0.1 and high < 1.2)
+			assert(Landing.under(far) > long / 2 and Landing.under(far) < long)
 		end
 	end)
 	test("landing: smooth, quick, and ends in its place", function()

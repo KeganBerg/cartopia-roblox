@@ -25,7 +25,7 @@ local WITHIN = 3 -- seconds after it that a building's redrawn because of it
 local DUST = "#d6cfbf"
 
 type Look = { x: number, z: number, turn: number, level: number, merged: number, tall: number }
-type One = { model: Model, parts: { BasePart }, rest: { CFrame }, kind: string, far: number, t: number, off: number, down: boolean, puffs: number, lot: { BasePart }, conn: RBXScriptConnection? }
+type One = { model: Model, parts: { BasePart }, rest: { CFrame }, kind: string, far: number, t: number, off: number, down: boolean, shut: boolean, lot: { BasePart }, conn: RBXScriptConnection? }
 local known: { [string]: Look } = {}
 local ones: { One } = {}
 BuildLand._ones = ones
@@ -79,16 +79,17 @@ local function lookOf(m: Model): Look?
 end
 
 -- Dust out from under its four sides, and the thud. `k`: how hard, 0 to 1. `quiet`: only the dust.
-local function touch(m: Model, k: number, quiet: boolean?)
+-- `up`: billowing up off the whole lot instead, where something's just gone under.
+local function touch(m: Model, k: number, quiet: boolean?, up: boolean?)
 	local hit = m.PrimaryPart
 	if not hit then
 		return
 	end
 	local low = Detail.low()
 	local foot = hit.CFrame.Position - Vector3.new(0, hit.Size.Y / 2, 0)
-	local pic = AuraTextures.smokehaze
-	local size = 2.4 + 2.6 * k
-	for i = 0, 3 do
+	local pic = AuraTextures.stormpuff -- (smokehaze's firm edges read as bubbles: Studio, 2027-01-02)
+	local size = (3.6 + 3.6 * k) * (if up then 1.7 else 1)
+	for i = 0, if up then 0 else 3 do
 		local turn = CFrame.Angles(0, i * math.pi / 2, 0)
 		local deep = if i % 2 == 0 then hit.Size.Z else hit.Size.X
 		local wide = if i % 2 == 0 then hit.Size.X else hit.Size.Z
@@ -99,6 +100,10 @@ local function touch(m: Model, k: number, quiet: boolean?)
 		p.Size = Vector3.new(wide * 0.9, 0.2, 0.6)
 		-- (The box is 0.9 of the lot, so this is just inside the lot's edge; the front faces out.)
 		p.CFrame = CFrame.new(foot + Vector3.new(0, 0.7, 0)) * turn * CFrame.new(0, 0, -deep / 2)
+		if up then
+			p.Size = Vector3.new(hit.Size.X * 0.7, 0.2, hit.Size.Z * 0.7)
+			p.CFrame = CFrame.new(foot + Vector3.new(0, 0.4, 0))
+		end
 		local e = Instance.new("ParticleEmitter")
 		if pic and pic.id ~= 0 then
 			Pictures.set(e, "Texture", pic.id)
@@ -108,10 +113,10 @@ local function touch(m: Model, k: number, quiet: boolean?)
 		e.Enabled = false
 		e.ZOffset = 1
 		e.Shape = Enum.ParticleEmitterShape.Box
-		e.EmissionDirection = Enum.NormalId.Front
+		e.EmissionDirection = if up then Enum.NormalId.Top else Enum.NormalId.Front
 		e.Lifetime = NumberRange.new(0.6, 1.1)
-		e.Speed = NumberRange.new(5 + 5 * k, 11 + 9 * k)
-		e.SpreadAngle = Vector2.new(25, 12)
+		e.Speed = if up then NumberRange.new(3, 11) else NumberRange.new(5 + 5 * k, 11 + 9 * k)
+		e.SpreadAngle = if up then Vector2.new(50, 50) else Vector2.new(25, 12)
 		e.Drag = 3.5
 		e.Acceleration = Vector3.new(0, 2.5, 0)
 		e.Rotation = NumberRange.new(0, 360)
@@ -125,12 +130,12 @@ local function touch(m: Model, k: number, quiet: boolean?)
 		})
 		e.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.12, 0.45 - 0.2 * k),
+			NumberSequenceKeypoint.new(if up then 0.06 else 0.12, 0.3 - 0.25 * k),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		e.Parent = p
 		p.Parent = workspace
-		e:Emit(math.ceil(math.clamp(wide / 2.6, 3, 16) * (0.5 + 0.5 * k) * (if low then 0.5 else 1)))
+		e:Emit(math.ceil((if up then math.clamp(wide * deep / 18, 10, 40) else math.clamp(wide / 2.6, 3, 16)) * (0.5 + 0.5 * k) * (if low then 0.5 else 1)))
 		task.delay(1.4, p.Destroy, p)
 	end
 	if quiet then
@@ -196,7 +201,7 @@ local function again()
 end
 
 function BuildLand.begin(m: Model, kind: string, far: number)
-	local o: One = { model = m, parts = {}, rest = {}, kind = kind, far = far, t = 0, off = 0, down = false, puffs = 0, lot = {}, conn = nil }
+	local o: One = { model = m, parts = {}, rest = {}, kind = kind, far = far, t = 0, off = 0, down = false, shut = false, lot = {}, conn = nil }
 	if not alive(m) and not under(m) then
 		for _, d in m:GetDescendants() do
 			add(o, d)
@@ -245,12 +250,12 @@ function BuildLand.step(dt: number)
 		local gone = o.model.Parent == nil
 		if not gone and not o.down and o.t >= Landing.touch(o.kind, o.far) then
 			o.down = true
-			touch(o.model, if o.kind == "drop" then math.clamp(o.far / 9, 0.3, 1) else 0.15)
+			touch(o.model, if o.kind == "drop" then math.clamp(o.far / 9, 0.3, 1) else 0.15, o.kind == "sink")
 		end
-		-- (Sinking, the ground's stirred all the way down.)
-		if not gone and o.kind == "sink" and o.puffs < 3 and o.t >= (o.puffs + 1) * Landing.sinking(o.far) * 0.24 then
-			o.puffs += 1
-			touch(o.model, 0.1, true)
+		-- (Sinking: a puff as it starts down, and a burst and the thud as the last of it goes under.)
+		if not gone and o.kind == "sink" and not o.shut and o.t >= Landing.under(o.far) then
+			o.shut = true
+			touch(o.model, 0.7, false, true)
 		end
 		local off = if gone then nil else Landing.at(o.kind, o.far, o.t)
 		if off then

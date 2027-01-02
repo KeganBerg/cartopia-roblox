@@ -11,6 +11,7 @@ local Emu = require("./roblox")
 local Gui = require("./gui")
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame, Color3 = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3
+local Enum = roblox.Enum
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local out = process.args[2]
 local game = emu.game
@@ -41,7 +42,7 @@ roblox.implementMethod("ParticleEmitter", "Emit", function(e, n)
 		local a, b = math.rad(rnd(-e.SpreadAngle.X, e.SpreadAngle.X)), math.rad(rnd(-e.SpreadAngle.Y, e.SpreadAngle.Y))
 		table.insert(air, {
 			at = (cf * CFrame.new(rnd(-sz.X, sz.X) / 2, rnd(-sz.Y, sz.Y) / 2, rnd(-sz.Z, sz.Z) / 2)).Position,
-			v = (cf * CFrame.Angles(0, a, 0) * CFrame.Angles(b, 0, 0)).LookVector * rnd(e.Speed.Min, e.Speed.Max),
+			v = (if e.EmissionDirection == Enum.NormalId.Top then (cf * CFrame.Angles(a, 0, b)).UpVector else (cf * CFrame.Angles(0, a, 0) * CFrame.Angles(b, 0, 0)).LookVector) * rnd(e.Speed.Min, e.Speed.Max),
 			born = now, life = rnd(e.Lifetime.Min, e.Lifetime.Max), turn = rnd(0, 6.28), size = e.Size, clear = e.Transparency, drag = e.Drag, up = e.Acceleration,
 			colour = "#" .. e.Color.Keypoints[1].Value:ToHex(),
 		})

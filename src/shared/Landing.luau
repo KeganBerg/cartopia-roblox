@@ -38,14 +38,21 @@ function Landing.kind(was: Look?, now: Look): (Kind?, number)
 	return nil, 0
 end
 
--- Seconds it takes to sink: slowly enough to watch it go (half a second read as a jerk: Kegan, 2027-01-02).
+-- Seconds it takes to sink. First a small hop, then down: quick, but easing off at the end (it stopped dead at
+-- its fastest once, which read as a jerk; over a second of it was slow. Kegan, 2027-01-02).
+local HOP = 0.13
 function Landing.sinking(far: number): number
-	return math.clamp(0.8 + far / 80, 0.9, 1.4)
+	return HOP + math.clamp(0.3 + far / 220, 0.36, 0.6)
+end
+
+-- When the last of it goes under, with a burst of dust.
+function Landing.under(far: number): number
+	return HOP + (Landing.sinking(far) - HOP) * 0.72
 end
 
 -- How far its paving has faded as it sinks (0 to 1).
 function Landing.paving(far: number, t: number): number
-	local u = math.clamp((t / Landing.sinking(far) - 0.7) / 0.28, 0, 1)
+	local u = math.clamp((t - Landing.under(far) + 0.04) / (Landing.sinking(far) - Landing.under(far)), 0, 1)
 	return u * u * (3 - 2 * u)
 end
 
@@ -61,9 +68,16 @@ end
 function Landing.at(kind: Kind, far: number, t: number): number?
 	if kind == "sink" then
 		local long = Landing.sinking(far)
-		local u = math.min(t / long, 1)
-		-- (Gently off, and gently to rest as the last of its roof goes under.)
-		return if t > long + GONE then nil else -far * u * u * (3 - 2 * u)
+		if t > long + GONE then
+			return nil
+		end
+		local up = math.min(0.05 * far, 1.1)
+		if t < HOP then
+			local k = t / HOP
+			return up * k * k * (3 - 2 * k)
+		end
+		local u = math.min((t - HOP) / (long - HOP), 1)
+		return up - (far + up) * u * u * (3 - 2 * u)
 	end
 	t -= Landing.LEAD
 	if kind == "grow" then

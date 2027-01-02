@@ -134,7 +134,8 @@ local function puff(f: Feet, at: Vector3, way: Vector3, g: Ground, n: number, si
 		p.Size = Vector3.new(1.2, 0.2, 1.2)
 		p.Parent = workspace
 		local e = Instance.new("ParticleEmitter")
-		local pic = AuraTextures.smokehaze
+		-- (Wispy and soft all round: smokehaze's firm edges read as bubbles in Studio, 2027-01-02.)
+		local pic = AuraTextures.stormpuff
 		if pic and pic.id ~= 0 then
 			Pictures.set(e, "Texture", pic.id)
 		else
@@ -163,9 +164,9 @@ local function puff(f: Feet, at: Vector3, way: Vector3, g: Ground, n: number, si
 	e.SpreadAngle = if round then Vector2.new(180, 15) else Vector2.new(50, 20)
 	e.Color = ColorSequence.new(g.dust.colour)
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.8 * size, 0.2 * size),
-		NumberSequenceKeypoint.new(0.35, 1.7 * size, 0.3 * size),
-		NumberSequenceKeypoint.new(1, 2.7 * size, 0.5 * size),
+		NumberSequenceKeypoint.new(0, 1.2 * size, 0.3 * size),
+		NumberSequenceKeypoint.new(0.35, 2.5 * size, 0.5 * size),
+		NumberSequenceKeypoint.new(1, 4 * size, 0.7 * size),
 	})
 	local clear = math.max(0.1, 1 - 0.95 * math.sqrt(g.dust.k))
 	e.Transparency = NumberSequence.new({
