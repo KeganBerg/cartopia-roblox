@@ -199,6 +199,13 @@ local function litWindows(u: any, frame: CFrame): Model
 	return m
 end
 
+-- The shops furnished now, by where they stand (client/StreetGlow.key): the others down the street only
+-- look lit.
+InteriorsClient.open = {} :: { [string]: boolean }
+local function shopKey(s: Shop): string
+	return `{math.round(s.unit.x)},{math.round(s.unit.z)}`
+end
+
 InteriorsClient._litWindows = litWindows -- (for tools/emulate)
 
 -- The shop you're standing in, if any (its unit), and the door's ring as you step in.
@@ -298,6 +305,7 @@ function InteriorsClient.start()
 					if s.model then
 						FadeIn.out(s.model)
 						s.model = nil
+						InteriorsClient.open[shopKey(s)] = nil
 					end
 					table.remove(open, i)
 				end
@@ -373,6 +381,7 @@ function InteriorsClient.start()
 					if s.model then
 						FadeIn.out(s.model)
 						s.model = nil
+						InteriorsClient.open[shopKey(s)] = nil
 					end
 					table.remove(open, fi)
 				end
@@ -391,6 +400,7 @@ function InteriorsClient.start()
 				-- (In with a short dissolve, its light coming up from dark.)
 				FadeIn.show(m)
 				s.model = m
+				InteriorsClient.open[shopKey(s)] = true
 				table.insert(open, s)
 				made += 1
 			end

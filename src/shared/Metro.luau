@@ -39,6 +39,7 @@ local Facades = shared("Facades")
 local WallArt = shared("WallArt")
 local Crowns = shared("Crowns")
 local StreetKit = shared("StreetKit")
+local StreetLight = shared("StreetLight")
 local CaseBoard = shared("CaseBoard")
 local PropDetail = shared("PropDetail")
 local DistrictKit = shared("DistrictKit")
@@ -2595,7 +2596,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 				local lampId = `lamp|{b.i},{b.j},{side},{k}`
 				if look then
 					if look.kind == "model" then
-						prop("prop:lamp", u, v, curb, toStreet, { knock = lampId })
+						prop("prop:lamp", u, v, curb, toStreet, { knock = lampId, light = StreetLight.lamp(b.district, seed) })
 					end
 					StreetKit.lamp(out, look, u, v, SINK + curb, toStreet, winter, seed * 16 + side * 4 + k, k % 6 == 1)
 					if season == "winter" then
@@ -2628,7 +2629,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 						end
 					end
 				else
-					prop("prop:lamp", u, v, curb, toStreet, { knock = lampId })
+					prop("prop:lamp", u, v, curb, toStreet, { knock = lampId, light = StreetLight.lamp(b.district, seed) })
 					if season == "winter" then
 						Seasonal.wreath(out, u, v, SINK + curb, toStreet, 0.55, 5.6)
 						gives("lamp", side, k, from)
@@ -3302,7 +3303,7 @@ function Metro.props(): { { [string]: any } }
 	local out = {}
 	for _, q in list do
 		local x, z = Metro.toWorld(q.u, q.v)
-		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach, knock = q.knock })
+		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach, knock = q.knock, light = q.light })
 	end
 	return out
 end

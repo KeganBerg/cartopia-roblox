@@ -1,0 +1,335 @@
+--!strict
+-- Fine detail on the buildings of players' towns, near the camera: window frames and bars, sills,
+-- lintels, corner stones, a stone foot, bands and brackets, awning stripes, shutter slats, door
+-- panels, downpipes and roof plant. shared/TownDetail works it out from each building's own pieces;
+-- this reads them, builds the result on this screen only (nothing for the server to keep or send),
+-- and takes it away as the camera moves on or the building is rebuilt, moved or sold.
+--
+-- The bigger pieces (awning stripes, bands, roof plant) go further out, for the town view from above.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Shape = require(Shared:WaitForChild("TownDetail")) :: any
+local Detail = require(script.Parent.Detail)
+
+local TownDetail = {}
+
+-- How far off a building gets everything, and its bigger pieces, in studs as an ordinary camera
+-- (70 degrees) would see it: the town view's narrow lens counts as nearer.
+local NEAR, FAR = 130, 330
+local NEAR_LOW, FAR_LOW = 65, 150
+-- At most this many pieces up at once, nearest buildings first.
+local MOST, MOST_LOW = 4500, 1100
+local KEEP = 1.15 -- kept till this much further out, so nothing flickers on the edge
+local EVERY = 0.4 -- seconds between looks round
+local BUDGET = 0.0015 -- of each frame spent building
+local PLAN = 0.002 -- of each frame spent working out new buildings
+
+local function paneOf(p: Instance): boolean
+	return p:HasTag("Window") or p:HasTag("Curtain") or p:HasTag("SeeGlass")
+end
+
+-- A building's own frame, on the ground under its middle. (Its pivot is its tap box's middle, half
+-- way up.)
+function TownDetail.frame(model: Model): CFrame
+	local hit = model.PrimaryPart
+	return if hit then hit.CFrame * CFrame.new(0, -hit.Size.Y / 2, 0) else model:GetPivot()
+end
+
+-- A building's pieces as boxes in its own frame (shared/TownDetail Box), square to it.
+function TownDetail.read(model: Model): { any }
+	local pivot = TownDetail.frame(model)
+	local out = {}
+	for _, p in model:GetDescendants() do
+		if not p:IsA("BasePart") or p.Name == "Hit" or p.Name == "Lot" or p.Name == "Embers" then
+			continue
+		end
+		local pane = paneOf(p)
+		if p.Transparency > 0.9 then
+			continue
+		end
+		local cf = pivot:ToObjectSpace(p.CFrame)
+		local s = p.Size
+		local X, Y, Z = cf.XVector, cf.YVector, cf.ZVector
+		local ex = (math.abs(X.X) * s.X + math.abs(Y.X) * s.Y + math.abs(Z.X) * s.Z) / 2
+		local ey = (math.abs(X.Y) * s.X + math.abs(Y.Y) * s.Y + math.abs(Z.Y) * s.Z) / 2
+		local ez = (math.abs(X.Z) * s.X + math.abs(Y.Z) * s.Y + math.abs(Z.Z) * s.Z) / 2
+		local at = cf.Position
+		local plain = p:IsA("Part") and (p :: Part).Shape == Enum.PartType.Block
+		-- (Turned in quarters only: each of its axes along one of the building's.)
+		local function along(v: Vector3): boolean
+			return math.max(math.abs(v.X), math.abs(v.Y), math.abs(v.Z)) > 0.999
+		end
+		local square = along(X) and along(Y)
+		local box: any = {
+			x0 = at.X - ex, x1 = at.X + ex, y0 = at.Y - ey, y1 = at.Y + ey, z0 = at.Z - ez, z1 = at.Z + ez,
+			c = string.lower(p.Color:ToHex()), m = p.Material.Name,
+			pane = pane, block = plain and square and p.Transparency < 0.9, vehicle = p:GetAttribute("Vehicle") ~= nil,
+		}
+		if plain and not square and not pane then
+			-- A slab tilted about one level axis: an awning, perhaps.
+			local sizes = { { v = X, s = s.X }, { v = Y, s = s.Y }, { v = Z, s = s.Z } }
+			table.sort(sizes, function(a, b)
+				return a.s < b.s
+			end)
+			local up, a, b = sizes[1], sizes[2], sizes[3]
+			local n = if up.v.Y < 0 then -up.v else up.v
+			local wide, run = if math.abs(a.v.Y) < 0.01 then a else b, if math.abs(a.v.Y) < 0.01 then b else a
+			if n.Y > 0.3 and n.Y < 0.999 and math.abs(wide.v.Y) < 0.01 and (math.abs(n.X) < 0.01 or math.abs(n.Z) < 0.01) then
+				local axis = if math.abs(n.X) > math.abs(n.Z) then "x" else "z"
+				local h = if axis == "x" then n.X else n.Z
+				box.slope = { x = at.X, y = at.Y, z = at.Z, wide = wide.s, run = run.s, thick = up.s, axis = axis, sign = if h > 0 then 1 else -1, tilt = math.acos(math.clamp(n.Y, -1, 1)) }
+			end
+		end
+		table.insert(out, box)
+	end
+	return out
+end
+
+local template = Instance.new("Part")
+template.Anchored = true
+template.CanCollide = false
+template.CanQuery = false
+template.CanTouch = false
+template.CastShadow = false
+template.TopSurface = Enum.SurfaceType.Smooth
+template.BottomSurface = Enum.SurfaceType.Smooth
+
+-- Which way a slope's downhill faces, as a turn about the vertical from +z.
+local function yaw(s: any): number
+	if s.axis == "z" then
+		return if s.sign > 0 then 0 else math.pi
+	end
+	return if s.sign > 0 then math.pi / 2 else -math.pi / 2
+end
+
+function TownDetail.build(p: any, pivot: CFrame): Part
+	local part = template:Clone()
+	local cf = CFrame.new(p.x, p.y, p.z)
+	if p.slope then
+		cf = cf * CFrame.Angles(0, yaw(p.slope), 0) * CFrame.Angles(p.slope.tilt, 0, 0)
+		part.Size = Vector3.new(p.w, p.h, p.d)
+	elseif p.s == "Cyl" then
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(p.h, p.w, p.d)
+		cf = cf * CFrame.Angles(0, 0, math.pi / 2)
+	else
+		part.Size = Vector3.new(p.w, p.h, p.d)
+	end
+	part.CFrame = pivot * cf
+	part.Color = Color3.fromHex(p.c)
+	part.Material = (Enum.Material :: any)[p.m]
+	return part
+end
+
+-- A building's detail as worked out (also for previews, tools/emulate).
+function TownDetail.plan(model: Model, rest: (() -> ())?): { any }
+	local at = model:GetPivot().Position
+	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest)
+end
+
+-- ---- Watching ---------------------------------------------------------------------------------
+
+type Dressed = { cf: CFrame, near: boolean, folder: Model, left: { any }, on: boolean }
+-- plan: nil while it's being worked out.
+type Known = { cf: CFrame, plan: { any }? }
+
+-- (Kept by a number on each model, not the model itself: the emulator's instances aren't the same
+-- table key twice.)
+local ids = 0
+local function idOf(m: Model): number
+	local k = m:GetAttribute("DetailId")
+	if type(k) ~= "number" then
+		ids += 1
+		k = ids
+		m:SetAttribute("DetailId", k)
+	end
+	return k :: number
+end
+
+function TownDetail.start()
+	local home = Instance.new("Folder")
+	home.Name = "TownDetail"
+	home.Parent = workspace
+	local up: { [number]: Dressed } = {}
+	local known: { [number]: Known } = {}
+	local queue: { Dressed } = {}
+	local planning: { { model: Model, known: Known, job: thread? } } = {}
+	local wait = 0
+	local turn = 0 -- when this frame's planning began
+
+	local function drop(id: number)
+		local d = up[id]
+		if d then
+			up[id] = nil
+			d.on = false
+			d.left = {}
+			d.folder:Destroy()
+		end
+	end
+
+	local function look()
+		local cam = workspace.CurrentCamera
+		local towns = workspace:FindFirstChild("Towns")
+		if not cam or not towns then
+			return
+		end
+		local eye = cam.CFrame.Position
+		local lens = math.tan(math.rad(cam.FieldOfView) / 2) / math.tan(math.rad(35))
+		local low = Detail.low()
+		local near, far = if low then NEAR_LOW else NEAR, if low then FAR_LOW else FAR
+		local list = {}
+		local seen: { [number]: boolean } = {}
+		for _, town in towns:GetChildren() do
+			local buildings = town:FindFirstChild("Buildings")
+			if not buildings then
+				continue
+			end
+			for _, m in buildings:GetChildren() do
+				if m:IsA("Model") and m:GetAttribute("Def") and m.PrimaryPart then
+					seen[idOf(m)] = true
+					local d = (m:GetPivot().Position - eye).Magnitude * lens
+					if d < far * KEEP then
+						table.insert(list, { m = m, d = d })
+					end
+				end
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.d < b.d
+		end)
+		local want: { [number]: boolean } = {}
+		local room = if low then MOST_LOW else MOST
+		for _, e in list do
+			local m = e.m :: Model
+			local id = idOf(m)
+			local cf = TownDetail.frame(m)
+			local k: Known? = known[id]
+			if k and k.cf ~= cf then
+				drop(id)
+				k = nil
+			end
+			local have: Dressed? = up[id]
+			local close = e.d < (if have and have.near then near * KEEP else near)
+			if not close and e.d > (if have then far * KEEP else far) then
+				continue
+			end
+			if not k then
+				local fresh: Known = { cf = cf, plan = nil }
+				known[id] = fresh
+				k = fresh
+				table.insert(planning, { model = m, known = fresh })
+			end
+			local plan = (k :: Known).plan
+			if not plan then
+				continue
+			end
+			local function pick(all: boolean): { any }
+				local out = {}
+				for _, p in plan do
+					if all or p.far then
+						table.insert(out, p)
+					end
+				end
+				return out
+			end
+			local pieces = pick(close)
+			if #pieces > room and close then
+				-- (Too many for what's left: its bigger pieces only.)
+				close = false
+				pieces = pick(false)
+			end
+			if #pieces > room then
+				break
+			end
+			room -= #pieces
+			want[id] = true
+			if have and have.near ~= close then
+				drop(id)
+				have = nil
+			end
+			if not have and #pieces > 0 then
+				local f = Instance.new("Model")
+				f.Name = "Detail"
+				local d: Dressed = { cf = cf, near = close, folder = f, left = pieces, on = true }
+				up[id] = d
+				table.insert(queue, d)
+			end
+		end
+		for id in known do
+			local gone = not seen[id]
+			if gone then
+				known[id] = nil
+			end
+			if gone or not want[id] then
+				drop(id)
+			end
+		end
+	end
+
+	-- Nothing until the player's town is in, and a little more (loading comes first).
+	local began, readyAt = os.clock(), nil :: number?
+	RunService.RenderStepped:Connect(function(dt)
+		if not readyAt then
+			local me = Players.LocalPlayer
+			if me and me:GetAttribute("TownReady") ~= true and os.clock() - began < 60 then
+				return
+			end
+			readyAt = os.clock() + 2
+		end
+		if os.clock() < (readyAt :: number) then
+			return
+		end
+		wait -= dt
+		if wait <= 0 then
+			wait = EVERY
+			look()
+		end
+		local start = os.clock()
+		-- New buildings, nearest first, each worked out over as many frames as it takes.
+		while #planning > 0 and os.clock() - start < PLAN do
+			local j = planning[1]
+			local job = j.job or coroutine.create(function()
+				return TownDetail.plan(j.model, function()
+					if os.clock() - turn > PLAN then
+						coroutine.yield(nil)
+					end
+				end)
+			end)
+			j.job = job
+			turn = start
+			local ok, plan = coroutine.resume(job)
+			if not ok or plan then
+				-- (A building taken away half way: nothing for it.)
+				j.known.plan = if ok then plan else {}
+				table.remove(planning, 1)
+				if #planning % 4 == 0 then
+					wait = 0
+				end
+			end
+		end
+		start = os.clock()
+		while #queue > 0 and os.clock() - start < BUDGET do
+			local d = queue[1]
+			-- (Shown whole: a building's detail comes in together.)
+			for _ = 1, 20 do
+				local p = table.remove(d.left)
+				if not p then
+					break
+				end
+				TownDetail.build(p, d.cf).Parent = d.folder
+			end
+			if #d.left == 0 then
+				table.remove(queue, 1)
+				if d.on then
+					d.folder.Parent = home
+				end
+			end
+		end
+	end)
+end
+
+return TownDetail

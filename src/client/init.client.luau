@@ -51,6 +51,9 @@ step("WindowLights")
 -- Rooms behind the windows of buildings players can't enter, near the camera (client/WindowRooms).
 require(script.WindowRooms).start()
 step("WindowRooms")
+-- Window frames, sills, corner stones, awning stripes and the rest on town buildings, near the camera.
+require(script.TownDetail).start()
+step("TownDetail")
 require(script.TownCamera).start()
 step("TownCamera")
 require(script.Remote)
@@ -420,6 +423,7 @@ local LATE = {
 	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"StreetGlow", -- the city streets' lamplight, lit shops and traffic lights on past the nearest few
 	"FogLight", -- the warm fog lying under the street lamps at night
 	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees

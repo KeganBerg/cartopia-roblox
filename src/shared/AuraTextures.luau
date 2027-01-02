@@ -132,6 +132,7 @@ return {
 	lavaplates = { id = 126256818771221 },
 	lavastream = { id = 104876110274876 },
 	lavalake = { id = 137792400316572 },
+	ashflake = { id = 124386271300798 },
 	softshade = { id = 86041250604668 },
 	gridslot = { id = 116773026126656 },
 	gridslotr = { id = 122143407106539 },
