@@ -19,11 +19,11 @@ local AvatarMotion = {}
 AvatarMotion.ON = true -- the off switch
 
 local NEAR, NEAR_LOW = 110, 55 -- studs from the camera
-local JOINTS = { "Root", "Waist", "Neck", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow" }
+local JOINTS = { "Root", "Waist", "Neck", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow", "LeftWrist", "RightWrist" }
 
 type Joint = { name: string, it: any, base: CFrame, put: CFrame? }
 type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3, feet: Footsteps.Feet?,
-	idle: Idle.State, legs: Idle.Body, own: { [string]: boolean }, looked: number, free: boolean, cold: boolean }
+	idle: Idle.State, legs: Idle.Body, own: { [string]: boolean }, bow: number, bowSide: number, looked: number, free: boolean, cold: boolean }
 
 local sets: { [Player]: Set } = {}
 
@@ -110,7 +110,7 @@ local function meet(character: Model): Set?
 		character = character, humanoid = humanoid, root = root, joints = joints,
 		body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin },
 		state = Feel.new(), at = root.Position, feet = Footsteps.new(character),
-		idle = Idle.new(math.random(1, 9000)), legs = legs(character, thigh, shin), own = standing(character),
+		idle = Idle.new(math.random(1, 9000)), legs = legs(character, thigh, shin), own = standing(character), bow = 0, bowSide = 1,
 		looked = 0, free = false, cold = false,
 	}
 end
@@ -163,7 +163,10 @@ function AvatarMotion.hug(character: Model): { [string]: CFrame }
 			local long = ArmReach.long(b.arm)
 			local at = Vector3.new(-e * across * 0.9, b.sAt.Y - long * (if e > 0 then 0.36 else 0.52), -deep - b.hand.Size.Z * (if e > 0 then 0.8 else 0.45))
 			local name = if e < 0 then "Left" else "Right"
-			to[name .. "Shoulder"], to[name .. "Elbow"] = ArmReach.solve(b.arm, at - b.sAt)
+			local up, fore = ArmReach.solve(b.arm, at - b.sAt)
+			-- (Palms on the arms and fingers round them: left as they came, they read as two hands held up crossed.)
+			local twist, wrist = ArmReach.flat(up * fore, e, Vector3.new(-e * 0.72, 0.12, 0.68), Vector3.new(e * 0.55, 0, 0.83))
+			to[name .. "Shoulder"], to[name .. "Elbow"], to[name .. "Wrist"] = up, fore * twist, wrist
 		end
 	end
 	return to
@@ -214,6 +217,7 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 		table.insert(owns, { to = AvatarMotion.hug(s.character), share = hug })
 	end
 	-- (Their hand, on what they're opening.)
+	local bent = 0
 	if reaching then
 		local right, left = Reach.bones(s.character, 1), Reach.bones(s.character, -1)
 		if on and right and left and not p:GetAttribute("FishingNow") then
@@ -221,13 +225,19 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 				return if e < 0 then left.sAt else right.sAt
 			end, right.arm, s.character:FindFirstChild("HubTreat") ~= nil, if own then nil else p)
 			if w then
-				local up, fore = ArmReach.solve((if side < 0 then left else right).arm, goal)
+				local arm = (if side < 0 then left else right).arm
+				s.bow, s.bowSide = ArmReach.bow(s.bow, arm, goal, dt), side
+				bent = s.bow * w
+				local up, fore = ArmReach.solve(arm, goal)
 				local name = if side < 0 then "Left" else "Right"
 				table.insert(owns, { to = { [name .. "Shoulder"] = up, [name .. "Elbow"] = fore }, share = w })
 			end
 		else
 			Reach.drop(p)
 		end
+	end
+	if bent == 0 then
+		s.bow = 0
 	end
 	local idle = s.idle.on > 0
 	if not on or (#owns == 0 and (not seen or (not idle and Feel.still(s.state)))) then
@@ -239,6 +249,11 @@ local function stepOne(p: Player, s: Set, dt: number, seen: boolean, away: numbe
 		for name, cf in Idle.adds(s.idle, s.legs) do
 			adds[name] = if adds[name] then adds[name] * cf else cf
 		end
+	end
+	if bent > 0.005 then
+		local waist, neck = ArmReach.bent(bent, s.bowSide)
+		adds.Waist = if adds.Waist then adds.Waist * waist else waist
+		adds.Neck = if adds.Neck then adds.Neck * neck else neck
 	end
 	lay(s.joints, adds, owns)
 end

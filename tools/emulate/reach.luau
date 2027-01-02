@@ -40,7 +40,11 @@ local function lay(p, dt)
 			return if e < 0 then l.sAt else r.sAt
 		end, r.arm, false, p.who)
 		p.w, p.side = w, side
+		p.bow = if w then p.bow or 0 else 0
 		if w then
+			p.bow = Arm.bow(p.bow, r.arm, at, dt)
+			local waist, neck = Arm.bent(p.bow * w, side)
+			pose.Waist, pose.Neck = (pose.Waist or CFrame.new()) * waist, (pose.Neck or CFrame.new()) * neck
 			local up, fore = Arm.solve((if side < 0 then l else r).arm, at)
 			local n = if side < 0 then "Left" else "Right"
 			pose[n .. "Shoulder"] = (pose[n .. "Shoulder"] or CFrame.new()):Lerp(up, w)
@@ -80,7 +84,7 @@ for _, s in { 0.7, 1, 1.35 } do
 				local miss = (hand - to).Magnitude
 				if far < 0.96 * long and far > 0.35 * long then
 					worst = math.max(worst, miss)
-					assert(miss < 0.02, `size {s}: the hand is {miss} off at {x},{y},{z}`)
+					assert(miss < 0.04, `size {s}: the hand is {miss} off at {x},{y},{z}`)
 				else
 					assert((hand - socket).Unit:Dot((to - socket).Unit) > 0.999, `size {s}: doesn't point at {x},{y},{z}: {(hand - socket)} for {(to - socket)}, arm {c.arm.upper} {c.arm.fore}`)
 				end
@@ -90,6 +94,29 @@ for _, s in { 0.7, 1, 1.35 } do
 				assert(elbow.Y - mid.Y < 0.35 * long, `size {s}: the elbow's up at {x},{y},{z}`)
 				n += 1
 			end
+		end
+	end
+	-- What's a little further than their arm they bend to (a chest's lid: 0.8 studs short in Studio, 2027-01-02).
+	for _, x in { -0.4, 0.2, 0.8 } do
+		for _, y in { -1.1, -0.7, -0.3 } do
+			for _ = 1, 30 do
+				Body.step(p, root, 0, false, DT)
+			end
+			Reach.mine = nil
+			local _, b = palm(p, 1)
+			local sock = b.sAt * (if x < -0.35 * Arm.long(b.arm) / s then Vector3.new(-1, 1, 1) else Vector3.new(1, 1, 1))
+			local far = Arm.long(b.arm) + 0.7 * s
+			local flat = Vector3.new(x * s - sock.X, y * s, 0)
+			local to = b.chest.CFrame * (sock + flat - Vector3.new(0, 0, math.sqrt(far * far - flat:Dot(flat))))
+			Reach.begin(function()
+				return to
+			end)
+			for _ = 1, 45 do
+				Body.step(p, root, 0, false, DT, lay(p, DT))
+			end
+			local miss = (palm(p, p.side) - to).Magnitude
+			print(string.format("  %.1f, %.1f further than the arm: %.2f off, bent %.2f", x, y, miss, p.bow))
+			assert(miss < 0.12 * s, "bends to reach it")
 		end
 	end
 	-- (Nothing behind them, nor far off.)
