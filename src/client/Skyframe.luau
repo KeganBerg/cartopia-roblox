@@ -538,7 +538,9 @@ function Skyframe.start()
 						base = part.CFrame
 					end
 					local b = base :: CFrame
-					part.CFrame = if done then b * CFrame.new(0, 0.8, -1.2) * CFrame.Angles(1.2, 0, 0) else b
+					-- (Its lock's on the +x side, where you come in: hinged along the far one.)
+					local hinge = CFrame.new(-part.Size.X / 2, -part.Size.Y / 2, 0)
+					part.CFrame = if done then b * hinge * CFrame.Angles(0, 0, 1.5) * hinge:Inverse() else b
 				end
 			end
 			if promptsMade or not site then

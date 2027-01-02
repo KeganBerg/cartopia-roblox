@@ -236,7 +236,7 @@ for f = 0, math.floor(LONG * 3 / DT) - 1 do
 	for i = 1, 2 do
 		opened[i] = if leg > i then 1 else opened[i] or 0
 	end
-	local back = CFrame.new(0, 1.7, -1.1) * CFrame.Angles(opened[1] * 1.35, 0, 0)
+	local back = CFrame.new(0, 1.7, -1.1) * CFrame.Angles(-opened[1] * 1.35, 0, 0)
 	for _, l in lid do
 		l.d.CFrame = back * CFrame.new(l.x, 0.3, 1.1)
 	end

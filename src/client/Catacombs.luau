@@ -1177,7 +1177,9 @@ function Catacombs.start()
 						part:SetAttribute("Base", part.CFrame)
 						base = part.CFrame
 					end
-					part.CFrame = if won then (base :: CFrame) * CFrame.new(0, 1, 1.3) * CFrame.Angles(-1.25, 0, 0) else base :: CFrame
+					-- (Its skull's on the +z side: hinged along the back, its front comes up.)
+					local hinge = CFrame.new(0, -part.Size.Y / 2, -part.Size.Z / 2)
+					part.CFrame = if won then (base :: CFrame) * hinge * CFrame.Angles(-1.5, 0, 0) * hinge:Inverse() else base :: CFrame
 				end
 			end
 		end
