@@ -141,4 +141,19 @@ return function(test)
 			assert(TownDetail.bright(p.c) < 0.45, p.c)
 		end
 	end)
+
+	test("town detail: a lamp gets a lantern's frame, its glass still in sight", function()
+		local glass = box(-4, -3.2, 6, 7, 8.4, 9.2, "f4e2c2", "SmoothPlastic", { lamp = "block" })
+		local boxes = { box(-10, 10, 0, 14, -8, 8, "8b4a36", "Brick"), glass }
+		local n = 0
+		for _, p in TownDetail.pieces(boxes, 1) do
+			if p.c == "2b323b" then
+				n += 1
+				assert(math.abs(p.x + 3.6) < 1 and math.abs(p.y - 6.5) < 1.2, "off its lamp")
+				-- (Bars and plates only: none as wide and tall as the glass.)
+				assert(p.h < 0.3 or p.w < 0.2, `{p.w} x {p.h} over the glass`)
+			end
+		end
+		assert(n >= 7, `{n}`)
+	end)
 end

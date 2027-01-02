@@ -19,6 +19,7 @@ export type Box = {
 	tint: string?, -- (and its glass's own colour, lit up or not)
 	block: boolean?, -- a plain upright block: fills its box (not a mesh, ball or turned piece)
 	vehicle: boolean?,
+	lamp: string?, -- a lamp's glass: "block" or "ball"
 	slope: Slope?, -- a slab tilted towards the front, back or a side
 }
 -- A tilted slab: its middle, width along the wall, run down the slope, thickness, which way is down
@@ -991,7 +992,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		-- (Lamps hang under some: a shorter edge leaves them in sight.)
 		local deep = 0.95
 		for _, b in boxes do
-			if b.m == "Neon" and drops == 0 and b.y1 > lowY - 1.1 and b.y0 < lowY and b.x0 < a.x1 and b.x1 > a.x0 and b.z0 < a.z1 and b.z1 > a.z0 then
+			if (b.m == "Neon" or b.lamp) and drops == 0 and b.y1 > lowY - 1.1 and b.y0 < lowY and b.x0 < a.x1 and b.x1 > a.x0 and b.z0 < a.z1 and b.z1 > a.z0 then
 				deep = math.clamp(lowY - 0.45 - b.y0, 0.35, deep)
 			end
 		end
@@ -1006,6 +1007,84 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			local x, z = if s.axis == "x" then s.x + s.sign * o else s.x + u, if s.axis == "x" then s.z + u else s.z + s.sign * o
 			local drop = math.max(deep, drops + 0.15) + (if odd then 0 else 0.15)
 			add({ x = x, y = lowY - drop / 2 + 0.15, z = z, w = if s.axis == "x" then 0.14 else step - 0.03, h = drop, d = if s.axis == "x" then step - 0.03 else 0.14, c = if odd then stripe else a.c, m = "Fabric", far = true })
+		end
+	end
+
+	-- ---- Lanterns: a dark metal frame round each lamp's plain glass
+	for _, b in boxes do
+		local w, h, d = b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0
+		if not b.lamp or b.vehicle or math.min(w, h, d) < 0.35 or math.max(w, h, d) > 1.9 then
+			continue
+		end
+		local x, z = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
+		local IRON = "2b323b"
+		local function piece(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: string?)
+			add({ x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = (z0 + z1) / 2, w = x1 - x0, h = y1 - y0, d = z1 - z0, c = IRON, m = "Metal", s = s })
+		end
+		-- What stands close by, but for the wall or post it's fixed into.
+		local by = {}
+		for _, o in boxes do
+			if o ~= b and o.x0 < b.x1 + 1 and o.x1 > b.x0 - 1 and o.y0 < b.y1 + 1 and o.y1 > b.y0 - 1 and o.z0 < b.z1 + 1 and o.z1 > b.z0 - 1 then
+				local into = o.x0 < b.x1 and o.x1 > b.x0 and o.z0 < b.z1 and o.z1 > b.z0 and math.min(o.y1, b.y1) - math.max(o.y0, b.y0) > h * 0.6
+				if not into then
+					table.insert(by, o)
+				end
+			end
+		end
+		-- Whether there's room over it (the cabin's has a roof already), and under it.
+		local function room(y0: number, y1: number, k: number): boolean
+			return free(x - w * k, x + w * k, y0, y1, z - d * k, z + d * k, b, nil, by)
+		end
+		if b.lamp == "ball" then
+			-- A globe: the cup it sits in and a small crown.
+			if w >= 0.75 and free(x - 0.2, x + 0.2, b.y0 - 0.3, b.y0 - 0.05, z - 0.2, z + 0.2, b, nil, by) then
+				-- (Hung from above, not on a post.)
+				piece(x - w * 0.33, x + w * 0.33, b.y1 - h * 0.15, b.y1 + 0.05, z - w * 0.33, z + w * 0.33, "Cyl")
+			elseif w >= 0.75 then
+				piece(x - w * 0.33, x + w * 0.33, b.y0 - 0.06, b.y0 + h * 0.15, z - w * 0.33, z + w * 0.33, "Cyl")
+				if room(b.y1 + 0.02, b.y1 + 0.3, 0.2) then
+					piece(x - w * 0.2, x + w * 0.2, b.y1 - h * 0.06, b.y1 + 0.08, z - w * 0.2, z + w * 0.2, "Cyl")
+					piece(x - 0.07, x + 0.07, b.y1 + 0.08, b.y1 + 0.28, z - 0.07, z + 0.07)
+				end
+			end
+			continue
+		end
+		local t = math.clamp(math.min(w, d) * 0.16, 0.08, 0.14)
+		if h < math.max(w, d) * 0.72 then
+			-- A wide, low one (over a garage door): a hood and two ends.
+			local over = room(b.y1 + 0.02, b.y1 + 0.1, 0.45)
+			if over then
+				piece(b.x0 - 0.12, b.x1 + 0.12, b.y1 - 0.02, b.y1 + 0.1, b.z0 - 0.02, b.z1 + 0.16)
+			end
+			local top = if over then b.y1 - 0.02 else b.y1 + 0.02
+			if w >= d then
+				piece(b.x0 - 0.06, b.x0 + 0.06, b.y0 - 0.05, top, b.z0 - 0.01, b.z1 + 0.06)
+				piece(b.x1 - 0.06, b.x1 + 0.06, b.y0 - 0.05, top, b.z0 - 0.01, b.z1 + 0.06)
+			else
+				piece(b.x0 - 0.03, b.x1 + 0.03, b.y0 - 0.05, top, b.z0 - 0.06, b.z0 + 0.06)
+				piece(b.x0 - 0.03, b.x1 + 0.03, b.y0 - 0.05, top, b.z1 - 0.06, b.z1 + 0.06)
+			end
+			continue
+		end
+		-- Four corner bars, a foot, a stepped roof and its finial.
+		for _, i in { -1, 1 } do
+			for _, j in { -1, 1 } do
+				local cx, cz = x + i * (w / 2 - t / 2 + 0.03), z + j * (d / 2 - t / 2 + 0.03)
+				piece(cx - t / 2, cx + t / 2, b.y0 + 0.02, b.y1 - 0.02, cz - t / 2, cz + t / 2)
+			end
+		end
+		if room(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
+			piece(b.x0 - 0.1, b.x1 + 0.1, b.y0 - 0.1, b.y0 + 0.04, b.z0 - 0.1, b.z1 + 0.1)
+			if room(b.y0 - 0.3, b.y0 - 0.12, 0.2) then
+				piece(x - w * 0.18, x + w * 0.18, b.y0 - 0.24, b.y0 - 0.1, z - d * 0.18, z + d * 0.18)
+			end
+		end
+		if room(b.y1 + 0.02, b.y1 + 0.12, 0.45) then
+			piece(b.x0 - 0.15, b.x1 + 0.15, b.y1 - 0.04, b.y1 + 0.1, b.z0 - 0.15, b.z1 + 0.15)
+			if room(b.y1 + 0.12, b.y1 + 0.5, 0.3) then
+				piece(x - w * 0.34, x + w * 0.34, b.y1 + 0.1, b.y1 + 0.28, z - d * 0.34, z + d * 0.34)
+				piece(x - 0.07, x + 0.07, b.y1 + 0.28, b.y1 + 0.44, z - 0.07, z + 0.07)
+			end
 		end
 	end
 

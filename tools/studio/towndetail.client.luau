@@ -100,10 +100,22 @@ task.spawn(function()
 		end
 	end
 	workspace:SetAttribute("SeaPhase", 0.5)
-	for _, i in { 1, 3, 6 } do
-		if look(VIEWS[i]) then
-			task.wait(8)
-			shot((VIEWS[i][6] or VIEWS[i][1]) .. "-night")
+	-- (Lanterns: by the coffee shop's door, the library's posts and wall, the townhouse's, over the lube bay.)
+	local NIGHTS = {
+		VIEWS[1], VIEWS[3], VIEWS[6], { "condos", 110, 70, 30, 24, "condos-above", 50 }, { "coffee", 18, 4, 15, 6, "coffee-lamps" }, { "library", 38, 7, 20, 8, "library-lamps" },
+		{ "townhouse", 26, 6, 30, 8, "townhouse-lamps" }, { "lube", 24, 7, 15, 10, "lube-lamps" }, { "cabin", 30, 7, 20, 7, "cabin-lamps" }, VIEWS[17],
+	}
+	for _, v in NIGHTS do
+		if look(v) then
+			task.wait(7)
+			shot((v[6] or v[1]) .. "-night")
+		end
+	end
+	workspace:SetAttribute("SeaPhase", 0.12)
+	for i = 5, 9 do
+		if look(NIGHTS[i]) then
+			task.wait(6)
+			shot((NIGHTS[i] :: any)[6] .. "-day")
 		end
 	end
 	workspace:SetAttribute("SeaPhase", 0.12)

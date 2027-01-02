@@ -58,6 +58,14 @@ local function hash(p: BasePart): number
 	return x - math.floor(x)
 end
 
+-- A big pane at a small window's brightness flares into a blank white sheet from the street's end or
+-- from above (a condo's whole front did, Studio 2027-01-01): the bigger it is, the softer it glows.
+local function soften(c: Color3, p: BasePart, most: number): Color3
+	local s = p.Size
+	local area = s.X * s.Y * s.Z / math.max(0.01, math.min(s.X, s.Y, s.Z))
+	return c:Lerp(Color3.new(), most * math.clamp((area - 8) / 60, 0, 1))
+end
+
 -- A window of a building in the Neon town theme (shared/NeonTown) lights in its neon colours; nil
 -- for any other building's.
 local function neonGlow(p: BasePart, h: number): Color3?
@@ -85,7 +93,7 @@ local function set(p: Instance)
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = neon or WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
+		p.Color = neon or soften(WARM[math.floor(h / LIT * #WARM) % #WARM + 1], p, 0.3)
 		p.Material = Enum.Material.Neon
 		p.Reflectance = 0
 	else
@@ -125,7 +133,7 @@ local function setCurtain(p: Instance)
 	if FadeIn.lit((hash(p) * 3.7) % 1, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
-			p.Color = neonGlow(p, hash(p)) or OFFICE[if hash(p) < 0.55 then 1 else 2]
+			p.Color = neonGlow(p, hash(p)) or soften(OFFICE[if hash(p) < 0.55 then 1 else 2], p, 0.34)
 			p.Material = Enum.Material.Neon
 			p.Reflectance = 0
 			pictures(p, true)
