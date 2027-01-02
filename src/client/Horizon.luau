@@ -28,6 +28,10 @@ local ClockShift = require(script.Parent.ClockShift)
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local FacadeShape = require(Shared:WaitForChild("Facades")) :: any
+local Crowns = require(Shared:WaitForChild("Crowns")) :: any
+local TowerLooks = require(Shared:WaitForChild("TowerLooks")) :: any
+local WallArt = require(Shared:WaitForChild("WallArt")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -395,8 +399,15 @@ local LAMPS_FROM = 220
 -- A lamp's lens: its real size (studs) up close; past that it grows this much a stud away, so it
 -- stays a dot about 3 pixels across, up to LAMP_FAR.
 local LAMP_NEAR, LAMP_PER_STUD, LAMP_FAR = 1.5, 0.0038, 14
+-- The line of light round a tall tower's crown (CROWN_H studs high): its colours after dark (not pale
+-- ones, which burn out to white), and the metal it is by day.
+local CROWN_H = 1.3
+local CROWN_WARM, CROWN_COOL = Color3.fromHex("#d98a2b"), Color3.fromHex("#3f86c9")
+local CROWN_DAY = Color3.fromHex("#7d868c")
 -- Window pictures drawn at this many pixels a stud (a SurfaceGui's canvas).
 local CITY_PPS = 0.5
+-- How see-through the sky in the towers' glass is at its strongest (client side, by day).
+local SKY_CLEAR = 0.1
 
 -- Builds the city round a town whose middle is at origin, into parent, and returns a function to
 -- call every frame (t: seconds since it appeared) that blinks its lights and lights its windows.
@@ -414,16 +425,26 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	local day, glow = textures.tower, textures.towerGlow
 	local hasDay = day and day.image ~= 0
 	local hasGlow = glow and glow.image ~= 0
+	local low = Detail.low()
+	local snowy = Catalog.SEASON == "winter"
 	local panes: { Texture } = {}
 	-- Each window picture's face (its middle and outward normal): on phones and low graphics
 	-- settings a picture on a face turned away from the camera is taken off (it can't be seen: a
 	-- texture shows only from in front), about half the skyline's pictures at any moment.
 	local paneFaces: { { tex: Texture, part: BasePart, at: Vector3, n: Vector3, on: boolean } } = {}
 	local glows: { SurfaceGui } = {}
+	local skies: { Texture } = {} -- the sky in the towers' glass
 	-- (Each lot's highest roof, by its seed, and the spires: where the red lights go.)
-	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, seed: number } } = {}
+	local roofs: { [any]: { cf: CFrame, size: Vector3, lift: number, out: number, foot: number, cool: boolean, seed: number, hex: string } } = {}
 	local spires: { { cf: CFrame, size: Vector3 } } = {}
 	local boxes: { { cf: CFrame, size: Vector3 } } = {}
+	-- (How high each lot goes: only its top roof has the full edge, see below.)
+	local peak: { [any]: number } = {}
+	for k, r in rows do
+		if r[4] >= 12 or r[6] >= 12 then
+			peak[r[9] or k] = math.max(peak[r[9] or k] or 0, r[2] + r[5] / 2)
+		end
+	end
 	for k, r in rows do
 		local size = Vector3.new(r[4], r[5], r[6])
 		local cf = CFrame.new(origin + Vector3.new(r[1], r[2], r[3])) * CFrame.fromEulerAnglesYXZ(0, r[7], 0)
@@ -437,6 +458,11 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		-- (A spire on a tall tower's roof: plain dark steel. Windows tiled on an 8-stud face lit up
 		-- after dark as one thin bright streak standing over the skyline.)
 		if size.X < 12 and size.Z < 12 then
+			if Crowns.BY[r[9]] then
+				p:Destroy() -- (its own crown has a needle: shared/Crowns)
+				table.remove(boxes)
+				continue
+			end
 			p.Name = "Spire"
 			p.Color = Color3.fromHex("#37474f")
 			p.Material = Enum.Material.Metal
@@ -449,29 +475,102 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		-- (A low street's core behind its shops' own buildings, shared/Metro rowBuildings: windows,
 		-- but no cornice: it would stick out through those buildings.)
 		local plain = r[10] == true
-		-- A cornice: a slightly wider, darker slab round the roof's edge.
+		-- Its roof's edge, standing out past the real windows' skin up close (inside it, it vanished):
+		-- a stone cornice on stone and brick buildings, a slim metal parapet on the others; and the
+		-- roof on top, dark gravel (not on phones and low graphics: seen from above only).
+		local style = FacadeShape.style(if type(r[9]) == "number" then r[9] else k, r[8])
 		local _, cv = FacadeShape.fit(size.Y)
-		local lift = size.Y / 2 + 4 - (1 - FacadeShape.TOP) * cv * 0.8
-		if not plain then
+		local stone = style.crown == "cornice"
+		local out = FacadeShape.PROUD + (if stone then 1.8 else 1)
+		-- (Its foot in the band over the top floor's windows, so it never cuts them.)
+		local foot = size.Y / 2 - (1 - style.t) * cv * 0.7
+		-- (A lower roof's edge stays under the sills of the floor beside or over it: higher, it cut
+		-- across those windows.)
+		local highest = r[2] + r[5] / 2 > (peak[r[9] or k] or 0) - 1
+		local top = size.Y / 2 + (if highest then Metro.CAP - 0.3 else math.min(Metro.CAP - 0.3, style.b * cv - 0.35))
+		local lift = top - 4
+		-- (On phones a bay goes without one; a shallow one never gets a roof deck of its own.)
+		if not plain and not (low and r[11]) and not r[13] then
 			local h, s, v = colour:ToHSV()
-			local cap = part(folder, Vector3.new(size.X + 6, 8, size.Z + 6), Color3.fromHSV(h, s, v * 0.78))
+			local cap = part(folder, Vector3.new(size.X + out * 2, top - foot, size.Z + out * 2), if stone then Color3.fromHSV(h, s * 0.7, math.min(1, v * 0.9)) else Color3.fromHSV(h, s * 0.7, math.min(0.62, v * 0.8)))
 			cap.Name = "Cornice"
-			-- (Its foot in the band over the top floor's windows, so it never cuts them.)
-			cap.CFrame = cf * CFrame.new(0, lift, 0)
+			cap.Material = if stone then Enum.Material.Limestone else Enum.Material.Metal
+			cap.CFrame = cf * CFrame.new(0, (foot + top) / 2, 0)
+		end
+		if (plain or not (low or r[12])) and not r[13] then
+			-- (A low street's core gets one too, over its own walls: on phones as well, its roof would
+			-- be bare brick.)
+			local over = if plain then Vector3.new(size.X - 0.1, 0.3, size.Z - 0.1) else Vector3.new(size.X + out * 2 - 3, 0.3, size.Z + out * 2 - 3)
+			local deck = part(folder, over, if snowy then Color3.fromHex("#e8eef2") else Color3.fromHex("#6a6d6e"))
+			deck.Name = "RoofDeck"
+			deck.Material = if snowy then Enum.Material.Snow else Enum.Material.Concrete
+			deck.CastShadow = false
+			deck.CFrame = cf * CFrame.new(0, (if plain then size.Y / 2 else top) + 0.15, 0)
+		end
+		-- Its look from the street (shared/TowerLooks): ribs, crosses, slabs or bands over its windows.
+		local dress = r[14]
+		local looks = dress and TowerLooks.of(r[9], style.name)
+		if looks then
+			for _, c in TowerLooks.pieces(looks, size.X, size.Z, size.Y, style, r[8], dress.top and not Crowns.BY[r[9]], dress.homes, low) do
+				local q = part(folder, Vector3.new(c.w, c.h, c.d), Color3.fromHex(c.c))
+				-- (Over the roof it goes with the crowns: client/Lifts clears those for the roof terrace.)
+				q.Name = if c.over then "TowerCrown" else "TowerLook"
+				q.Material = (Enum.Material :: any)[c.m]
+				local turn = if c.face == 1 then math.pi elseif c.face == 2 then 0 elseif c.face == 3 then -math.pi / 2 else math.pi / 2
+				local deep = if c.face <= 2 then size.Z / 2 else size.X / 2
+				q.CFrame = cf * CFrame.Angles(0, turn, 0) * CFrame.new(c.x, c.y - size.Y / 2, deep + c.z) * CFrame.Angles(0, 0, c.rz or 0)
+			end
 		end
 		local key = r[9] or k
 		local best = roofs[key]
 		if not best or cf.Y + size.Y / 2 > best.cf.Y + best.size.Y / 2 then
-			roofs[key] = { cf = cf, size = size, lift = lift + 4, seed = if type(r[9]) == "number" then r[9] else k }
+			roofs[key] = { cf = cf, size = size, lift = lift + 4, out = out, foot = foot, cool = not stone and style.name ~= "bronze", seed = if type(r[9]) == "number" then r[9] else k, hex = r[8] }
 		end
 		local toTown = (origin - cf.Position) * Vector3.new(1, 0, 1)
 		toTown = if toTown.Magnitude > 0 then toTown.Unit else Vector3.zAxis
 		-- The window picture, fitted to whole windows, and real windows up close (client/Facades).
-		for _, side in Facades.dress(p, if hasDay then day else nil, colour, r[9] or k) do
+		-- (A bay out of a tower's front, shared/Metro's relief: its back is inside the wall behind it.)
+		local bay: { number }? = r[11]
+		-- (On phones only its front lights up at night from far off, not its two narrow sides.)
+		local hidden: Enum.NormalId?, ahead: Enum.NormalId? = nil, nil
+		if bay then
+			local N = Enum.NormalId
+			local back
+			if bay[1] ~= 0 then
+				ahead, back = if bay[1] > 0 then N.Right else N.Left, if bay[1] > 0 then N.Left else N.Right
+			else
+				ahead, back = if bay[2] > 0 then N.Back else N.Front, if bay[2] > 0 then N.Front else N.Back
+			end
+			hidden = if r[12] then back else nil
+		end
+		for _, side in Facades.dress(p, if hasDay then day else nil, colour, r[9] or k, hidden) do
 			local face = side.face
 			local normal = cf:VectorToWorldSpace(Vector3.fromNormalId(face))
 			if side.texture then
-				table.insert(panes, side.texture)
+				-- (The plain windows fade after dark, leaving the lit ones; a style's own stay, dark
+				-- glass in a dark wall.)
+				if not side.own then
+					table.insert(panes, side.texture)
+				end
+				-- (Glass takes on more of the sky the higher it goes: pale with cloud at the top of the lot,
+				-- its own colour at the street. By day; not on phones and low graphics.)
+				local sky = WallArt["sky-rise"]
+				if (dress or bay) and style.wall == "Metal" and not low and sky and sky.image ~= 0 then
+					local high = math.max(TowerLooks.FROM, if dress then dress.high else 0, (peak[r[9] or k] or 0) - Metro.Y)
+					local rise = Instance.new("Texture")
+					rise.Name = "SkyRise"
+					rise.Face = face
+					Pictures.set(rise, "Texture", sky.image)
+					rise:SetAttribute("Image", sky.name)
+					rise.StudsPerTileU = 420
+					rise.StudsPerTileV = high
+					rise.OffsetStudsU = (r[9] or k) * 97 % 420
+					rise.OffsetStudsV = math.max(0, high - (r[2] + r[5] / 2 - Metro.Y))
+					rise.ZIndex = 2
+					rise.Transparency = SKY_CLEAR
+					rise.Parent = p
+					table.insert(skies, rise)
+				end
 				local half = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then size.X / 2 else size.Z / 2
 				table.insert(paneFaces, { tex = side.texture, part = p, at = cf.Position + normal * half, n = normal, on = true })
 			end
@@ -480,8 +579,8 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			-- a SurfaceGui, drawn only after dark, tiled to the same windows.)
 			-- (The same picture client/Facades puts on faces near the camera, and the windows it
 			-- builds up close light these very rooms.)
-			if hasGlow and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
-				local gui = Facades.glowPicture(p, face, side.cu, side.cv, side.seed, CITY_PPS)
+			if hasGlow and face ~= hidden and not (low and bay and face ~= ahead) and facing >= CITY_GLOW_FACING and size.Y >= CITY_GLOW_FROM then
+				local gui = Facades.glowPicture(p, face, side.cu, side.cv, side.seed, CITY_PPS, side.style)
 				if gui then
 					gui:SetAttribute("Skyline", true)
 					table.insert(glows, gui)
@@ -494,6 +593,7 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 	-- (They used to be 30 to 44-stud red balls floating over the roofs: from the street they read
 	-- as huge red spotlights.) A lamp is its real size (a lens about a stud and a half) up close,
 	-- and grows with distance to stay a small dot a few pixels across seen from the far land.
+	local crowns: { { part: BasePart, colour: Color3, day: Color3? } } = {}
 	local lamps: { BasePart } = {}
 	local lampFoot: { CFrame } = {}
 	local function inside(at: Vector3): boolean
@@ -526,13 +626,46 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 		if top < LAMPS_FROM then
 			continue
 		end
+		-- A line of light round its crown, under the cornice: after dark only (by day a metal band).
+		local band = part(folder, Vector3.new(roof.size.X + roof.out * 2 - 0.7, CROWN_H, roof.size.Z + roof.out * 2 - 0.7), CROWN_DAY)
+		band.Name = "CrownLight"
+		band.Material = Enum.Material.Metal
+		band.CastShadow = false
+		band.CFrame = roof.cf * CFrame.new(0, roof.foot - CROWN_H / 2 + 0.2, 0)
+		table.insert(crowns, { part = band, colour = if roof.cool then CROWN_COOL else CROWN_WARM })
 		-- (Two opposite corners, an inset in from the cornice's outer edge; which pair by its seed.)
 		local flip = if roof.seed % 2 == 0 then 1 else -1
-		local ix, iz = roof.size.X / 2 + 3 - 1.6, roof.size.Z / 2 + 3 - 1.6
+		local ix, iz = roof.size.X / 2 + roof.out - 1.6, roof.size.Z / 2 + roof.out - 1.6
 		for _, sgn in { 1, -1 } do
 			local foot = roof.cf * CFrame.new(sgn * ix, roof.lift, sgn * flip * iz)
 			if not inside(foot.Position + Vector3.new(0, 1, 0)) then
 				lamp(foot)
+			end
+		end
+	end
+	-- The landmark towers' own tops (shared/Crowns), on their roofs' cornices.
+	for _, roof in roofs do
+		local kind = Crowns.BY[roof.seed]
+		if not kind then
+			continue
+		end
+		local style = FacadeShape.style(roof.seed, roof.hex)
+		local top = roof.cf * CFrame.new(0, roof.lift, 0)
+		local pieces, tip = Crowns.pieces(kind, roof.size.X, roof.size.Z, roof.hex, style.wall, low)
+		if tip > 0 then
+			lamp(top * CFrame.new(0, tip, 0))
+		end
+		for _, c in pieces do
+			local shape = if c.s == "Cylinder" then Enum.PartType.Cylinder elseif c.s == "Ball" then Enum.PartType.Ball elseif c.s == "Wedge" or c.s == "Face" then Enum.PartType.Wedge else nil
+			local q = part(folder, Vector3.new(c.w, c.h, c.d), Color3.fromHex(c.c), shape)
+			q.Name = "TowerCrown"
+			q.Material = (Enum.Material :: any)[c.m]
+			if c.m == "Glass" then
+				q.Reflectance = 0.18
+			end
+			q.CFrame = top * Crowns.frame(c)
+			if c.lit then
+				table.insert(crowns, { part = q, colour = Color3.fromHex(c.lit), day = q.Color })
 			end
 		end
 	end
@@ -578,6 +711,10 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 				l.Material = if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				l.Color = if glowing then red else redDay
 			end
+			for _, c in crowns do
+				c.part.Material = if glowing then Enum.Material.Neon else Enum.Material.Metal
+				c.part.Color = if glowing then c.colour else c.day or CROWN_DAY
+			end
 		end
 		-- A slow soft pulse (about 3 s), never a hard on and off (after dark only).
 		local glow = math.clamp((math.sin(t * 2.1) + 0.35) * 1.6, 0, 1)
@@ -608,6 +745,9 @@ function Horizon.city(origin: Vector3, parent: Instance, hollow: boolean?): (t: 
 			return
 		end
 		lit = want
+		for _, tex in skies do
+			tex.Transparency = SKY_CLEAR + (1 - SKY_CLEAR) * want
+		end
 		for _, tex in panes do
 			tex.Transparency = want * 0.6
 		end

@@ -204,7 +204,7 @@ local function glazed(name: string, pieces: { any }): any
 	local out, boxes = table.clone(pieces), {}
 	for _, p in pieces do
 		if p.win then
-			table.insert(boxes, { p = p, x = p.u, z = p.v, y0 = p.y - p.h / 2, y1 = p.y + p.h / 2, w = p.w, d = p.d, yaw = 0 })
+			table.insert(boxes, { p = p, x = p.u, z = p.v, y0 = p.y - p.h / 2, y1 = p.y + p.h / 2, w = p.w, d = p.d, yaw = 0, seed = p.seed })
 		end
 	end
 	for _, b in boxes do
@@ -214,7 +214,7 @@ local function glazed(name: string, pieces: { any }): any
 				table.insert(others, o)
 			end
 		end
-		local style = Facades.style(b.p.seed)
+		local style = Facades.style(b.p.seed, b.p.c)
 		for k, n in PLAN do
 			local side = n[1] ~= 0
 			local across, half = if side then b.d else b.w, if side then b.w / 2 else b.d / 2
@@ -222,7 +222,7 @@ local function glazed(name: string, pieces: { any }): any
 			local ax, az = n[2], -n[1]
 			local fx, fz = b.x + n[1] * half, b.z + n[2] * half
 			local f = Facades.face(across, b.p.h, b.p.c, b.p.seed * 4 + k, style)
-			Facades.ends(f, { x = fx, y = b.y0, z = fz, ax = ax, az = az }, others)
+			Facades.ends(f, { x = fx, y = b.y0, z = fz, ax = ax, az = az }, others, b.p.blind)
 			local nci, ncj = Facades.chunks(f)
 			for ci = 0, nci - 1 do
 				for cj = 0, ncj - 1 do
@@ -231,11 +231,18 @@ local function glazed(name: string, pieces: { any }): any
 					if y0 > GLAZED_TO then
 						continue
 					end
-					local m, y = (x0 + x1) / 2, b.y0 + (math.max(y0, (f.first or 0) * f.cv) + y1) / 2
-					local px, pz = fx + ax * m + n[1] * 2.5, fz + az * m + n[2] * 2.5
-					local hid = false
-					for _, o in others do
-						hid = hid or (math.abs(px - o.x) < o.w / 2 and math.abs(pz - o.z) < o.d / 2 and y > o.y0 and y < o.y1)
+					local foot = math.max(y0, (f.first or 0) * f.cv)
+					local hid = true
+					for m = x0 + f.cu / 8, x1, f.cu * 3 / 8 do
+						for _, at in if foot < y1 then { (foot + y1) / 2 } else {} do
+							local y = b.y0 + at
+							local px, pz = fx + ax * m + n[1] * 2.5, fz + az * m + n[2] * 2.5
+							local within = false
+							for _, o in others do
+								within = within or (math.abs(px - o.x) < o.w / 2 and math.abs(pz - o.z) < o.d / 2 and y > o.y0 and y < o.y1)
+							end
+							hid = hid and within
+						end
 					end
 					if hid then
 						continue

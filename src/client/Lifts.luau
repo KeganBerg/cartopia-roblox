@@ -155,8 +155,9 @@ local function hideRoof(frame: CFrame, f: any, mine: Instance, hidden: { [BasePa
 		local ex = math.abs(cf.XVector.X) * s.X + math.abs(cf.YVector.X) * s.Y + math.abs(cf.ZVector.X) * s.Z
 		local ey = math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z
 		local ez = math.abs(cf.XVector.Z) * s.X + math.abs(cf.YVector.Z) * s.Y + math.abs(cf.ZVector.Z) * s.Z
-		-- (Over the roof's top, 0.3 up to the hut's roof; the tower's own body ends at 0.)
-		if p.Y + ey < 0.3 or p.Y - ey > 14 or math.abs(p.X) - ex > hw or math.abs(p.Z) - ez > hd then
+		-- (Over the roof's top, 0.3 up to the hut's roof; the tower's own body ends at 0. A landmark
+		-- tower's crown goes all the way up: half of it would hang in the air.)
+		if p.Y + ey < 0.3 or (p.Y - ey > 14 and d.Name ~= "TowerCrown") or math.abs(p.X) - ex > hw or math.abs(p.Z) - ez > hd then
 			return
 		end
 		hidden[d] = { d.CanCollide, d.CastShadow, d.LocalTransparencyModifier }

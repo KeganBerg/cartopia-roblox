@@ -40,6 +40,7 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local CityTextures = require(Shared:WaitForChild("CityTextures")) :: any
 local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -71,11 +72,11 @@ type FaceRec = {
 	f: any, -- shared/Facades.Face
 	built: { [number]: Chunk },
 	rich: { [number]: Chunk }, -- the rooms' contents, for the chunks nearest
-	hidden: { [number]: boolean },
+	hidden: { [number]: boolean }, plain: boolean?,
 	glow: SurfaceGui?, -- its lit-window picture after dark, while near (none if client/Horizon draws it)
 	far: boolean?, -- client/Horizon draws this face's lit windows itself
 }
-type Entry = { part: BasePart, faces: { FaceRec }, radius: number, body: any, ends: boolean? }
+type Entry = { part: BasePart, faces: { FaceRec }, radius: number, body: any, ends: boolean?, blind: { { number } }? }
 -- (body: its shape for shared/Facades.ends; ends: its faces' ends are worked out, setEnds.)
 
 local entries: { [BasePart]: Entry } = {}
@@ -97,17 +98,20 @@ end
 -- The lit windows picture (Catalog.TEXTURES towerGlow) on one side of part: unlit, so it glows,
 -- tiled to the face's windows (cu across, cv up, studs) and slid by the face's own shift
 -- (shared/Facades.glowShift), so the rooms built up close light the same windows. Starts hidden:
--- set its strength with Facades.setGlow. pps: the canvas's pixels a stud.
+-- set its strength with Facades.setGlow. pps: the canvas's pixels a stud. style: the building's
+-- (shared/Facades.Style), for that style's own lit windows; none wears the plain ones.
 local GLOW_PPS = 0.5
 Facades.GLOW_PPS = GLOW_PPS
-function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv: number, faceSeed: number, pps: number?): SurfaceGui?
-	local glow = (Catalog.TEXTURES or {}).towerGlow
+function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv: number, faceSeed: number, pps: number?, style: any?): SurfaceGui?
+	local own = style and CityTextures[style.name]
+	local glow = if own and own.night.image ~= 0 then own.night else (Catalog.TEXTURES or {}).towerGlow
 	if not glow or glow.image == 0 then
 		return nil
 	end
 	local px = pps or GLOW_PPS
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "LitWindows"
+	gui:SetAttribute("Image", glow.name)
 	gui.Face = face
 	gui.LightInfluence = 0
 	gui.Brightness = 1.4
@@ -132,7 +136,9 @@ function Facades.glowPicture(part: BasePart, face: Enum.NormalId, cu: number, cv
 	pic.Name = "Picture"
 	pic.BackgroundTransparency = 1
 	pic.ScaleType = Enum.ScaleType.Tile
-	pic.TileSize = UDim2.fromOffset(w * Shape.TILE_U, h * Shape.TILE_V)
+	-- (A style's own tile is GLOW_U windows by GLOW_V floors, the plain picture's TILE_U by TILE_V.)
+	local mine = own and glow == own.night
+	pic.TileSize = UDim2.fromOffset(w * (if mine then Shape.GLOW_U else Shape.TILE_U), h * (if mine then Shape.GLOW_V else Shape.TILE_V))
 	-- (Slid left and up by whole windows; made bigger by as much so it still covers the face.)
 	pic.Position = UDim2.fromOffset(-ox * w, -oy * h)
 	pic.Size = UDim2.new(1, ox * w, 1, oy * h)
@@ -151,38 +157,80 @@ function Facades.setGlow(gui: SurfaceGui, level: number)
 	end
 end
 
+local materials: { [string]: Enum.Material } = {}
+local function material(name: string?): Enum.Material
+	if not name then
+		return Enum.Material.SmoothPlastic
+	end
+	local m = materials[name]
+	if not m then
+		m = (Enum.Material :: any)[name]
+		materials[name] = m
+	end
+	return m
+end
+
 -- ---- The window picture -------------------------------------------------------------------------
 
-export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number, seed: number }
+export type Dressed = { face: Enum.NormalId, texture: Texture?, across: number, cu: number, cv: number, seed: number, style: any, own: boolean }
 
--- Puts `picture` (Catalog.TEXTURES tower: { image, name }) on part's four sides, tinted colour, tiled
--- to whole windows Facades.CELL or so a side, and tags it for the windows up close. seed tells its
--- building apart (its style). Returns each side's grid (and texture), for lit-window pictures.
-function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number): { Dressed }
+-- The way out of each side, in the part's frame (x, z).
+local SIDE: { [string]: { number } } = { Front = { 0, -1 }, Back = { 0, 1 }, Left = { -1, 0 }, Right = { 1, 0 } }
+
+-- Dresses part as a building: what its walls are made of, and on its four sides its style's window
+-- picture (shared/CityTextures: clear where the wall is, so the brick or stone under it shows, its
+-- own colour and roughness), tiled to whole windows Facades.CELL or so a side; and tags it for the
+-- windows up close. Its style goes by its colour (shared/Facades.style); seed tells the building
+-- apart. picture (Catalog.TEXTURES tower: { image, name }): the plain windows worn instead, tinted
+-- colour, until the style's own are uploaded. Returns each side's grid (and texture), for lit-window
+-- pictures.
+-- hidden: a side inside the building behind it (a bay's back): no picture on it.
+-- blind: sides left as plain wall, with no windows far or near ({ x, z } out of each, in part's frame).
+function Facades.dress(part: BasePart, picture: any, colour: Color3, seed: number, hidden: Enum.NormalId?, blind: { { number } }?): { Dressed }
 	local out: { Dressed } = {}
+	local style = Shape.style(seed, "#" .. colour:ToHex())
+	local own = CityTextures[style.name]
+	if own and own.day.image ~= 0 then
+		picture = own.day
+		part.Material = material(style.wall)
+	else
+		own = nil
+	end
 	local has = picture and picture.image ~= 0
 	for k, face in SIDES do
 		local across = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then part.Size.Z else part.Size.X
 		local _, cu = Shape.fit(across)
 		local _, cv = Shape.fit(part.Size.Y)
 		local tex: Texture? = nil
-		if has then
+		local n = SIDE[face.Name]
+		local plain = false
+		for _, b in blind or {} do
+			plain = plain or (n[1] == b[1] and n[2] == b[2])
+		end
+		if has and face ~= hidden and not plain then
 			local t = Instance.new("Texture")
 			t.Face = face
 			Pictures.set(t, "Texture", picture.image)
 			-- (Whole windows across and floors up: the tile starts at a corner and ends at the other.)
 			t.StudsPerTileU = cu * Shape.TILE_U
 			t.StudsPerTileV = cv * Shape.TILE_V
-			t.Color3 = colour
+			t.Color3 = if own then Color3.new(1, 1, 1) else colour
 			t:SetAttribute("Image", picture.name)
 			t.Parent = part
 			tex = t
 		end
 		-- (seed: the face's own, as the windows up close number it: see add.)
-		table.insert(out, { face = face, texture = tex, across = across, cu = cu, cv = cv, seed = seed * 4 + k })
+		table.insert(out, { face = face, texture = tex, across = across, cu = cu, cv = cv, seed = seed * 4 + k, style = style, own = own ~= nil })
 	end
 	part:SetAttribute("FacadeSeed", seed)
 	part:SetAttribute("FacadeWall", colour:ToHex())
+	if blind and #blind > 0 then
+		local list = {}
+		for _, b in blind do
+			table.insert(list, `{b[1]},{b[2]}`)
+		end
+		part:SetAttribute("FacadeBlind", table.concat(list, ";"))
+	end
 	part:AddTag(TAG)
 	return out
 end
@@ -234,9 +282,9 @@ local function dropFace(fr: FaceRec, key: number?, soft: boolean?)
 end
 
 -- A tower as shared/Facades.ends wants it.
-local function body(part: BasePart): any
+local function body(part: BasePart, seed: number): any
 	local p, s, r = part.Position, part.Size, part.CFrame.RightVector
-	return { x = p.X, z = p.Z, y0 = p.Y - s.Y / 2, y1 = p.Y + s.Y / 2, w = s.X, d = s.Z, yaw = math.atan2(-r.Z, r.X) }
+	return { x = p.X, z = p.Z, y0 = p.Y - s.Y / 2, y1 = p.Y + s.Y / 2, w = s.X, d = s.Z, yaw = math.atan2(-r.Z, r.X), seed = seed }
 end
 
 -- Works out where a tower's corners may be wrapped and which of its floors show, against the towers
@@ -257,7 +305,7 @@ local function setEnds(e: Entry)
 	end
 	for _, fr in e.faces do
 		local at, x = fr.frame.Position, fr.frame.XVector
-		if Shape.ends(fr.f, { x = at.X, y = b.y0, z = at.Z, ax = x.X, az = x.Z }, others) then
+		if Shape.ends(fr.f, { x = at.X, y = b.y0, z = at.Z, ax = x.X, az = x.Z }, others, e.blind) then
 			table.clear(fr.hidden)
 			dropFace(fr)
 		end
@@ -273,13 +321,28 @@ local function add(inst: Instance)
 	local wall = part:GetAttribute("FacadeWall")
 	seed = if type(seed) == "number" then seed else math.floor(part.Position.X + part.Position.Z * 3)
 	wall = if type(wall) == "string" then "#" .. wall else "#" .. part.Color:ToHex()
-	local style = Shape.style(seed)
-	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part) }
+	local style = Shape.style(seed, wall)
+	local e: Entry = { part = part, faces = {}, radius = part.Size.Magnitude / 2, body = body(part, seed) }
+	local blind = part:GetAttribute("FacadeBlind")
+	if type(blind) == "string" then
+		local list = {}
+		for bx, bz in string.gmatch(blind, "(%-?%d+),(%-?%d+)") do
+			local n = part.CFrame:VectorToWorldSpace(Vector3.new(tonumber(bx) :: number, 0, tonumber(bz) :: number))
+			table.insert(list, { n.X, n.Z })
+		end
+		e.blind = list
+	end
 	for k, face in SIDES do
 		local frame, across = faceFrame(part, face)
 		frame *= CFrame.new(0, -Shape.DROP[k], 0)
 		local f = Shape.face(across, part.Size.Y, wall, seed * 4 + k, style)
-		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, rich = {}, hidden = {} })
+		local plain = false
+		if type(blind) == "string" then
+			for side in string.gmatch(blind, "[^;]+") do
+				plain = plain or side == `{SIDE[face.Name][1]},{SIDE[face.Name][2]}`
+			end
+		end
+		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, rich = {}, hidden = {}, plain = plain })
 	end
 	entries[part] = e
 	-- (The buildings beside it look at their ends again: wanted.)
@@ -329,19 +392,6 @@ local function colour(hex: string): Color3
 	return c
 end
 
-local function material(name: string?): Enum.Material
-	if name == "Metal" then
-		return Enum.Material.Metal
-	elseif name == "Concrete" then
-		return Enum.Material.Concrete
-	elseif name == "Fabric" then
-		return Enum.Material.Fabric
-	elseif name == "Grass" then
-		return Enum.Material.Grass
-	end
-	return Enum.Material.SmoothPlastic
-end
-
 local function light(l: Light, on: boolean)
 	if on == l.lit then
 		return
@@ -367,7 +417,14 @@ local function build(fr: FaceRec, ci: number, cj: number, contents: boolean?): C
 	model.Name = if contents then "Rooms" else "Windows"
 	local lights = {}
 	local low = lowGraphics()
-	for _, p in (if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low)) do
+	local pieces = if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low, cj > 0 and fr.hidden[ci * 4096 + cj - 1] == true)
+	if contents and not low then
+		-- (What's out on the sills: flower boxes, air-conditioners.)
+		for _, p in Shape.sills(fr.f, ci, cj, Catalog.SEASON == "winter") do
+			table.insert(pieces, p)
+		end
+	end
+	for _, p in pieces do
 		local part = template:Clone()
 		part.Name = p.n
 		part.Size = Vector3.new(p.w, p.h, p.d)
@@ -474,14 +531,25 @@ local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number
 					local hid = fr.hidden[key]
 					if hid == nil then
 						-- Inside another tower (a podium, a wing)? Then it'd never be seen.
-						-- (The middle of what shows of it, over any building it stands behind.)
+						-- (Halfway up what shows of it over any building it stands behind, at each of its windows'
+						-- two sides and middle: a strip of one beside the wall it meets is wall to build too:
+						-- with one look at its middle, a bay over most of it left the rest a bare wall.)
 						local foot = math.max(y0, (f.first or 0) * f.cv)
-						local probe = fr.frame * Vector3.new((x0 + x1) / 2, (foot + y1) / 2, 2.5)
-						hid = foot >= y1
-						for _, other in near do
-							if other ~= part and inside(other, probe, 0) then
-								hid = true
-								break
+						hid = true
+						if foot < y1 then
+							for x = x0 + f.cu / 8, x1, f.cu * 3 / 8 do
+								local probe = fr.frame * Vector3.new(x, (foot + y1) / 2, 2.5)
+								local within = false
+								for _, other in near do
+									if other ~= part and inside(other, probe, 0) then
+										within = true
+										break
+									end
+								end
+								if not within then
+									hid = false
+									break
+								end
 							end
 						end
 						fr.hidden[key] = hid
@@ -538,6 +606,9 @@ local function nearGlows(eye: Vector3)
 			if fr.far then
 				continue
 			end
+			if fr.plain then
+				continue -- (a side wall with no windows)
+			end
 			if fr.glow then
 				if d > out then
 					fr.glow:Destroy()
@@ -545,7 +616,7 @@ local function nearGlows(eye: Vector3)
 					glowed[fr] = nil
 				end
 			elseif d < near then
-				local g = Facades.glowPicture(part, fr.face, fr.f.cu, fr.f.cv, fr.f.seed)
+				local g = Facades.glowPicture(part, fr.face, fr.f.cu, fr.f.cv, fr.f.seed, nil, fr.f.style)
 				if g then
 					Facades.setGlow(g, glowing)
 					fr.glow = g

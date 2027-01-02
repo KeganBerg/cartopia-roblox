@@ -14,6 +14,8 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("M
 local CallCardLooks = require(ReplicatedStorage.Shared:WaitForChild("CallCardLooks")) :: any
 local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) :: any
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
+local CityTextures = require(ReplicatedStorage.Shared:WaitForChild("CityTextures")) :: any
+local WallArt = require(ReplicatedStorage.Shared:WaitForChild("WallArt")) :: any
 local TrophyArt = require(ReplicatedStorage.Shared:WaitForChild("TrophyArt")) :: any
 local AvatarFaces = require(ReplicatedStorage.Shared:WaitForChild("AvatarFaces")) :: any
 local Pictures = require(script.Parent.Pictures)
@@ -63,6 +65,20 @@ function Splash.start()
 	end
 	for _, t in textures do
 		Pictures.resolve(t.image)
+	end
+	-- The city buildings' window pictures, by day and night.
+	for _, t in CityTextures do
+		for _, pic in { t.day, t.night } do
+			if pic.image ~= 0 then
+				Pictures.resolve(pic.image)
+			end
+		end
+	end
+	-- The ads and murals on its side walls.
+	for _, pic in WallArt do
+		if pic.image ~= 0 then
+			Pictures.resolve(pic.image)
+		end
 	end
 	-- The auras' particle pictures (leaves, petals, snowflakes...).
 	for _, t in AuraTextures do
