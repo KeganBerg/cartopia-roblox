@@ -625,6 +625,25 @@ return function(test)
 			end
 		end
 		assert(trees == 8, `{trees} trees in the square`)
+		-- The picnics and the flower patches: off the paths, and clear of the trees, each other and what
+		-- the quests stand on the lawn.
+		local taken: { { any } } = {}
+		for _, q in Downtown.props(Landscape) do
+			table.insert(taken, { q.x - mid, q.z - mid, 2, q.name })
+		end
+		for _, g in require("../src/shared/QuestProps").build("summer") do
+			table.insert(taken, { g.x - mid, g.z - mid, 3, g.id })
+		end
+		for _, set in { { Downtown.PICNICS, 5.9, "picnic" }, { Downtown.PATCHES, 4, "flowers" } } :: { { any } } do
+			for _, q in set[1] do
+				assert(math.min(math.abs(q[1]), math.abs(q[2])) > 6 + set[2], `{set[3]} on a path at {q[1]}, {q[2]}`)
+				assert(math.max(math.abs(q[1]), math.abs(q[2])) + set[2] < 77, `{set[3]} over the lawn's edge at {q[1]}, {q[2]}`)
+				for _, o in taken do
+					assert(math.sqrt((q[1] - o[1]) ^ 2 + (q[2] - o[2]) ^ 2) > set[2] + o[3], `{set[3]} at {q[1]}, {q[2]} on {o[4]}`)
+				end
+				table.insert(taken, { q[1], q[2], set[2], set[3] })
+			end
+		end
 	end)
 
 	test("landscape: Highvale's low blocks are rows of buildings, nothing hangs over the lanterns or stands twice", function()

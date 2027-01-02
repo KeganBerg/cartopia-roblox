@@ -95,7 +95,7 @@ const FAMILY = [
   [/^(Snowman|Hay|Pumpkin|Gourd|Corn|Tulip)/, 'seasonal'],
   [/^(Sign|SignPost)$/, 'gate sign'],
   [/^(StreetSign|Sign(Frame|Bracket|Clamp)|Light(Pole|Box|Collar|Cap|Finial)|Signal)$/, 'signal'],
-  [/^Sign(Pier|Plinth|Lantern|Finial|Cap|Line|Spot)|^Bed(Edge|Earth|Hedge|Snow|Bloom|Leaf)$/, 'town sign'], // Highvale's (shared/Downtown)
+  [/^Sign(Pier|Plinth|Lantern|Finial|Cap|Line|Spot)|^Bed(Edge|Earth|Hedge|Snow|Bloom|Leaf)$|^LawnFlower/, 'town sign'], // Highvale's beds and wildflowers (shared/Downtown), grown in among each other
   [/^(Path|PathEdge|Plaza|PlazaEdge|Edging)$/, 'square paving'],
   [/^(Shelter|BusStop)/, 'shelter'],
   [/^Subway/, 'subway'],

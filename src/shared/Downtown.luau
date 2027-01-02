@@ -406,10 +406,23 @@ local function townSign(out: { Piece }, sc: number, turn: number, winter: boolea
 			flowerClump(out, sc + a * math.cos(turn) - q * math.sin(turn), 1.6, sc - a * math.sin(turn) - q * math.cos(turn), k, blooms[1 + k % 3])
 		end
 	end
-	for _, a in { -11, 0, 11 } do
-		-- Spotlights in the bed, tipped up at the letters.
-		add("SignSpot", "Block", a, 2.1, 5, 1.3, 0.8, 0.9, "#25282c", "Metal", "fine", { rx = 0.6 })
-		add("SignSpotGlass", "Block", a, 2.6, 4.75, 1, 0.12, 0.6, "#fff1cf", "Glass", "fine", { lamp = "#ffe2b0", light = { range = 20, brightness = 1.2, colour = "#ffe2b0" } })
+	-- Spotlights in both beds, tipped up at the letters: a stake, a drum with a brass rim, its glass.
+	for _, side in { { 1, 5.1, 1.7 }, { -1, 4.75, 1.45 } } do
+		for _, a in { -11, 0, 11 } do
+			local head, tilt = turn - side[1] * HALF_PI, 0.85
+			-- (k along the beam from the drum's middle.)
+			local function part(n: string, k: number, w: number, dia: number, c: string, m: string, extra: { [string]: any }?)
+				local x: { [string]: any } = { ry = head, rz = tilt }
+				for key, value in extra or {} do
+					x[key] = value
+				end
+				add(n, "Cylinder", a, side[3] + 0.95 + k * math.sin(tilt), side[1] * (side[2] - k * math.cos(tilt)), w, dia, dia, c, m, "fine", x)
+			end
+			add("SignSpotStake", "Cylinder", a, side[3] + 0.35, side[1] * side[2], 1.1, 0.22, 0.22, "#25282c", "Metal", "fine", { rz = HALF_PI })
+			part("SignSpot", 0, 1.1, 0.95, "#25282c", "Metal")
+			part("SignSpotRim", 0.56, 0.16, 1.1, gilt, "Metal")
+			part("SignSpotGlass", 0.62, 0.1, 0.9, "#fff1cf", "Glass", { lamp = "#ffe2b0", light = { range = 20, brightness = 1.2, colour = "#ffe2b0" } })
+		end
 	end
 end
 
@@ -452,6 +465,156 @@ local function cornerBeds(out: { Piece }, inner: number, winter: boolean, season
 					flowerClump(out, c[1] * (if alongU then i else j), 1.35, c[2] * (if alongU then j else i), n + c[1] * 20 + c[2] * 50, blooms[1 + n % 3])
 				end
 			end
+		end
+	end
+end
+
+-- A picnic on the lawn, its middle at (u, v): a gingham blanket and what somebody's brought. kind 1: a
+-- wicker basket, plates of sandwiches and melon, a jug. 2: cushions, books and a flask. 3: a basket,
+-- a football and a cake.
+local CLOTHS = { { "#c8323a", "#e58a8e" }, { "#2f5f9e", "#8fb0d6" }, { "#d99a24", "#edc98a" } }
+local GRASS = 0.8 -- the lawn's top
+local function picnic(out: { Piece }, u: number, v: number, turn: number, kind: number)
+	local cos, sin = math.cos(turn), math.sin(turn)
+	local function add(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, m: string, extra: { [string]: any }?)
+		local p: Piece = { n = n, s = s, u = u + a * cos + b * sin, y = GRASS + y, v = v - a * sin + b * cos, w = w, h = h, d = d, ry = turn, c = c, m = m, lod = "fine" }
+		for k, x in extra or {} do
+			p[k] = if k == "ry" then turn + x else x
+		end
+		table.insert(out, p)
+	end
+	local deep, pale = CLOTHS[kind][1], CLOTHS[kind][2]
+	-- The cloth: white, bands one way and the other, darkest where they cross, a hem round it.
+	add("PicnicCloth", "Block", 0, 0.05, 0, 8, 0.1, 8, "#f4f4f2", "Fabric", { lod = "near" })
+	for i = -1.5, 1.5 do
+		add("PicnicBand", "Block", i * 2, 0.07, 0, 1, 0.1, 8, pale, "Fabric")
+		add("PicnicBand", "Block", 0, 0.085, i * 2, 8, 0.1, 1, pale, "Fabric")
+		for j = -1.5, 1.5 do
+			add("PicnicCheck", "Block", i * 2, 0.1, j * 2, 1, 0.1, 1, deep, "Fabric")
+		end
+	end
+	for _, e in { -1, 1 } do
+		add("PicnicHem", "Block", 0, 0.08, e * 4.08, 8.32, 0.13, 0.16, deep, "Fabric")
+		add("PicnicHem", "Block", e * 4.08, 0.08, 0, 0.16, 0.13, 8, deep, "Fabric")
+	end
+	local top = 0.15
+	local function disc(n: string, a: number, y: number, b: number, h: number, dia: number, c: string, m: string)
+		add(n, "Cylinder", a, top + y + h / 2, b, h, dia, dia, c, m, { rz = HALF_PI })
+	end
+	local function basket(a: number, b: number)
+		local wicker, dark = "#b98345", "#8a5a2b"
+		add("Basket", "Block", a, top + 0.6, b, 2.4, 1.2, 1.5, wicker, "WoodPlanks")
+		for k = 0, 2 do
+			add("BasketWeave", "Block", a, top + 0.2 + k * 0.4, b, 2.48, 0.1, 1.58, dark, "Wood")
+		end
+		for _, e in { -1, 1 } do
+			-- (Two flaps, one ajar over a folded cloth.)
+			add("BasketLid", "Block", a + e * (if e > 0 then 0.68 else 0.62), top + (if e > 0 then 1.5 else 1.27), b, 1.24, 0.12, 1.64, dark, "WoodPlanks", { rz = if e > 0 then 0.4 else 0 })
+			add("BasketHandle", "Block", a, top + 1.55, b + e * 0.66, 0.2, 0.9, 0.12, dark, "Wood")
+		end
+		add("BasketCloth", "Block", a + 0.5, top + 1.24, b, 1, 0.14, 1.2, "#f4f4f2", "Fabric")
+		add("BasketHandle", "Block", a, top + 2.02, b, 0.2, 0.14, 1.44, dark, "Wood")
+	end
+	local function plate(a: number, b: number)
+		disc("Plate", a, 0, b, 0.08, 1.3, "#f4f4f2", "SmoothPlastic")
+		disc("PlateRim", a, 0, b, 0.11, 0.95, "#dfe5ea", "SmoothPlastic")
+	end
+	local function sandwich(a: number, b: number, ry: number)
+		for _, l in { { 0.18, "#d9a866" }, { 0.3, "#6fae3f" }, { 0.38, "#d8432f" }, { 0.5, "#d9a866" } } do
+			add("Sandwich", "Wedge", a, top + l[1], b, if l[2] == "#d9a866" then 0.16 else 0.1, 0.62, 0.62, l[2], "SmoothPlastic", { ry = ry, rz = HALF_PI })
+		end
+	end
+	local function cushion(a: number, b: number, ry: number, c: string)
+		-- (Plump in the middle, piped round its seam.)
+		for _, l in { { 2.1, 0.1, "#f4f4f2" }, { 2, 0.34, c }, { 1.78, 0.46, c }, { 1.45, 0.55, c } } do
+			add("Cushion", "Cylinder", a, top + 0.28, b, l[2], l[1], l[1], l[3], "Fabric", { ry = ry, rz = HALF_PI })
+		end
+		add("CushionButton", "Ball", a, top + 0.56, b, 0.22, 0.14, 0.22, "#f4f4f2", "SmoothPlastic")
+	end
+	local function flask(a: number, b: number, c: string)
+		disc("Flask", a, 0, b, 1.1, 0.5, c, "SmoothPlastic")
+		disc("FlaskBand", a, 0.95, b, 0.12, 0.54, "#c9ced3", "Metal")
+		disc("FlaskCup", a, 1.1, b, 0.35, 0.42, "#c9ced3", "Metal")
+	end
+	if kind == 1 then
+		basket(-2, -2.1)
+		plate(1.4, -1)
+		sandwich(1.2, -1, 0.4)
+		sandwich(1.65, -0.9, 2.2)
+		plate(0.2, 1.8)
+		for k, ry in { 0.3, 1.5 } do
+			-- (Slices of melon: a wedge of red flesh, a pale line, the rind.)
+			local b, r = 1.55 + k * 0.17, ry
+			local function slab(off: number, w: number, c: string, shape: string, long: number)
+				add("Melon", shape, 0.2 + off * math.cos(r), top + 0.14 + k * 0.1, b - off * math.sin(r), 0.14, w, long, c, "SmoothPlastic", { ry = r, rz = HALF_PI })
+			end
+			slab(0, 0.6, "#e23e4b", "Wedge", 0.8)
+			slab(0.33, 0.07, "#eaf3d8", "Block", 0.84)
+			slab(0.41, 0.1, "#3c8a3a", "Block", 0.88)
+		end
+		disc("Jug", 2.8, 0, 1.6, 1.1, 0.8, "#f3c93f", "Glass")
+		disc("JugRim", 2.8, 1.1, 1.6, 0.1, 0.86, "#f4f4f2", "SmoothPlastic")
+		for _, q in { { 2.9, 0.4 }, { 1.9, 2.5 } } do
+			disc("Cup", q[1], 0, q[2], 0.5, 0.4, "#c8323a", "SmoothPlastic")
+		end
+	elseif kind == 2 then
+		cushion(-2, -1.8, 0.3, "#e0a63a")
+		cushion(1.9, -2, -0.4, "#d2604f")
+		for k, c in { "#7b3f5f", "#2f6f63", "#c98a2e" } do
+			add("Book", "Block", -1.6, top - 0.12 + k * 0.25, 1.8, 1.3, 0.22, 0.95, c, "SmoothPlastic", { ry = k * 0.35 })
+			add("BookPages", "Block", -1.6, top - 0.12 + k * 0.25, 1.8, 1.2, 0.15, 0.99, "#f4f4f2", "SmoothPlastic", { ry = k * 0.35 })
+		end
+		-- One left open, face up.
+		add("OpenBook", "Block", 1.2, top + 0.02, 0.6, 1.8, 0.05, 1.25, "#7b3f5f", "SmoothPlastic")
+		for _, e in { -1, 1 } do
+			add("OpenBook", "Block", 1.2 + e * 0.42, top + 0.1, 0.6, 0.84, 0.09, 1.15, "#f7f7f5", "SmoothPlastic", { rz = e * 0.14 })
+		end
+		flask(2.9, 1.9, "#2f6f63")
+		disc("Cup", 2.2, 0, 2.5, 0.4, 0.42, "#c9ced3", "Metal")
+	else
+		basket(2, -2)
+		plate(-1.5, 0.9)
+		disc("Cake", -1.5, 0.1, 0.9, 0.55, 0.95, "#8a4f2e", "SmoothPlastic")
+		disc("CakeIcing", -1.5, 0.6, 0.9, 0.16, 1.02, "#f6b7c6", "SmoothPlastic")
+		for k = 0, 4 do
+			local a = k / 5 * math.pi * 2
+			add("CakeBerry", "Ball", -1.5 + math.cos(a) * 0.33, top + 0.84, 0.9 + math.sin(a) * 0.33, 0.18, 0.18, 0.18, "#d3232f", "SmoothPlastic")
+		end
+		for _, q in { { 0.6, 1.9 }, { 1.7, 1.3 } } do
+			plate(q[1], q[2])
+		end
+		flask(-2.9, -1.2, "#b5432f")
+		cushion(-1.9, -2.7, 0.2, "#3f7fb0")
+	end
+end
+
+-- Wildflowers in drifts over the square's lawn, clear of the paths, the trees and what stands on it; in
+-- winter low drifts of snow lie there instead.
+local PATCHES = { { 66, 14 }, { 14, 66 }, { 48, 30 }, { -66, -14 }, { -14, -66 }, { -54, -46 }, { 66, -14 }, { 14, -66 }, { -66, 14 }, { -14, 66 }, { -56, 54 } }
+local PICNICS = { { 37, 41, 0.35 }, { -38, -38, -0.5 }, { 59, -52, 0.9 } }
+Downtown.PICNICS, Downtown.PATCHES = PICNICS, PATCHES
+local function lawnLife(out: { Piece }, winter: boolean, season: string?)
+	local blooms = BLOOMS[season or "summer"] or BLOOMS.summer
+	for i, q in PATCHES do
+		if winter then
+			Nature.drift(out, "LawnDrift", q[1], GRASS, q[2], 9 + 3 * hash(i, 401), 1.1, hash(i, 402) * math.pi, i)
+			continue
+		end
+		-- (Loosely round the patch's middle, one colour with a little of the next.)
+		for k = 0, 7 do
+			local a, r = k * 2.39996 + i, 2.9 * math.sqrt((k + 0.3) / 8)
+			local c = blooms[1 + (i + (if k % 3 == 2 then 1 else 0)) % 3]
+			local u, v = q[1] + math.cos(a) * r, q[2] + math.sin(a) * r
+			if k % 2 == 0 then
+				flowerClump(out, u, GRASS - 0.15, v, i * 10 + k, c)
+			else
+				Nature.flowers(out, "LawnFlower", u, GRASS, v, 2 + 0.6 * hash(i * 10 + k, 403), i * 10 + k, c, "#ffd54f")
+			end
+		end
+	end
+	if not winter then
+		for i, q in PICNICS do
+			picnic(out, q[1], q[2], q[3], i)
 		end
 	end
 end
@@ -694,6 +857,7 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 			end
 		end
 		cornerBeds(out, inner, winter, season)
+		lawnLife(out, winter, season)
 		-- The sign faces the avenues' corner (+x, +z), at the square's corner by them.
 		local sc = inner - 16
 		-- (A part's front is its -Z side: turned -135 degrees, that looks along +x, +z.)

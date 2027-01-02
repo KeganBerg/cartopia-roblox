@@ -14,6 +14,11 @@
 -- top there, turn the way it faces (as shared/DistrictKit: the thing's front looks out along +t,
 -- which is -v at turn 0).
 
+local env = (getfenv(1) :: any)
+local Nature: any = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Nature")) :: any
+	else (require :: any)("./Nature")
+
 local Seasonal = {}
 
 type Piece = { [string]: any }
@@ -40,31 +45,30 @@ local function placer(out: { Piece }, u: number, v: number, turn: number)
 end
 
 -- A wreath on a lamp post (post radius r, the wreath's middle h above y), on the post's street
--- side: a ring of evergreen tufts, red berries, a red bow at the bottom with two tails.
+-- side: evergreen sprays round a ring, sprigs of red berries, a ribbon bow with two tails and a
+-- dusting of snow (the nature kit's "wreathA", its front to -z).
+local WREATH = {
+	{ "core", "Wreath", "#1b4429" },
+	{ "shade", "Wreath", "#24583a" },
+	{ "leaf", "Wreath", "#3d7d4a" },
+	{ "berry", "WreathBerry", "#d3232f" },
+	{ "bow", "WreathBow", "#c8202c" },
+	{ "knot", "WreathBow", "#a31621" },
+	{ "snow", "WreathSnow", Nature.SNOW },
+}
+local WREATH_SIZE = 1.1
 function Seasonal.wreath(out: { Piece }, u: number, v: number, y: number, turn: number, r: number, h: number)
 	local put = placer(out, u, v, turn)
-	local t = r + 0.42
-	local R = 0.85
+	h -= 0.3 -- (its sprays clear of the banner's rod above)
+	-- (Its back against the post.)
+	local t = r + 0.2
+	local wu, wv = u - math.sin(turn) * t, v - math.cos(turn) * t
 	-- (All of it only up close: "fine", one on every lamp.)
-	local n = 8
-	for k = 0, n - 1 do
-		local f = k / n * math.pi * 2
-		local c = if k % 2 == 0 then "#1f5a32" else "#2d6e3e"
-		put({ n = "Wreath", s = "Egg", y = y + h + math.sin(f) * R, w = 0.8, h = 0.8, d = 0.8, c = c, m = "LeafyGrass" }, math.cos(f) * R, t)
+	for _, w in WREATH do
+		table.insert(out, Nature.piece(w[2], "wreathA", w[1], wu, y + h, wv, WREATH_SIZE, WREATH_SIZE, turn, w[3], if w[1] == "snow" then "Snow" else "SmoothPlastic", "fine"))
 	end
-	for k = 0, 3 do
-		local f = (k + 0.5) / 4 * math.pi * 2 + 0.3
-		put({ n = "WreathBerry", s = "Ball", y = y + h + math.sin(f) * R * 0.95, w = 0.2, h = 0.2, d = 0.2, c = "#c62828", m = "SmoothPlastic" }, math.cos(f) * R * 0.95, t + 0.24)
-	end
-	-- The bow: two loops, a knot, two tails hanging.
-	local by = y + h - R
-	for _, s in { -1, 1 } do
-		put({ n = "WreathBow", s = "Block", y = by + 0.05, w = 0.5, h = 0.34, d = 0.12, rz = s * 0.35, c = "#d32f2f", m = "Fabric" }, s * 0.3, t + 0.28)
-		put({ n = "WreathBow", s = "Block", y = by - 0.4, w = 0.14, h = 0.55, d = 0.08, rz = s * 0.25, c = "#b71c1c", m = "Fabric" }, s * 0.14, t + 0.26)
-	end
-	put({ n = "WreathBow", s = "Egg", y = by + 0.05, w = 0.24, h = 0.24, d = 0.2, c = "#b71c1c", m = "Fabric" }, 0, t + 0.3)
 	-- (It hangs from a wire round the post.)
-	put({ n = "WreathWire", s = "Cylinder", y = y + h + R + 0.15, w = 0.06, h = r * 2 + 0.16, d = r * 2 + 0.16, rz = HALF_PI, c = "#3a3a3a", m = "Metal" }, 0, 0)
+	put({ n = "WreathWire", s = "Cylinder", y = y + h + 1.08, w = 0.06, h = r * 2 + 0.16, d = r * 2 + 0.16, rz = HALF_PI, c = "#3a3a3a", m = "Metal" }, 0, 0)
 end
 
 -- A snowman facing +t: three snowballs, coal eyes, smile and buttons, a carrot nose, stick arms

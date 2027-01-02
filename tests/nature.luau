@@ -47,6 +47,13 @@ return function(test)
 				end
 			end
 		end
+		local hung = {}
+		require("../src/shared/Seasonal").wreath(hung, 0, 0, 0, 0, 0.4, 6)
+		for _, p in hung do
+			if p.mesh then
+				used[string.match(p.mesh, "^nature:(%w+)")] = true
+			end
+		end
 		for name in Shapes do
 			assert(used[name], `{name} is never planted`)
 		end

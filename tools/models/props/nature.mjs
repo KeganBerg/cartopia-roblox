@@ -403,6 +403,80 @@ function tree(seed, { drawn, sides, joints, reach = 1 }) {
   return snow.idx.length ? { bark, snow } : { bark }
 }
 
+// ---- A Christmas wreath: 2.3 studs across at size 1, its middle at the origin, its front to -z -----
+// Evergreen sprays laid round a ring, all sweeping one way, sprigs of berries, a ribbon bow with two
+// tails at the foot and a dusting of snow on top. (It was eight green balls.)
+function wreath(seed) {
+  const rnd = random(seed), R = 0.84, r = 0.2
+  const ring = (x, y, z) => Math.hypot(Math.hypot(x, y) - R, z * 1.15) - r
+  const box = { lo: [-1.3, -1.3, -0.45], hi: [1.3, 1.5, 0.45], step: 0.05, err: 0.02, soft: 0.04 }
+  const core = fielded(ring, box, 260), leaf = new Build(), shade = new Build(), berry = new Build(), bow = new Build(), knot = new Build()
+  const both = (b, pts, n) => { // (one flat face, drawn from the side n is on)
+    const i = pts.map((p, k) => b.v(p, Array.isArray(n[0]) ? n[k] : n)), m = Array.isArray(n[0]) ? n[0] : n
+    for (let k = 2; k < i.length; k++) dot(cross(sub(pts[k - 1], pts[0]), sub(pts[k], pts[0])), m) > 0 ? b.tri(i[0], i[k - 1], i[k]) : b.tri(i[0], i[k], i[k - 1])
+  }
+  // The sprays: a twig lying along the ring, needles in pairs down it.
+  const SPRAYS = 117
+  for (let k = 0; k < SPRAYS; k++) {
+    const a = ((k + rnd() * 0.5) / SPRAYS) * Math.PI * 2, lane = k % 3, q = [-0.95, 0, 0.95][lane] + (rnd() - 0.5) * 0.5 // round the tube: inside, front, outside
+    const out = [Math.cos(a), Math.sin(a), 0], on = [-Math.sin(a), Math.cos(a), 0]
+    const n = unit([out[0] * Math.sin(q), out[1] * Math.sin(q), -Math.cos(q)])
+    const foot = add(out.map((x) => x * R), n, r * 0.94), side0 = unit(cross(n, on))
+    const dir = unit(add(add(on, side0, (rnd() - 0.5) * 0.9 - Math.sign(q) * 0), n, 0.3 + rnd() * 0.25)), side = unit(cross(dir, n)), up = unit(cross(side, dir))
+    const face = dot(up, n) > 0 ? up : up.map((x) => -x), long = 0.34 + rnd() * 0.12, to = rnd() + n[1] * 0.25 > 0.45 ? leaf : shade
+    for (let j = 0; j < 6; j++) for (const s of [-1, 1]) {
+      const at = add(foot, dir, long * (0.05 + j * 0.15)), len = 0.17 * (1 - j * 0.07)
+      const tip = add(add(add(at, side, s * len * 0.72), dir, len * 0.72), face, 0.025), w = 0.02
+      both(to, [add(at, dir, -w), tip, add(at, dir, w * 2.2)], [add(face, side, s * 0.3), add(n, face, 0.6), add(face, side, s * 0.3)])
+    }
+    both(to, [add(add(foot, dir, long * 0.8), side, -0.018), add(foot, dir, long * 1.2), add(add(foot, dir, long * 0.8), side, 0.018)], face)
+  }
+  // Berries, in threes.
+  const ball = (b, c, rad) => {
+    const N = 7, rows = [-0.62, 0.1, 0.72].map((h) => Array.from({ length: N }, (_, j) => { const t = (j / N) * Math.PI * 2 + h, w = Math.sqrt(1 - h * h), d = [w * Math.cos(t), w * Math.sin(t), -h]; return b.v(add(c, d, rad), d) }))
+    const top = b.v(add(c, [0, 0, -1], rad), [0, 0, -1])
+    const t = (x, y, z) => { const P = [x, y, z].map((i) => b.pos.slice(i * 3, i * 3 + 3)); dot(cross(sub(P[1], P[0]), sub(P[2], P[0])), sub(P[0], c)) > 0 ? b.tri(x, y, z) : b.tri(x, z, y) }
+    for (let j = 0; j < N; j++) { const i = (j + 1) % N; for (const g of [0, 1]) { t(rows[g][j], rows[g][i], rows[g + 1][i]); t(rows[g][j], rows[g + 1][i], rows[g + 1][j]) } t(rows[2][j], rows[2][i], top) }
+  }
+  for (const a of [0.25, 1.12, 2.05, 2.95, 3.85, 5.55]) {
+    for (let j = 0; j < 3; j++) { const t = a * 2 + (j / 3) * Math.PI * 2; ball(berry, [Math.cos(a) * R + Math.cos(t) * 0.07, Math.sin(a) * R + Math.sin(t) * 0.07, -r - 0.09 - 0.02 * j], 0.068) }
+  }
+  // The bow: two plump loops pinched at the knot, and two tails cut to a V.
+  const C = [0, -R + 0.02, -r - 0.16]
+  for (const s of [-1, 1]) {
+    const K = 9, M = 10, rings = []
+    for (let k = 0; k <= K; k++) {
+      const t = k / K, x = 0.05 + 0.55 * t, hgt = 0.065 + 0.17 * Math.sin(Math.min(1, t * 1.18) * Math.PI * 0.78) * (t > 0.85 ? Math.sqrt(Math.max(0, 1 - ((t - 0.85) / 0.15) ** 2)) * 0.5 + 0.5 : 1), deep = 0.05 + 0.08 * Math.sin(t * Math.PI * 0.85)
+      const y = 0.17 * t - 0.03 * t * t
+      rings.push(Array.from({ length: M }, (_, j) => {
+        const q = (j / M) * Math.PI * 2, crease = 1 - 0.3 * Math.exp(-((Math.cos(q)) ** 2) * 9) * (Math.sin(q) < 0 ? 1 : 0) * (1 - t * 0.6)
+        return bow.v([C[0] + s * x, C[1] + y + hgt * Math.cos(q), C[2] + deep * Math.sin(q) * crease], [s * (t - 0.45) * 0.6, Math.cos(q), Math.sin(q) * 1.5])
+      }))
+    }
+    const mid = (r0) => r0.reduce((m, i) => m.map((x, e) => x + bow.pos[i * 3 + e] / r0.length), [0, 0, 0])
+    const t3 = (x, y, z, c) => { const P = [x, y, z].map((i) => bow.pos.slice(i * 3, i * 3 + 3)); dot(cross(sub(P[1], P[0]), sub(P[2], P[0])), sub(P[0], c)) > 0 ? bow.tri(x, y, z) : bow.tri(x, z, y) }
+    for (let k = 1; k <= K; k++) for (let j = 0; j < M; j++) { const i = (j + 1) % M, c = mid([...rings[k - 1], ...rings[k]]); t3(rings[k - 1][j], rings[k - 1][i], rings[k][i], c); t3(rings[k - 1][j], rings[k][i], rings[k][j], c) }
+    const last = rings[K], c = mid(last), tip = bow.v(add(c, [s, 0.2, 0], 0.03), [s, 0, 0])
+    for (let j = 0; j < M; j++) t3(last[j], last[(j + 1) % M], tip, add(c, [s, 0, 0], -0.2))
+    // A tail: a ribbon that swings out and waves.
+    const T = 6, at = (t) => [C[0] + s * (0.04 + 0.27 * t + 0.03 * Math.sin(t * 6)), C[1] - 0.04 - 0.72 * t, C[2] + 0.07 + 0.045 * Math.sin(t * 7 + s)]
+    for (let k = 0; k < T; k++) {
+      const row = (t) => { const p = at(t), w = 0.05 + 0.06 * t, d = [Math.cos(0.35), s * Math.sin(0.35), 0]; return [add(p, d, -w), add(p, d, w)] }
+      const [a, b] = row(k / T), [d, e] = row((k + 1) / T), tilt = [0, 0.5 * Math.cos(((k + 0.5) / T) * 7 + s), -1], m = add(a, sub(b, a), 0.5), end = add(d, sub(e, d), 0.5)
+      for (const z of [1, -1]) {
+        const n = tilt.map((x) => x * z)
+        if (k < T - 1) both(bow, [a, b, e, d], n)
+        else { const notch = add(end, sub(m, end), 0.75); both(bow, [a, m, notch, d], n); both(bow, [m, b, e, notch], n) }
+      }
+    }
+  }
+  ball(knot, add(C, [0, 0, 1], 0.0), 0.12)
+  // Snow on its top, thinning down the sides.
+  const edge = layers(noise(seed + 5), 2)
+  const snow = fielded((x, y, z) => smax(ring(x, y - 0.1, z) + 0.035 + 0.045 * edge(x * 5, y * 5, z * 5), 0.46 - y + 0.12 * edge(x * 3, 2, z * 3), 0.05), box, 230, (t) => t.every((p) => ring(...p) < 0.0))
+  return { core, leaf, shade, berry, bow, knot, snow }
+}
+
 // ---- Trees in leaf: 17.6 studs tall at size 1, as the bare ones -----------------------------------
 // A trunk that splits into limbs, each ending in its own clump of leaves, so the crown is lumpy and
 // open underneath. Clumps: [x, y, z, r]. Leaves: `count` folded ones `long` studs, in two tones over a
@@ -556,6 +630,7 @@ const kit = {
   flowerA: flowers(7, 9), flowerB: flowers(23, 7),
   weedA: weed(3, 9), weedB: weed(12, 7),
   printL: print(-1), printR: print(1),
+  wreathA: wreath(12),
   treeA: tree(6, FULL), treeB: tree(19, { ...FULL, reach: 0.85 }), treeC: tree(35, { ...FULL, reach: 1.2 }),
   farA: tree(6, FAR), farB: tree(19, { ...FAR, reach: 0.85 }), farC: tree(35, { ...FAR, reach: 1.2 }),
   ...Object.fromEntries(Object.entries({
