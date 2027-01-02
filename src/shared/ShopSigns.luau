@@ -275,7 +275,7 @@ function ShopSigns.board(look: any, w: number, h: number, mark: boolean?): ({ an
 	if design == "marquee" then
 		face, edge, ink, lamp = 1.56, 0.95, "#16161a", nil
 		add("Marquee", 0, 0, 0, w, h, 1.5, look.bg, "SmoothPlastic")
-		add("MarqueeFace", 0, 0, 1.44, w - 1, h - 1, 0.12, "#fff6e0", "SmoothPlastic", { lamp = "#ffdf9c" })
+		add("MarqueeFace", 0, 0, 1.44, w - 1, h - 1, 0.12, "#fff6e0", "SmoothPlastic", { lamp = "#ffecd0" })
 		local n = math.floor(w / 1.5)
 		for k = 0, n - 1 do
 			for _, e in { -1, 1 } do
@@ -567,7 +567,7 @@ function ShopSigns.chalkboard(o: any)
 		p.y, p.rx, p.ry, p.lod = o.floor + up, lean, turn, p.lod or "fine"
 		o.put(p, o.a - x * cy + z * sy, o.b + x * sy + z * cy)
 	end
-	on({ n = "ChalkBoard", s = "Block", w = W, h = H - 0.3, d = 0.12, c = "#23282a", m = "Slate" }, 0, H / 2 + 0.15, 0)
+	on({ n = "ChalkBoard", s = "Block", w = W, h = H - 0.4, d = 0.12, c = "#23282a", m = "Slate" }, 0, H / 2 + 0.17, 0) -- (its edges in the rails, not level with them)
 	for _, e in { -1, 1 } do
 		on({ n = "ChalkFrame", s = "Block", w = 0.2, h = H + 0.12, d = 0.24, c = wood, m = "Wood" }, e * (W / 2), H / 2 + 0.06, 0)
 	end
@@ -732,7 +732,7 @@ function ShopSigns.dress(o: any)
 	-- A picture house's lit box, 1.5 deep, standing on the plane b: bulbs along its head and foot.
 	local function marquee(w: number, y0: number, h: number, plane: number, rim: string)
 		box("Marquee", 0, y0, plane - 0.75, w, h, 1.5, rim, "SmoothPlastic")
-		box("MarqueeFace", 0, y0 + 0.5, plane - 1.5, w - 1, h - 1, 0.12, "#fff6e0", "SmoothPlastic", { lamp = "#ffdf9c" })
+		box("MarqueeFace", 0, y0 + 0.5, plane - 1.5, w - 1, h - 1, 0.12, "#fff6e0", "SmoothPlastic", { lamp = "#ffecd0" })
 		local n = math.floor(w / 1.5)
 		for k = 0, n - 1 do
 			for _, s in { 0.25, h - 0.25 } do

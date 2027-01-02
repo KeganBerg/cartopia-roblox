@@ -112,6 +112,41 @@ task.spawn(function()
 					n += 1
 				end
 				print(string.format("SURFRATE %s-%s: %.1f fps", v[1], hour[1], n / (os.clock() - from)))
+				if v[1] == "signstreet" or v[1] == "highstreet" then
+					-- The same view without the signs' pieces, and again with them: what they cost.
+					local hidden, CS = {}, game:GetService("CollectionService")
+					for _, p in workspace:GetDescendants() do
+						if p:IsA("BasePart") and p:GetAttribute("Order") and p.LocalTransparencyModifier == 0 then
+							p.LocalTransparencyModifier = 1
+							table.insert(hidden, p)
+						end
+					end
+					for _, with in { "without signs", "with signs" } do
+						if with == "with signs" then
+							for _, p in hidden do
+								p.LocalTransparencyModifier = 0
+							end
+						end
+						task.wait(1.5)
+						n, from = 0, os.clock()
+						while os.clock() - from < 4 do
+							RunService.RenderStepped:Wait()
+							n += 1
+						end
+						print(string.format("SURFRATE %s-%s %s: %.1f fps (%d pieces)", v[1], hour[1], with, n / (os.clock() - from), #hidden))
+					end
+					local C = player.PlayerScripts.Client
+					local life = require(C:WaitForChild("SignLife")).state()
+					local fade, wet = require(C:WaitForChild("StreetGlow")).now()
+					local eye, near, lit = workspace.CurrentCamera.CFrame.Position, 0, 0
+					for _, p in CS:GetTagged("SignGlow") do
+						if p:IsDescendantOf(workspace) and (p:GetAttribute("GlowAt") - eye).Magnitude < 190 then
+							near += 1
+							lit += if require(C:WaitForChild("WindowLights")).nightFor(p) then 1 else 0
+						end
+					end
+					print("SURFLIFE", v[1], hour[1], "pools", life.pools, "streaks", life.streaks, "lights", life.lights, "fade", fade, "wet", wet, "signs near", near, "lit", lit)
+				end
 			end
 		end
 	end
