@@ -110,6 +110,43 @@ export const ROLL_CARS = [
     wheels: { rim: 'turbine', rimColor: '#d39b55', caliper: '#d39b55', seat: '#e6e9f2' },
     shape: { len: 1.6, wid: 0.88, body: 0.22, lift: 0.07, cabinLen: 0.7, cabinH: 0.14, cabinZ: -0.05, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.154, drop: 0.02, nose: 0.08 },
   },
+  // Six more (Kegan, 2027-01-02: "more cars more animations"), filling the steps between the older ones.
+  {
+    id: 'fossil', name: 'Tarrock Fossil', body: 'fossil', geo: 'fossilGeo', cls: 'super', price: 420000, unlockLevel: 34,
+    power: 74, grip: 66, weight: 38, skill: 'torque', likes: ['junkyard', 'library', 'gallery'], colors: ['#6b4a30', '#3c4a3a', '#7d2f22'],
+    wheels: { rim: 'turbine', rimColor: '#3a3330', caliper: '#ff9a1f', seat: '#4a3626' },
+    shape: { len: 1.56, wid: 0.88, body: 0.24, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.158, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'ronin', name: 'Kuroda Ronin', body: 'ronin', geo: 'roninGeo', cls: 'super', price: 900000, unlockLevel: 38,
+    power: 88, grip: 84, weight: 34, skill: 'smooth', likes: ['gallery', 'cityhall', 'library'], colors: ['#8a1220', '#1d2b4f', '#2f4a36'],
+    wheels: { rim: 'split', rimColor: '#d39b55', caliper: '#c1121f', seat: '#5a1420' },
+    shape: { len: 1.56, wid: 0.88, body: 0.24, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.154, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'pharaoh', name: 'Anuket Pharaoh', body: 'pharaoh', geo: 'pharaohGeo', cls: 'super', price: 1600000, unlockLevel: 42,
+    power: 96, grip: 90, weight: 32, skill: 'slipstream', likes: ['cityhall', 'gallery', 'hq'], colors: ['#12306e', '#f0ead8', '#14100c'],
+    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#2fd6c0', seat: '#d9c8a0' },
+    shape: { len: 1.6, wid: 0.86, body: 0.24, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'kraken', name: 'Thalvara Kraken', body: 'kraken', geo: 'krakenGeo', cls: 'super', price: 2400000, unlockLevel: 45,
+    power: 106, grip: 97, weight: 31, skill: 'torque', likes: ['marina', 'club', 'haunted'], colors: ['#0d4a54', '#4a1440', '#141826'],
+    wheels: { rim: 'turbine', rimColor: '#2b3a40', caliper: '#ff5aa0', seat: '#20343a' },
+    shape: { len: 1.58, wid: 0.88, body: 0.24, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.154, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'kintsugi', name: 'Shirogane Kintsugi', body: 'kintsugi', geo: 'kintsugiGeo', cls: 'super', price: 9000000, unlockLevel: 49,
+    power: 148, grip: 128, weight: 14, skill: 'smooth', likes: ['gallery', 'library', 'glasstower'], colors: ['#f4f6fa', '#15161b', '#9fc3cf'],
+    wheels: { rim: 'split', rimColor: '#d39b55', caliper: '#2f5fd0', seat: '#e9edf5' },
+    shape: { len: 1.58, wid: 0.87, body: 0.24, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.154, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'dragon', name: 'Vorgath Dragon', body: 'dragon', geo: 'dragonGeo', cls: 'super', price: 10000000, unlockLevel: 50,
+    power: 155, grip: 134, weight: 10, skill: 'nitro', likes: ['haunted', 'helipad', 'glasstower'], colors: ['#0c5a3a', '#6e0f1a', '#15151d'],
+    wheels: { rim: 'turbine', rimColor: '#d39b55', caliper: '#ff5a14', seat: '#3a1412' },
+    shape: { len: 1.6, wid: 0.88, body: 0.24, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.12, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.158, drop: 0.02, nose: 0.06 },
+  },
   // The Temple of the Sun's prize on Mango Key (Roblox only; look and 750,000 value OK'd by Kegan 2026-12-25).
   {
     id: 'sunscale', name: 'Sunscale', body: 'sunscale', geo: 'sunscaleGeo', cls: 'super', price: 750000, unlockLevel: 1, event: true,

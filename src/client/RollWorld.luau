@@ -13,6 +13,7 @@
 local RunService = game:GetService("RunService")
 
 local Kit = require(script.Parent.RollWorlds.Kit)
+local Lead = require(script.Parent.RollWorlds.Lead)
 local Away = require(script.Parent.Away)
 local DayNight = require(script.Parent.DayNight) :: any
 local Detail = require(script.Parent.Detail)
@@ -50,6 +51,21 @@ local SETS: { [string]: () -> any } = {
 	shatter = function()
 		return require(script.Parent.RollWorlds.Shatter)
 	end,
+	heaven = function()
+		return require(script.Parent.RollWorlds.Heaven)
+	end,
+	nave = function()
+		return require(script.Parent.RollWorlds.Nave)
+	end,
+	firebird = function()
+		return require(script.Parent.RollWorlds.Firebird)
+	end,
+	planets = function()
+		return require(script.Parent.RollWorlds.Planets)
+	end,
+	works = function()
+		return require(script.Parent.RollWorlds.Works)
+	end,
 }
 -- Which place each level of roll goes to.
 local PLACE = { "street", "coast", "blizzard", "canyon", "volcano", "deep", "sky", "shatter" }
@@ -57,8 +73,16 @@ local PLACE = { "street", "coast", "blizzard", "canyon", "volcano", "deep", "sky
 local ORIGIN = CFrame.new(0, 4300, 0) -- over the town and the Crate Depot, under the prize films
 local BUDGET, BUDGET_LOW = 0.004, 0.003 -- seconds of each frame that go on building
 
-function RollWorld.set(level: number): Kit.Set
-	return SETS[PLACE[level]]()
+-- The rarest cars have a place each, drawn for them.
+local OWN: { [string]: string } = { clockwork = "works", cathedral = "nave", phoenix = "firebird", orrery = "planets", seraph = "heaven" }
+
+function RollWorld.set(level: number, car: Lead.Car?): Kit.Set
+	return SETS[car and OWN[car.id] or PLACE[level]]()
+end
+
+-- How long the car that was won hangs there, seen whole, before its card lands.
+function RollWorld.hero(level: number, car: Lead.Car?): number
+	return if car then Lead.HERO[level] else 0
 end
 
 export type World = {
@@ -90,8 +114,10 @@ end
 
 -- Builds the place for `level`. `hud` is the HUD's root, put away while the camera is gone (`keep`
 -- stays: the card's own screen). preview: build it all now and leave the game's camera alone.
-function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview: boolean?): World
-	local set = RollWorld.set(level)
+-- car: what was won, which leads the way (RollWorlds/Lead).
+function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview: boolean?, car: Lead.Car?): World
+	local set = RollWorld.set(level, car)
+	local hero = RollWorld.hero(level, car)
 	local low = Detail.low()
 	local calm = Motion.calmFlash()
 	local folder = Instance.new("Folder")
@@ -112,6 +138,7 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 	local run = set.time * (v0 + (v1 - v0) / 2.5)
 
 	local path: Kit.Path, poseSet: (Kit.Moment) -> (), sway: ((number) -> number)?
+	local leading: ((m: Kit.Moment, lens: number) -> ())? = nil
 	local glowing: { BasePart } = {}
 	local shell: { BasePart } = {}
 	-- (Past where the air has faded out altogether, so no edge of it ever shows.)
@@ -136,6 +163,18 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 			shell[i] = b.part("Block", Vector3.new(across, across, 4), n, "#" .. set.look.fog:ToHex(), "neon")
 		end
 		path, poseSet, sway = set.new(b, run)
+		if car then
+			leading = Lead.new(b, folder, ORIGIN, car, level, {
+				path = path,
+				ride = function(t: number)
+					return ride(set, t)
+				end,
+				sway = sway,
+				time = set.time,
+				hero = hero,
+				height = set.height,
+			})
+		end
 	end
 	if preview then
 		build()
@@ -253,6 +292,10 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 		local tall = math.clamp(view.Y / math.max(1, view.X) - 0.6, 0, 1) * 14
 		local push = u ^ 1.5 + 0.12 * math.exp(-math.max(0, t) * 5) * math.clamp(t * 20, 0, 1)
 		lens = Kit.lerp(set.fov[1], set.fov[2], push) * (1 - after) + set.fov[1] * after + tall
+		if leading and since > 0 then
+			-- (Leaning in on the car as it hangs there.)
+			lens -= 9 * math.sin(math.clamp(since / (hero + 0.3), 0, 1) * math.pi)
+		end
 
 		frame += 1
 		table.clear(parts)
@@ -268,7 +311,11 @@ function RollWorld.open(level: number, hud: Instance?, keep: Instance?, preview:
 				p.Color = tint
 			end
 		end
-		poseSet({ t = t, d = d, speed = speed, u = u, since = since, cam = at, tint = tint, calm = calm, low = low, due = due, move = move, carry = carry })
+		local moment: Kit.Moment = { t = t, d = d, speed = speed, u = u, since = since, cam = at, tint = tint, calm = calm, low = low, due = due, move = move, carry = carry }
+		poseSet(moment)
+		if leading then
+			leading(moment, lens)
+		end
 		if preview then
 			for i, p in parts do
 				p.CFrame = cfs[i]

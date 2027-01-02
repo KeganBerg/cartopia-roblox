@@ -106,8 +106,9 @@ local function doorTime(level: number): number
 	return stepAt(KNOCKS[level] + 1) + (if level >= 7 then HUSH else 0) + 0.1
 end
 -- From the garage being there to the prize landing: the door, then the ride (client/RollWorld).
-function RollShow.charge(level: number): number
-	return doorTime(level) + RollWorld.set(level).time
+-- car: the car that was won (RollWorlds/Lead); it's seen whole at the end of the ride first.
+function RollShow.charge(level: number, car: any?): number
+	return doorTime(level) + RollWorld.set(level, car).time + RollWorld.hero(level, car)
 end
 
 local function clamp01(x: number): number
@@ -174,17 +175,18 @@ export type Stage = {
 
 -- Builds level `level` for a prize of 1 in x in `color`. Returns PackOpen's scene, which draws the
 -- moment t.
-function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolean?): (Stage) -> (number, boolean) -> ()
+function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolean?, car: any?): (Stage) -> (number, boolean) -> ()
 	return function(s: Stage)
 		local cx, cy = s.W / 2, s.mid
 		local R = s.reach
 		local K = KNOCKS[level]
 		local gate = SHAKE_AT + doorTime(level) -- when the door goes
-		local ride = s.burst - gate
+		local arrive = s.burst - RollWorld.hero(level, car) -- when the ride gets there
+		local ride = arrive - gate
 		local quietAt = gate - (if level >= 7 then HUSH else 0)
 		-- The place it all comes out of (Popups/RollShow.preview: drawn by hand, for the previews).
-		local world = RollWorld.open(level, s.back.Parent and s.back.Parent.Parent, s.back.Parent, RollShow.preview)
-		RollShow.world, RollShow.look = world, RollWorld.set(level).look
+		local world = RollWorld.open(level, s.back.Parent and s.back.Parent.Parent, s.back.Parent, RollShow.preview, car)
+		RollShow.world, RollShow.look = world, RollWorld.set(level, car).look
 		s.back.Destroying:Connect(world.close)
 		local through: boolean? = nil -- settled as the door goes: is the place there to go to?
 		local gone = 0 -- how far the garage has been left behind
@@ -343,7 +345,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		end
 
 		local fired, knocked = 0, 0
-		local went, boomed, landed, fireworks = false, false, false, 0
+		local went, boomed, papered, landed, fireworks = false, false, false, false, 0
 		local sucked = false
 		local shownOdds = ""
 		-- How far in it can go with the sign still whole: the screen above the doorway's middle.
@@ -353,6 +355,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 		return function(t: number, live: boolean)
 			local since = t - gate -- after the door goes (negative before it)
 			local landing = t - s.burst -- after the prize lands
+			local arrived = t - arrive -- after the ride gets there
 			local shut = since < 0
 			local charge = seg(t, SHAKE_AT, quietAt)
 			local hush = if level >= 7 and shut then smooth(seg(t, quietAt, quietAt + 0.16)) else 0
@@ -639,7 +642,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 					-- (On a log scale, so each colour adds as much as the last; there a moment before
 					-- the door goes, so the last number can be read. The words are set only when they
 					-- change, and at most 15 times a second: drawing new words is the dear part.)
-					local k = math.min(1, math.floor((t - SHAKE_AT) * 15) / 15 / (s.burst - SHAKE_AT) / 0.92)
+					local k = math.min(1, math.floor((t - SHAKE_AT) * 15) / 15 / (arrive - SHAKE_AT) / 0.92)
 					local v = math.max(2, x ^ (0.12 + 0.88 * smooth(clamp01(k))))
 					local words = `1 in {RollOdds.short(if k >= 1 then x else math.floor(v))}`
 					if words ~= shownOdds then
@@ -654,7 +657,7 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 			end
 
 			-- The screen: a thud with every knock, and the big one.
-			local thud = SHAKE[level] * (if shut then jolt * 0.45 + charge ^ 2 * 0.12 * (1 - hush) elseif landing < 0 then (1 - seg(since, 0, 0.3)) ^ 2 + 0.3 * seg(since, 0, ride) ^ 2 else (1 - seg(landing, 0, 0.35 + level * 0.08)) ^ 2)
+			local thud = SHAKE[level] * (if shut then jolt * 0.45 + charge ^ 2 * 0.12 * (1 - hush) elseif arrived < 0 then (1 - seg(since, 0, 0.3)) ^ 2 + 0.3 * seg(since, 0, ride) ^ 2 else math.max((1 - seg(arrived, 0, 0.35 + level * 0.08)) ^ 2, if landing >= 0 then 0.6 * (1 - seg(landing, 0, 0.3)) ^ 2 else 0))
 			s.holder.Position = UDim2.new(0.5, math.sin(t * 47) * thud, 0.5, math.cos(t * 59) * thud)
 
 			-- Sounds and paper, once each.
@@ -680,12 +683,15 @@ function RollShow.scene(level: number, x: number, color: Color3, rainbow: boolea
 				pcall(Sfx.crate.open, "garage")
 				pcall(Sfx.roll.riser, ride)
 			end
-			if landing >= 0 and not boomed then
+			if arrived >= 0 and not boomed then
 				boomed = true
 				pcall(Sfx.roll.reveal, RANKS[level])
 				if level >= 5 then
 					pcall(Sfx.play, "firework-boom", { volume = 0.7 })
 				end
+			end
+			if landing >= 0 and not papered then
+				papered = true
 				local c = Juice.centerOf(s.holder)
 				if c then
 					Juice.confetti(c, { count = 14 + level * 10, power = 0.8 + level * 0.08, spread = 4.2, quiet = level >= 5 })

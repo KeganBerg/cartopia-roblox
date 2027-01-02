@@ -1,5 +1,5 @@
 import { BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Kit, Part } from '../CarModel'
 import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, plane, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
@@ -47,7 +47,8 @@ export function swellAt(w: Swell, a: number, t: number): V3 {
   const rad = w.R - 0.03 + 0.044 * Math.pow(t, 0.55) + 0.014 * Math.sin(Math.PI * t) + pull
   return [w.sd * (w.x0 + (w.x1 - w.x0) * t), w.cy + Math.sin(a) * rad, w.zz + c * rad]
 }
-export function swell(k: Kit, w: Swell) {
+// (lined: its own paint on the inside too, for cars coach takes the dark underside of away.)
+export function swell(k: Kit, w: Swell, lined = false) {
   const A = 26, T = 8
   const P: V3[][] = []
   for (let i = 0; i <= A; i++) P.push(Array.from({ length: T + 1 }, (_, j) => swellAt(w, -0.06 + (i / A) * (Math.PI + 0.12), j / T)))
@@ -69,7 +70,7 @@ export function swell(k: Kit, w: Swell) {
     m.computeVertexNormals()
     return m
   }
-  k.add('paint', skin(P, 1))
+  k.add('paint', lined ? mergeGeometries([skin(P, 1), skin(P, -1)]) : skin(P, 1))
   // Its dark underside, from the edge in to the well.
   k.add('black', skin(P.map((row, i) => {
     const a = -0.06 + (i / A) * (Math.PI + 0.12)

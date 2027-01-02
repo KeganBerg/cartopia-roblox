@@ -681,10 +681,19 @@ return function(test)
 
 	test("odds: the cars past the Paradox are Kegan's, and the cars before them kept theirs", function()
 		local c = RollOdds.chancesAll(1).cars
-		for id, x in { seraph = 1e18, orrery = 77e9, phoenix = 24e9, cathedral = 8.8e9, clockwork = 3.7e9, paradox = 1.2e9, singularity = 180e6, prism = 37e6, eclat = 25e6 } do
+		for id, x in { seraph = 1e18, orrery = 77e9, phoenix = 24e9, cathedral = 8.8e9, clockwork = 3.7e9, paradox = 1.2e9, singularity = 180e6, prism = 37e6, eclat = 25e6, dragon = 640e12, kintsugi = 9.9e12, kraken = 520e6 } do
 			local t = RollOdds.tierOf(id) :: any
 			assert(t and t.name == (if x > 1e8 then "Ethereal" else "Divine"), id)
 			assert(math.abs(c[t.id].car * x - 1) < 1e-12, `{id} is 1 in {x}`)
+		end
+		for id, want in { pharaoh = { "Celestial", 11e6 }, orbita = { "Celestial", 4.1e6 }, ronin = { "Mythic", 1.4e6 }, lancer = { "Mythic", 620000 }, fossil = { "Legendary", 130000 }, jetsetter = { "Legendary", 48000 } } :: any do
+			local t = RollOdds.tierOf(id) :: any
+			assert(t and t.name == want[1], id)
+			assert(math.abs(c[t.id].car * want[2] - 1) < 1e-12, `{id} is 1 in {want[2]}`)
+		end
+		-- (Rarest first, every one of them: what the odds list shows.)
+		for i = 2, #RollOdds.TIERS do
+			assert(RollOdds.TIERS[i].x < RollOdds.TIERS[i - 1].x, `{RollOdds.TIERS[i].id} comes after a rarer one`)
 		end
 		expectEq(RollOdds.short(1e18), "1Qi")
 		expectEq(RollOdds.short(1e18 * 2400000000), "2.4Oc")
@@ -702,7 +711,7 @@ return function(test)
 		end
 		local edge = 2 ^ 20 / 1e18
 		expectEq(first(2 ^ -21, edge * 0.999), "seraph")
-		expectEq(first(2 ^ -21, edge * 1.001), "orrery")
+		expectEq(first(2 ^ -21, edge * 1.001), "dragon")
 		assert(first(2 ^ -19, 0) ~= "seraph", "an ordinary low number isn't it")
 	end)
 
