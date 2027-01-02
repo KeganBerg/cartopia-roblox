@@ -110,6 +110,11 @@ return function(test)
 							if math.abs(out) + r > Ring.HALF + 4.5 then
 								return b[6]
 							end
+						elseif b[6] == "Rib" and b[7] == "Mesh" then
+							-- (A brick arch over the sewer's tunnels: hollow, so only its ring counts.)
+							if math.abs(z) < b[5] + r and w.y > -b[4] and ((math.abs(x) + r) / (b[3] * 0.91)) ^ 2 + ((w.y + b[4] + r) / (b[4] * 1.8)) ^ 2 > 1 then
+								return b[6]
+							end
 						elseif b[7] == "Ball" or b[7] == "Egg" then
 							if (x / (b[3] + r)) ^ 2 + (w.y / (b[4] + r)) ^ 2 + (z / (b[5] + r)) ^ 2 < 1 then
 								return b[6]
