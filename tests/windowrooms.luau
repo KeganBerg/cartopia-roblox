@@ -256,4 +256,21 @@ return function(test)
 		local use = WR.usable(size, { { axis = "Z", sign = 1, u0 = -1, u1 = 1, v0 = -2, v1 = 0, seed = 1 }, { axis = "Z", sign = 1, u0 = -6, u1 = 6, v0 = -4, v1 = 1.5, seed = 2 } })
 		assert(use[2] and not use[1])
 	end)
+
+	test("windowrooms: someone seen in a room fits it, head in the window and nothing in their way", function()
+		local any = 0
+		for _, c in cases do
+			local pieces = WR.carve(c.size, c.panes)
+			for _, s in WR.spots(c.size, c.panes, pieces) do
+				any += 1
+				local p = c.panes[s.pane]
+				assert(p.axis == s.axis and p.sign == s.sign and s.u0 <= s.u1)
+				assert(s.u0 > p.u0 - 1 and s.u1 < p.u1 + 1, "outside the room")
+				assert(s.floor + 5.5 * s.k <= p.v1 + 0.16, "head over the window")
+				assert(s.k >= 0.6 and s.k <= 0.95)
+				assert(s.w - 1.2 * s.k > 0.3, "in the front wall")
+			end
+		end
+		assert(any >= 3, `{any}`)
+	end)
 end

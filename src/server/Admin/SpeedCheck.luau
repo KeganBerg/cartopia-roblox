@@ -7,21 +7,22 @@ local SpeedCheck = {}
 
 -- Asks for the check again on the admins' phones: change it when there's something new to time
 -- (the start card comes up once a round; the Admin menu's tile runs it any time).
-SpeedCheck.ROUND = "2026-12-29 first"
+SpeedCheck.ROUND = "2027-01-02 my town"
 
 export type Stop = {
 	id: string,
 	name: string,
 	icon: string,
-	-- "town": the view from above; "foot": the Hub on foot; "car": parked, looking all the way round;
+	-- "town": the view from above; "street": down on one of its roads, looking all the way round; "foot": the Hub on foot; "car": parked, looking all the way round;
 	-- "drive": driving straight on.
 	how: string,
-	-- The server's place for it (server/Admin "place"); none for the town and the Hub.
+	-- The server's place for it (server/Admin "place"); none for the town, its streets and the Hub.
 	place: string?,
 }
 
 SpeedCheck.STOPS = {
 	{ id = "town", name = "Your town", icon = "🏡", how = "town" },
+	{ id = "street", name = "Your town's streets", icon = "🏘️", how = "street" },
 	{ id = "hub", name = "The Hub", icon = "⛲", how = "foot" },
 	{ id = "farms", name = "The farms", icon = "🚜", how = "car", place = "stormcenter" },
 	{ id = "highway", name = "Highway to Velora", icon = "🛣️", how = "drive", place = "speed:highway" },

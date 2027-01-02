@@ -991,4 +991,53 @@ function WindowRooms.holes(size: Size, panes: { Pane }): { Piece }
 	return out
 end
 
+-- The rooms someone can be seen in: wide and deep enough for them to walk to and fro behind the
+-- window, with nothing in their way that shows over the sill. On a face: from u0 to u1 along it (u0 =
+-- u1: just room to stand), `w` in from its surface, their feet at `floor`, `k` their size (1: as big
+-- as the people outside).
+export type Spot = { axis: string, sign: number, u0: number, u1: number, w: number, floor: number, k: number, pane: number }
+-- (A person's height, half their thickness seen walking by, and half their width with their arms.)
+local TALL, HALF, ARMS = 5.5, 0.75, 1.2
+function WindowRooms.spots(size: Size, panes: { Pane }, pieces: { Piece }): { Spot }
+	local out: { Spot } = {}
+	local use = WindowRooms.usable(size, panes)
+	local depths = WindowRooms.depths(size, panes)
+	local rects = rooms(size, panes, use, depths)
+	local hx, hz = size.X / 2, size.Z / 2
+	for i, p in panes do
+		local r = rects[i]
+		if not r then
+			continue
+		end
+		local D = depths[p.axis .. p.sign]
+		local T = frontOf(D)
+		-- (In a low room their shoes are a little under its floor, which the sill hides.)
+		local sunk = if p.v0 - r[3] > 0.3 then 0.5 else 0
+		-- (Their whole head in the window, not behind the wall over it.)
+		local k = math.min(0.95, (math.min(r[4] - SKIN - 0.04, p.v1 + 0.15) - r[3] - SKIN + sunk) / TALL)
+		if k < 0.6 or D - T < 2 * ARMS * k + 0.16 or r[2] - r[1] < 2 * ARMS * k + 0.3 then
+			continue
+		end
+		local w = T + 0.06 + ARMS * k
+		local clear = true
+		for _, b in pieces do
+			if b.pane == i and string.sub(b.n, 1, 4) ~= "Room" and b.y + b.h / 2 > p.v0 + 0.05 then
+				local at = if p.axis == "X" then hx - p.sign * b.x else hz - p.sign * b.z
+				if at - (if p.axis == "X" then b.w else b.d) / 2 < w + ARMS * k * 0.8 then
+					clear = false
+				end
+			end
+		end
+		if clear then
+			local mid = (r[1] + r[2]) / 2
+			local far = math.max(0, (r[2] - r[1]) / 2 - ARMS * k - 0.12)
+			if far * 2 < HALF then
+				far = 0
+			end
+			table.insert(out, { axis = p.axis, sign = p.sign, u0 = mid - far, u1 = mid + far, w = w, floor = math.min(r[3] + SKIN, math.min(r[4] - SKIN - 0.04, p.v1 + 0.15) - k * TALL), k = k, pane = i })
+		end
+	end
+	return out
+end
+
 return WindowRooms

@@ -191,6 +191,8 @@ function CardFilms.real(list: { Section }, pieces: { any }, frame: Frame?, keep:
 				-- (Turned by a matrix, row by row: the same as the turns Kit.orient gives.)
 				Kit.orient(c, { r[1], r[4], r[7] }, { r[2], r[5], r[8] }, { r[3], r[6], r[9] })
 				c.r = nil
+				-- (A sculpted piece keeps it: client/BoneMeshes turns it by the matrix.)
+				c.turn = if p.s == "Mesh" then r else nil
 			end
 			c.u, c.y, c.v = (p.u or p.x) - (ox or 0), p.y - (oy or 0), (p.v or p.z) - (oz or 0)
 			p = c

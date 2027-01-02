@@ -27,6 +27,7 @@ local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local Farmland = require(script.Parent:WaitForChild("Farmland")) :: any
+local BoneMeshes = require(script.Parent.BoneMeshes) :: any
 local Thumb = require(script.Parent:WaitForChild("Thumb")) :: any
 local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
@@ -471,6 +472,22 @@ function CardFilm.load(id: string, window: () -> Window, hud: Instance?, keep: I
 									d.CastShadow = p.tree ~= nil and not low and not def.look.open
 								end
 							end
+							m.Parent = folder
+						end
+					elseif p.s == "Mesh" then
+						-- (Rock faces, crystals, brickwork: client/BoneMeshes; not there yet, nothing.)
+						local m = BoneMeshes.make({ n = p.n, mesh = p.mesh, x = p.u, y = p.y, z = p.v, w = p.w, h = p.h, d = p.d, c = p.c, t = p.t, r = p.turn, ry = p.ry, rz = p.rz }) :: BasePart?
+						if m then
+							for _, d in m:GetDescendants() do
+								if d:IsA("BasePart") then
+									d.CFrame = at * d.CFrame
+								end
+							end
+							m.CFrame = at * m.CFrame
+							local ok, mat = pcall(function()
+								return (Enum.Material :: any)[p.m or "SmoothPlastic"]
+							end)
+							m.Material = if ok then mat else Enum.Material.SmoothPlastic
 							m.Parent = folder
 						end
 					else
