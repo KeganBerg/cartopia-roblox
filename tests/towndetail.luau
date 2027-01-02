@@ -295,4 +295,16 @@ return function(test)
 		end
 		assert(math.abs(Park.ripple(5, 0) - Park.ripple(5, 0.5)) > 0.05)
 	end)
+
+	test("a bunch of balls in one mesh grows a plant for each, whichever side of a tenth it measures", function()
+		local Yard = require("../src/shared/TownYard")
+		for _, d in { 0.7499, 0.7501 } do
+			local arch = { x0 = -1.95, x1 = 1.95, y0 = 8, y1 = 9.55, z0 = 0, z1 = d, c = "2e7d32", m = "SmoothPlastic" }
+			local found = Yard.plants({ arch })
+			assert(#found >= 3, #found)
+			for _, one in found do
+				assert((one :: any).from == arch and one.b.x0 > -2.1 and one.b.x1 < 2.1)
+			end
+		end
+	end)
 end

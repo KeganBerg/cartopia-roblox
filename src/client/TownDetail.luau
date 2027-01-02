@@ -53,7 +53,12 @@ end
 -- way up.)
 function TownDetail.frame(model: Model): CFrame
 	local hit = model.PrimaryPart
-	return if hit then hit.CFrame * CFrame.new(0, -hit.Size.Y / 2, 0) else model:GetPivot()
+	if not hit then
+		return model:GetPivot()
+	end
+	-- (The tap box itself never turns with the building: its front is where Turn says.)
+	local turn = model:GetAttribute("Turn")
+	return hit.CFrame * CFrame.new(0, -hit.Size.Y / 2, 0) * CFrame.Angles(0, (if type(turn) == "number" then turn else 0) * math.pi / 2, 0)
 end
 
 -- A building's pieces as boxes in its own frame (shared/TownDetail Box), square to it.
@@ -81,8 +86,12 @@ function TownDetail.read(model: Model): { any }
 			return math.max(math.abs(v.X), math.abs(v.Y), math.abs(v.Z)) > 0.999
 		end
 		local square = along(X) and along(Y)
+		-- (To a thousandth: pieces that just touch must touch whichever way the building is turned.)
+		local function even(v: number): number
+			return math.round(v * 1000) / 1000
+		end
 		local box: any = {
-			x0 = at.X - ex, x1 = at.X + ex, y0 = at.Y - ey, y1 = at.Y + ey, z0 = at.Z - ez, z1 = at.Z + ez,
+			x0 = even(at.X - ex), x1 = even(at.X + ex), y0 = even(at.Y - ey), y1 = even(at.Y + ey), z0 = even(at.Z - ez), z1 = even(at.Z + ez),
 			c = string.lower(p.Color:ToHex()), m = p.Material.Name,
 			pane = pane, block = plain and square and p.Transparency < 0.9, vehicle = p:GetAttribute("Vehicle") ~= nil,
 		}
@@ -258,6 +267,19 @@ local function at(root: Instance, frame: CFrame, places: { { number } }): { Base
 	return out
 end
 
+-- Takes a plain piece off this screen, its lettering and pictures too (those stay on show over a part
+-- that's only faded), or puts it back.
+local function hide(p: BasePart, off: boolean)
+	p.LocalTransparencyModifier = if off then 1 else 0
+	for _, c in p:GetChildren() do
+		if c:IsA("SurfaceGui") then
+			c.Enabled = not off
+		elseif c:IsA("Decal") then
+			c.LocalTransparencyModifier = if off then 1 else 0
+		end
+	end
+end
+
 -- The plain pieces of a decoration that its own list stands in for, or a building's round bushes and
 -- flowers (shared/TownYard plants).
 function TownDetail.stoodIn(model: Model): { BasePart }
@@ -268,7 +290,7 @@ function TownDetail.stoodIn(model: Model): { BasePart }
 		end
 		local balls = {}
 		for _, one in Yard.plants(TownDetail.read(model), model:GetAttribute("Grown") :: number?) do
-			local b = one.b
+			local b = one.from or one.b
 			table.insert(balls, { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2 })
 		end
 		return if #balls > 0 then at(model, TownDetail.frame(model), balls) else {}
@@ -431,7 +453,7 @@ function TownDetail.start()
 				e.left = {}
 				e.folder:Destroy()
 				for _, p in e.stoodIn or {} do
-					p.LocalTransparencyModifier = 0
+					hide(p, false)
 				end
 			end
 		end
@@ -730,7 +752,7 @@ function TownDetail.start()
 						local s = d.stand
 						d.stoodIn = if d.model then TownDetail.stoodIn(d.model) elseif s and s.tile and s.hides then at(s.tile, d.cf, s.hides) else {}
 						for _, p in d.stoodIn :: { BasePart } do
-							p.LocalTransparencyModifier = 1
+							hide(p, true)
 						end
 					end
 				end

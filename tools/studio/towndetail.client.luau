@@ -91,14 +91,12 @@ task.spawn(function()
 		task.wait(1)
 	end
 	task.wait(8)
-	-- (Only the spots put right after the last look: about 5 minutes.)
+	-- (Only the spots put right after the last look: about 4 minutes.)
 	if RECHECK then
 		for _, v in {
-			{ "house", 17, 8, 15, 5, "house-plants", 50 }, { "cottage", 24, 9, 20, 5, "cottage-plants", 50 }, { "pizza", 18, 7, 20, 6, "pizza-plants", 50 }, { "townhouse", 30, 14, 20, 12, "townhouse-plants", 50 },
-			{ "coffee", 18, 12, 10, 11, "icicles", 45 }, { "market", 40, 16, 15, 14, "market-icicles", 50 }, { "townhouse", 26, 26, 290, 24, "townhouse-roof", 50 }, { "library", 40, 13, 15, 12, "library-front", 50 },
-			{ "coffee", 26, 20, 165, 16, "coffee-sign-back", 50 }, { "market", 42, 34, 165, 30, "market-sign-back", 50 }, { "lube", 24, 8, 190, 5, "lube-back", 55 }, { "lube", 28, 12, 15, 11, "lube-front", 50 },
-			{ "bench", 18, 9, 20, 2, "bench", 50 }, { "busstop", 26, 20, 200, 12, "busstop-back", 50 }, { "picnic", 18, 11, 20, 3, "picnic", 50 }, { "pond", 46, 26, 25, 2, "pond", 50 }, { "pond", 24, 9, 25, 3, "pond-hedge", 50 },
-			{ "playground", 38, 17, 20, 4, "playground", 50 }, { "fountain", 26, 18, 25, 5, "fountain", 50 }, { "tree", 28, 12, 20, 6, "tree", 50 }, { "statue", 24, 12, 20, 5, "statue", 50 },
+			{ "house", 17, 8, 15, 5, "house-plants", 50 }, { "pizza", 18, 7, 20, 6, "pizza-plants", 50 }, { "victorian", 26, 10, 20, 7, "purple-arch", 50 }, { "victorian", 46, 16, 20, 14, "purple-house", 50 },
+			{ "coffee", 30, 30, 195, 15, "coffee-sign-back", 50 }, { "coffee", 30, 30, 160, 15, "coffee-sign-back2", 50 }, { "coffee", 26, 8, 15, 6, "coffee-front", 50 }, { "tires", 40, 20, 165, 12, "tires-back", 50 },
+			{ "market", 42, 14, 15, 9, "market-front", 50 }, { "townhouse", 30, 12, 20, 10, "townhouse-front", 50 }, { "firehouse", 45, 14, 20, 9, "firehouse-front", 50 }, { "bench", 18, 9, 20, 2, "bench", 50 }, { "busstop", 26, 14, 20, 5, "busstop", 50 },
 		} do
 			if look(v) then
 				task.wait(3)
@@ -113,7 +111,7 @@ task.spawn(function()
 						local at = CFrame.new(tonumber(x), tonumber(y), tonumber(z)) * CFrame.Angles(0, tonumber(turn), 0)
 						for _, far in { 8, 30 } do
 							lens = if far == 8 then 50 else 20
-							seeing = CFrame.lookAt((at * CFrame.new(far * 0.4, 6, -far * 0.9)).Position, (at * CFrame.new(0, 6, 0)).Position)
+							seeing = CFrame.lookAt((at * CFrame.new(far * 0.15, if far == 8 then 6 else 12, -far * 0.95)).Position, (at * CFrame.new(0, 6, 0)).Position)
 							task.wait(2)
 							shot("speed-sign-" .. far)
 						end
@@ -124,8 +122,8 @@ task.spawn(function()
 		end
 		workspace:SetAttribute("SeaPhase", 0.5)
 		for _, v in {
-			VIEWS[1], { "coffee", 18, 4, 15, 6, "coffee-lamps" }, { "library", 38, 7, 20, 8, "library-lamps" }, { "lube", 24, 7, 15, 10, "lube-lamps" }, { "pizza", 20, 5, 10, 6, "pizza-lamps" },
-			{ "firehouse", 45, 14, 40, 12, "firehouse" }, { "police", 50, 30, 160, 10, "police-back" }, { "victorian", 36, 12, 20, 12, "purple-house" }, { "house", 20, 8, 5, 7, "house" }, { "hospital", 80, 40, 20, 30, "hospital" },
+			{ "pizza", 110, 70, 30, 0, "street", 40 }, { "coffee", 18, 4, 15, 6, "coffee", 60 }, { "library", 38, 7, 20, 8, "library" }, { "firehouse", 45, 14, 40, 12, "firehouse" },
+			{ "police", 50, 30, 160, 10, "police-back" }, { "victorian", 36, 12, 20, 12, "purple-house" }, { "house", 20, 8, 5, 7, "house" },
 		} do
 			if look(v) then
 				task.wait(5)

@@ -67,10 +67,12 @@ local function soften(c: Color3, p: BasePart, most: number): Color3
 	return c:Lerp(Color3.new(), most * math.clamp((area - 8) / 60, 0, 1))
 end
 
--- (An arched or round pane never gets a room behind it, so it's dimmer: beside the rooms it read as a
--- bright sheet, Studio 2027-01-02.)
+-- (A pane with no room behind it glows low, as if its curtains were drawn: beside the rooms it read as
+-- a blank bright sheet, Studio 2027-01-02. Arched and round panes never get one, nor do windows joined
+-- in one mesh; client/WindowRooms marks the others it can't do, NoRoom.)
 local function dim(c: Color3, p: BasePart): Color3
-	return if p:IsA("Part") and p.Shape == Enum.PartType.Block then c else c:Lerp(Color3.new(), 0.22)
+	local low = if p:IsA("MeshPart") then 0.46 elseif not (p:IsA("Part") and p.Shape == Enum.PartType.Block) then 0.34 elseif p:GetAttribute("NoRoom") then 0.34 else 0
+	return c:Lerp(Color3.new(), low)
 end
 
 -- A window of a building in the Neon town theme (shared/NeonTown) lights in its neon colours; nil
@@ -108,6 +110,16 @@ local function set(p: Instance)
 		if d then
 			p.Color, p.Material, p.Reflectance = d.color, d.material, d.reflect
 			day[p] = nil
+		end
+	end
+end
+
+-- Marks whether a pane can have a room behind it (client/WindowRooms), and lights it again to suit.
+function WindowLights.noRoom(p: BasePart, none: boolean)
+	if (p:GetAttribute("NoRoom") == true) ~= none then
+		p:SetAttribute("NoRoom", if none then true else nil)
+		if day[p] and p:HasTag("Window") then
+			set(p)
 		end
 	end
 end
@@ -158,6 +170,13 @@ end
 
 -- A street lamp's glass (tagged "Lantern" by client/Farmland, its colour lit in attribute Night):
 -- glowing at night, plain glass by day.
+-- (Warm yellow glows lemon green in Studio, 2027-01-02: a lit lamp takes a deeper amber of it. The
+-- other colours stay as picked.)
+local function burning(c: Color3): Color3
+	local h, s, v = c:ToHSV()
+	return if h > 0.085 and h < 0.17 and s > 0.35 then Color3.fromHSV(0.083, math.max(s, 0.78), math.min(v, 0.86)) else c
+end
+
 local function setLantern(p: Instance)
 	if not p:IsA("BasePart") then
 		return
@@ -167,7 +186,7 @@ local function setLantern(p: Instance)
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = Color3.fromHex(hex)
+		p.Color = burning(Color3.fromHex(hex))
 		p.Material = Enum.Material.Neon
 	else
 		local d = day[p]

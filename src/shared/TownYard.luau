@@ -14,6 +14,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Nature = shared("Nature")
+local Clusters = shared("PlantClusters")
 
 local TownYard = {}
 
@@ -36,13 +37,48 @@ local PETALS: { [string]: string } = {
 	ff7043 = "#ffd23f", ce93d8 = "#ffd23f", fff176 = "#e08a1e", fdd835 = "#e08a1e",
 }
 local SIZES: { [string]: { number } } = { ffeb3b = { 0.75, 1.3 }, ff7043 = { 0.75, 1 }, f06292 = { 0.45, 0.56 } }
-export type Plant = { b: Box, petal: string? }
+-- The balls of a bunch this colour and size (tenths of a stud, give or take a hair), if it is one.
+local byColour: { [string]: { { size: { number }, balls: { { number } } } } } = {}
+for key, balls in Clusters :: { [string]: { { number } } } do
+	local c, w, h, d = string.match(key, "^(%x+)|(%d+)|(%d+)|(%d+)$")
+	if c and w and h and d then
+		local list = byColour[c] or {}
+		byColour[c] = list
+		table.insert(list, { size = { tonumber(w) :: number, tonumber(h) :: number, tonumber(d) :: number }, balls = balls })
+	end
+end
+local function bunchOf(c: string, w: number, h: number, d: number): { { number } }?
+	local list = byColour[c]
+	if not list then
+		return nil
+	end
+	for _, one in list do
+		local q = one.size
+		if math.abs(q[1] - w) < 0.6 and math.abs(q[2] - h) < 0.6 and math.abs(q[3] - d) < 0.6 then
+			return one.balls
+		end
+	end
+	return nil
+end
+
+-- (from: the whole bunch it is one ball of, shared/PlantClusters.)
+export type Plant = { b: Box, petal: string?, from: Box? }
 function TownYard.plants(boxes: { Box }, grown: number?): { Plant }
 	local k = grown or 1
 	local out: { Plant } = {}
 	local buds: { Box } = {}
 	for _, b in boxes do
 		local w, h, d = (b.x1 - b.x0) / k, (b.y1 - b.y0) / k, (b.z1 - b.z0) / k
+		-- (Many balls in one mesh: a flower bed's, a rose arch's.)
+		local bunch = if b.block or b.pane or b.vehicle then nil else bunchOf(b.c, w * 10, h * 10, d * 10)
+		if bunch then
+			local cx, cy, cz = (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2
+			for _, o in bunch do
+				local x, y, z, r, t = cx + o[1] * k, cy + o[2] * k, cz + o[3] * k, o[4] * k / 2, o[5] * k / 2
+				table.insert(out, { b = { x0 = x - r, x1 = x + r, y0 = y - t, y1 = y + t, z0 = z - r, z1 = z + r, c = b.c, m = b.m } :: any, petal = if LEAFY[b.c] then nil else PETALS[b.c] or "#ffd23f", from = b })
+			end
+			continue
+		end
 		if b.block or b.slope or b.pane or b.lamp or b.vehicle or b.m == "Neon" or math.abs(w - d) > 0.12 * w or h < w * 0.6 or h > w * 1.25 then
 			continue
 		end
@@ -89,16 +125,35 @@ function TownYard.grow(c: any)
 	c.planted = {}
 	for i, one in TownYard.plants(c.boxes) do
 		local b = one.b
-		c.planted[b] = true
+		c.planted[one.from or b] = true
 		local w, h = b.x1 - b.x0, b.y1 - b.y0
 		local x, z = (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2
 		local salt = c.seed % 997 + i * 7
 		TownYard.plant(c, function(out)
 			if one.petal then
 				-- (A bud's a clump, its stems down where the ball sat.)
-				Nature.flowers(out, "Yard", x, b.y0 - h * 0.08, z, w * 1.25, salt, "#" .. b.c, one.petal)
+				-- (In a box or a tub they grow out of its soil, and keep inside it.)
+				local y, wide = b.y0 - h * 0.08, w * 1.25
+				for _, o in c.boxes do
+					if o.block and not o.pane and o.x0 < x and o.x1 > x and o.z0 < z and o.z1 > z and o.y1 > b.y0 - 0.3 and o.y1 < b.y1 and o.y1 - o.y0 < 2.5 then
+						y = math.max(y, o.y1 - 0.04)
+						wide = math.min(wide, 2.1 * math.min(x - o.x0, o.x1 - x, z - o.z0, o.z1 - z))
+					end
+				end
+				Nature.flowers(out, "Yard", x, y, z, math.max(wide, w * 0.6), salt, "#" .. b.c, one.petal)
 			else
 				Nature.bush(out, "Yard", x, b.y0, z, w * 1.1, h * 1.06, salt, c.winter)
+				-- (Snow sunk among the leaves: a whole cap of it made a white boulder of the bush. And a
+				-- little ball among many needs no dark side.)
+				for j = #out, 1, -1 do
+					local q = out[j]
+					if string.find(q.mesh, ":cap") then
+						q.y -= h * 0.13
+						q.w, q.d = q.w * 0.94, q.d * 0.94
+					elseif one.from and string.find(q.mesh, ":shade") then
+						table.remove(out, j)
+					end
+				end
 			end
 		end, true)
 	end

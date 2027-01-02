@@ -1452,15 +1452,15 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			return dice / 2147483647
 		end
 		for _, q in ledges do
-			-- (A low mound, a little short of the ledge's ends, never the same twice.)
+			-- (A flat layer, a little short of the ledge's ends, never the same twice: mounds read as eggs.)
 			local along = q.w > q.d
 			local k = 0.84 + chance() * 0.12
 			local long = math.max(q.w, q.d)
 			local slip = (chance() - 0.5) * long * (1 - k) * 0.8
-			local high = math.min(0.42, 0.2 + math.min(q.w, q.d) * 0.16) * (0.85 + chance() * 0.3)
+			local high = math.min(0.24, 0.12 + math.min(q.w, q.d) * 0.1) * (0.85 + chance() * 0.3)
 			add({
-				x = q.x + (if along then slip else 0), y = q.y + q.h / 2, z = q.z + (if along then 0 else slip),
-				w = q.w * (if along then k else 0.96), h = high, d = q.d * (if along then 0.96 else k), c = SNOW, m = "Snow", s = "Drop",
+				x = q.x + (if along then slip else 0), y = q.y + q.h / 2 + high / 2 - 0.02, z = q.z + (if along then 0 else slip),
+				w = q.w * (if along then k else 0.96), h = high, d = q.d * (if along then 0.96 else k), c = SNOW, m = "Snow",
 			})
 		end
 		for _, a in drifts do

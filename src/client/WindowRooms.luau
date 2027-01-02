@@ -29,6 +29,7 @@ end)()
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("WindowRooms")) :: any
 local Detail = require(script.Parent.Detail)
+local WindowLights = require(script.Parent.WindowLights)
 
 local WindowRooms = {}
 
@@ -314,6 +315,7 @@ local function resolve(pane: BasePart): Found | false
 		local got = find(pane)
 		f = if got then got else os.clock()
 		found[k] = f
+		WindowLights.noRoom(pane, not got)
 	end
 	return if type(f) == "table" then f else false
 end
