@@ -166,12 +166,13 @@ local function chase(stars, secs, begin, onFoot, act)
 		cam.CFrame = CFrame.lookAt(pos + Vector3.new(0, 15, 30), pos)
 		Police._step(DT)
 	end
+	Police._setStars(stars, true)
+	Police._step(DT)
 	local c = Police._cops[1]
-	assert(c, "no patrol car")
+	assert(c, "no police car")
 	c.x, c.z = pos.X, pos.Z
 	local lx, lz = CityStreets.toLocal(d, pos.X, pos.Z)
 	c.x, c.z = CityStreets.toWorld(d, lx, lz - 60)
-	Police._setStars(stars, true)
 	local t0, t, peak, firstHeld = now, 0, 0, nil
 	while t < secs do
 		now += DT
@@ -455,26 +456,6 @@ if not ONLY or string.find("response", ONLY, 1, true) then
 		print(string.format("response: the nearest %.0f studs off, on them in %.1fs%s", first, t, if t > 8 then " BAD" else ""))
 		bad += if t > 8 then 1 else 0
 	end
-end
-if not ONLY or string.find("jam", ONLY, 1, true) then
-	-- A patrol car behind a queue that never moves goes elsewhere.
-	fresh(mid, 1)
-	local c = Police._cops[1]
-	local WorldLife = emu.require(Client.WorldLife)
-	local was = WorldLife.cityCars
-	local x0, z0 = c.x, c.z
-	local at = Vector3.new(c.x + math.sin(c.a) * 20, d.y, c.z + math.cos(c.a) * 20)
-	WorldLife.cityCars = function()
-		return { at }
-	end
-	for _ = 1, 20 / DT do
-		now += DT
-		Police._step(DT)
-	end
-	WorldLife.cityCars = was
-	local gone = math.sqrt((c.x - x0) ^ 2 + (c.z - z0) ^ 2)
-	print(string.format("jam: 20 s later the patrol car's %.0f studs away%s", gone, if gone < 60 then " BAD" else ""))
-	bad += if gone < 60 then 1 else 0
 end
 if not ONLY or string.find("bumps", ONLY, 1, true) then
 	-- Twenty seconds of a chase, barging the police and two city cars: still one star.

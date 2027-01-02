@@ -29,6 +29,7 @@ local Builder = require(Models:WaitForChild("Builder")) :: any
 local Wheels = require(Models:WaitForChild("Wheels"))
 local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
 local Paint = require(Models:WaitForChild("Paint")) :: any
+local CarSignals = require(script.Parent:WaitForChild("CarSignals"))
 local Screen = require(script.Parent:WaitForChild("Detail")) :: any
 
 local CarDetail = {}
@@ -59,6 +60,9 @@ export type Detail = {
 	whole: { BasePart }?, -- (with a far shape) the real car's pieces, and its far shape's
 	shape: { BasePart }?,
 	shaped: boolean, -- drawn as its far shape now
+	foot: CarSignals.Feel, -- its foot on the brake, and its turn signals (client/CarSignals)
+	blink: CarSignals.Blink,
+	signal: number?, -- the side it's about to turn to (1 its right, -1 its left): set by whoever drives it
 }
 
 -- Sorts a freshly built car's pieces for CarDetail.lod. Call it before the car is scaled.
@@ -98,6 +102,8 @@ function CarDetail.track(model: Model): Detail
 		whole = nil,
 		shape = nil,
 		shaped = false,
+		foot = { on = false, still = 0, t = 0 },
+		blink = CarSignals.blink(),
 	}
 end
 
@@ -313,9 +319,23 @@ function CarDetail.place(d: Detail, pivot: CFrame, distance: number?, dt: number
 	local stand, body = ride(d, pivot, dt)
 	d.model:PivotTo(body)
 	if dt > 0 then
+		local w = d.sway
+		CarSignals.brake(d.model, w ~= nil and CarSignals.feel(d.foot, w.speed, w.ahead, dt))
 		CarDetail.wheels(d, stand, dt, body)
+		local p = d.parts[d.anchor]
+		CarSignals.turn(d.blink, d.model, d.signal or 0, w ~= nil and p.Parent ~= nil, dt, p and p.CFrame * placeOf(d, CFrame.identity, d.anchor, d.model:GetScale() / d.restScale):Inverse())
 	end
 	return stand
+end
+
+-- Its brake lights and turn signals off: whoever drove it has got out.
+function CarDetail.dark(d: Detail)
+	d.signal = 0
+	d.foot.on, d.foot.still, d.foot.t = false, 0, 0
+	CarSignals.off(d.blink, d.model)
+end
+CarDetail.darkModel = function(model: Model)
+	CarSignals.off(nil, model)
 end
 
 -- Rolls and steers a car's wheels for where it is now (call after moving it each frame, unless

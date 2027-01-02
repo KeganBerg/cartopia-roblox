@@ -152,7 +152,7 @@ local function card(parent: Instance, ctx: any, order: number, deal: any, slot: 
 		Parent = parent,
 	}, {
 		Ui.corner(16),
-		Ui.stroke(3, Color3.fromHex(if used then "#c5ced3" else "#ffb74d")),
+		Ui.stroke(3, Color3.fromHex(if used then "#c5ced3" else "#c6d7ee")),
 	})
 	-- A raised card, like every menu's (Ui.lift).
 	Ui.lift(box, 3, Color3.fromHex(if used then "#c5ced3" else "#e39a45"))
@@ -190,7 +190,7 @@ local function card(parent: Instance, ctx: any, order: number, deal: any, slot: 
 		Ui.text({ Text = "✔", TextSize = 28, Size = UDim2.fromScale(1, 1), Shadow = 1.5, ZIndex = 4, Parent = face })
 	elseif locked then
 		local b = Ui.new("TextButton", { Name = "Go", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = at.Position, Size = at.Size, ZIndex = 3, Parent = box })
-		Ui.text({ Text = `🔒 {o.unlockLevel}`, TextSize = 24, TextColor3 = Color3.fromHex("#8d5a00"), Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
+		Ui.text({ Text = `🔒 {o.unlockLevel}`, TextSize = 24, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
 		b.Activated:Connect(function()
 			ctx.open("need", { res = "level", missing = o.unlockLevel, what = o.name })
 		end)

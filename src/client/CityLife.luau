@@ -58,8 +58,11 @@ local SIDE = 0.9 -- each way round a block keeps this far to its own side of the
 local ZEBRA = CityStreets.KERB + 5.5
 local WAIT = CityStreets.KERB + 2
 
+local FRONTAGE = 3.9 -- studs out from a shop's front that its table and chairs take up
+local TABLES = 11.6 -- ... and along it from the door's middle
+
 -- A shop's door, on a block's side: where along the side, and the points out front and inside.
-type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, floor: number }
+type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, front: { number }, floor: number }
 
 type Walker = {
 	drawnAt: Vector3?, -- where they were last drawn (nil: not by draw)
@@ -80,6 +83,10 @@ type Walker = {
 	timer: number,
 	speed: number,
 	stride: number,
+	leg: { any }?, -- the stretch it's on: the point it's going to, and where it set off for it from
+	aside: number?, -- how far to the right of that line it's walking, to get by someone (studs)
+	held: number?, -- seconds it's let someone crossing its way go first
+	slot: string?, -- its place at the kerb (so nobody waits in someone else)
 	cross: { number }?, -- the crossing it's waiting at: x, z
 	axis: "x" | "z", -- and the way it's crossing
 	door: Door?, -- the shop it's going into / coming out of
@@ -177,6 +184,7 @@ local function loadDoors()
 				out = { lx + fx * 2.2, lz + fz * 2.2 },
 				inside = { lx - fx * 5, lz - fz * 5 },
 				inward = { -fx, -fz },
+				front = { lx, lz },
 				floor = u.y,
 			})
 		end
@@ -197,6 +205,16 @@ local function nextLeg(w: Walker, rng: Random)
 	local tx, tz = cornerAt(d, w.i, w.j, to, w.way)
 	w.path = {}
 	local list = doors[`{d.name}:{w.i},{w.j}`]
+	-- (A shop right at the corner, with tables out: round the outside of them.)
+	for _, door in list or {} do
+		local fx, fz = -door.inward[1], -door.inward[2]
+		local qx, qz = tx - door.front[1], tz - door.front[2]
+		local off = qx * fx + qz * fz
+		if off > 0 and off < FRONTAGE and math.abs(qx * fz - qz * fx) < TABLES + 1 then
+			tx += fx * (FRONTAGE - off)
+			tz += fz * (FRONTAGE - off)
+		end
+	end
 	if list and rng:NextNumber() < 0.3 then
 		local cx, cz = CityStreets.block(d, w.i, w.j)
 		-- A door on this side ahead of it (between here and the next corner).
@@ -224,6 +242,20 @@ local function nextLeg(w: Walker, rng: Random)
 	w.corner = to
 end
 
+-- Where people stand waiting to cross: how far along the kerb from the zebra's line, and back from it.
+local KERB_SPOTS = { { 0, 0 }, { 1.45, 0 }, { -1.45, 0 }, { 0.7, 1.7 }, { -0.75, 1.7 } }
+-- Who has each of them ("<city>:<crossing>:<way over>:<corner>:<spot>").
+local slots: { [string]: Walker } = {}
+local function leaveSlot(w: Walker)
+	local k = w.slot
+	if k then
+		if slots[k] == w then
+			slots[k] = nil
+		end
+		w.slot = nil
+	end
+end
+
 -- At a corner: on round the block, or (at a crossing with lights) over to the next block.
 local function atCorner(w: Walker, rng: Random)
 	local d = w.d :: District
@@ -248,22 +280,39 @@ local function atCorner(w: Walker, rng: Random)
 	local axis = options[rng:NextInteger(1, #options)]
 	local X, Z = d.xs[ci], d.zs[cj]
 	local sx, sz = c[1], c[2]
+	-- A place of its own at the kerb there: side by side, then behind.
+	local spot: { number }? = nil
+	for k, q in KERB_SPOTS do
+		local key = `{d.name}:{X},{Z}:{axis}:{sx},{sz}:{k}`
+		if not slots[key] then
+			spot = q
+			slots[key] = w
+			w.slot = key
+			break
+		end
+	end
+	if not spot then
+		-- (A crowd there already: on round the block.)
+		nextLeg(w, rng)
+		return
+	end
+	local over, behind = spot[1], spot[2]
 	w.path = {}
 	-- (A wide street along x here, Velora's race boulevard, puts the zebras over the street at X
 	-- further out, and the walk over it is longer.)
 	local wideX = math.max(CityStreets.halfAt(d, "x", Z, X - 17), CityStreets.halfAt(d, "x", Z, X + 17)) - d.kerb
 	if axis == "x" then
 		-- Over the street at X, on the zebra on this block's side of the crossing.
-		local zz = Z - sz * (ZEBRA + wideX)
-		table.insert(w.path, { X - sx * WAIT, zz, 3 }) -- 3: waits here for the lights
+		local zz = Z - sz * (ZEBRA + wideX) + over
+		table.insert(w.path, { X - sx * (WAIT + behind), zz, 3 }) -- 3: waits here for the lights
 		table.insert(w.path, { X + sx * WAIT, zz })
 		w.i += sx
 		-- Now at the new block's corner facing back over the street.
 		w.corner = if sz < 0 then (if -sx < 0 then 1 else 2) else (if -sx < 0 then 4 else 3)
 	else
-		local xx = X - sx * ZEBRA
+		local xx = X - sx * ZEBRA + over
 		local wait = WAIT + CityStreets.halfAt(d, "x", Z, xx) - d.kerb
-		table.insert(w.path, { xx, Z - sz * wait, 3 })
+		table.insert(w.path, { xx, Z - sz * (wait + behind), 3 })
 		table.insert(w.path, { xx, Z + sz * wait })
 		w.j += sz
 		w.corner = if -sz < 0 then (if sx < 0 then 1 else 2) else (if sx < 0 then 4 else 3)
@@ -319,6 +368,8 @@ local function place(w: Walker, eye: Vector3, rng: Random): boolean
 		w.d, w.i, w.j, w.way, w.corner = d, i, j, way, k
 		w.x, w.z = x, z
 		w.state = "walk"
+		leaveSlot(w)
+		w.leg, w.aside = nil, 0
 		w.door = nil
 		w.cross = nil
 		w.fade = 1 -- (fading in over the first steps, as out of a door)
@@ -395,6 +446,107 @@ end
 local carsNow: { Vector3 } = {}
 local CAR_CLEAR = 7.5 -- studs from a car's middle someone crossing keeps
 
+-- Getting by each other. Someone walking along (ux, uz) with people in front: how far to the right
+-- of their line to walk (up to `most` either way), and how fast they can go at the most. They keep
+-- right of anyone coming, go round anyone slower (or walk behind them if there's no room), and let
+-- someone crossing in front go first, for a moment.
+local SHOULDER = 1.8 -- studs between two people's middles as they pass
+local function makeWay(w: Walker, ux: number, uz: number, most: number, dt: number): (number, number)
+	local want, slow, yields = 0, math.huge, false
+	local now = w.aside or 0
+	for _, o in walkers do
+		if o == w or o.d ~= w.d or (o.state ~= "walk" and o.state ~= "wait") or o.fade > 0.8 then
+			continue
+		end
+		local dx, dz = o.x - w.x, o.z - w.z
+		if math.abs(dx) > 12 or math.abs(dz) > 12 then
+			continue
+		end
+		local ahead = dx * ux + dz * uz
+		-- (Right of (ux, uz) is (-uz, ux).)
+		local side = -dx * uz + dz * ux
+		if ahead < -1.2 or ahead > 4 + w.speed * 0.9 or math.abs(side) > SHOULDER + 0.4 then
+			continue
+		end
+		local ov = if o.state == "wait" or o.paused then 0 else o.v or 0
+		local facing = math.sin(o.heading) * ux + math.cos(o.heading) * uz
+		if facing < -0.4 and ov > 0.3 then
+			-- Coming the other way: each keeps to the side of the other they're on already (both to
+			-- their right, if they're head on).
+			if side > 0.15 then
+				want = math.min(want, now + side - SHOULDER)
+			else
+				want = math.max(want, now + side + SHOULDER)
+			end
+		elseif facing > 0.4 or ov <= 0.3 then
+			-- Going the same way, or standing there.
+			local along = ov * math.max(0, facing)
+			if math.abs(ahead) < 1.2 and ov > 0.3 and facing > 0.4 then
+				-- Side by side: a little apart.
+				want = if side > 0 or (side == 0 and w.stride > o.stride) then math.min(want, now + side - SHOULDER) else math.max(want, now + side + SHOULDER)
+				if ahead <= 0.3 then
+					continue
+				end
+			end
+			if ahead > 0.3 or (math.abs(ahead) <= 0.3 and o.stride < w.stride) then
+				if along < w.speed - 0.15 or ahead < 1.5 then
+					local right, left = now + side + SHOULDER, now + side - SHOULDER
+					local pick = if math.abs(right - now) <= math.abs(left - now) then right else left
+					if math.abs(pick) > most then
+						pick = if pick == right then left else right
+					end
+					if math.abs(pick) <= most then
+						want = pick
+					end
+					if ahead < 2.6 and math.abs(side) < 1.25 then
+						-- (Never to a dead stop: two in each other's way would both stand there for good.)
+						slow = math.min(slow, math.max(if ahead < 1.5 then along * 0.7 else along, 1.1))
+					end
+				end
+			end
+		elseif ahead > 0 and ahead < 3 and math.abs(side) < 1.6 then
+			-- Crossing in front.
+			yields = true
+		end
+	end
+	if yields and (w.held or 0) < 1.2 then
+		w.held = (w.held or 0) + dt
+		slow = 0
+	elseif not yields then
+		w.held = math.max(0, (w.held or 0) - dt)
+	end
+	want = math.clamp(want, -most, most)
+	-- Clear of a shop's tables and stands out front, where the shops come right up to the walking line.
+	for _, door in doors[`{(w.d :: District).name}:{w.i},{w.j}`] or {} do
+		local fx, fz = -door.inward[1], -door.inward[2]
+		if math.abs(ux * fx + uz * fz) > 0.7 and door ~= w.door then
+			-- (Round the corner from it, on the line that passes the end of the tables.)
+			local qx, qz = w.x - door.front[1], w.z - door.front[2]
+			local off = qx * fx + qz * fz
+			if off > -4 and off < FRONTAGE + 3 then
+				local beside = -qx * uz + qz * ux -- (to the right of the door)
+				local line = beside - now
+				if math.abs(line) > 8 and math.abs(line) < TABLES then
+					want = if line > 0 then math.max(want, TABLES - line) else math.min(want, -TABLES - line)
+				end
+			end
+		elseif math.abs(ux * fx + uz * fz) < 0.3 and door ~= w.door then
+			local qx, qz = w.x - door.front[1], w.z - door.front[2]
+			local off = qx * fx + qz * fz
+			if off > -1 and off < FRONTAGE + 2 and math.abs(qx * ux + qz * uz) < 12 then
+				-- (The line itself, and how far out from the front it is: outward is right, or left.)
+				local right = -fx * uz + fz * ux
+				local need = FRONTAGE - (off - now * right)
+				if need > 0 then
+					want = if right > 0 then math.max(want, need) else math.min(want, -need)
+				end
+			end
+		end
+	end
+	w.aside = now + math.clamp(want - now, -2.4 * dt, 2.4 * dt)
+	return w.aside :: number, slow
+end
+
 -- Moves a walker on by dt.
 local function step(w: Walker, dt: number, now: number, rng: Random)
 	local d = w.d :: District
@@ -442,19 +594,42 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 		local racing = CityStreets.held(w.d, cross[1], cross[2]) ~= nil
 		if since and since < CityStreets.WALK_START and not racing then
 			w.state = "walk"
+			leaveSlot(w)
 			table.remove(w.path, 1)
 		end
 		return
 	end
-	local dx, dz = goal[1] - w.x, goal[2] - w.z
-	local dist = math.sqrt(dx * dx + dz * dz)
+	-- The stretch to there, walked along its line (or a little to the side of it, to get by someone).
+	local leg = w.leg
+	if not leg or leg[1] ~= goal then
+		leg = { goal, w.x, w.z }
+		w.leg = leg
+	end
+	local lx, lz = goal[1] - (leg :: any)[2], goal[2] - (leg :: any)[3]
+	local long = math.sqrt(lx * lx + lz * lz)
+	local gx, gz = goal[1] - w.x, goal[2] - w.z
+	local ux, uz = if long > 0.5 then lx / long else math.sin(w.heading), if long > 0.5 then lz / long else math.cos(w.heading)
+	local left = if long > 0.5 then gx * ux + gz * uz else math.sqrt(gx * gx + gz * gz)
+	local out = onRoad(d, w.x, w.z)
+	local aside, slow = makeWay(w, ux, uz, if out then 1 else 1.5, dt)
+	-- (Back on the line for a kerb or a door.)
+	if goal[3] == 3 or goal[3] == 1 then
+		aside *= math.clamp((left - 1.5) / 4, 0, 1)
+	end
+	-- Right of (ux, uz) is (-uz, ux). Steering for a point a few steps on.
+	local on = math.min(left, 3.5)
+	local tx, tz = goal[1] - ux * (left - on) - uz * aside, goal[2] - uz * (left - on) + ux * aside
+	local want = if left > 0.25 then math.atan2(tx - w.x, tz - w.z) else w.heading
 	-- (Up to their pace and down again, slower round a corner, and to a stop at a kerb.)
-	local bend = math.clamp(math.cos(math.atan2(dx, dz) - w.heading), 0.4, 1)
-	local v = PeopleMotion.pace(w.v or 0, w.speed * bend, if goal[3] == 3 then dist else math.huge, dt)
+	local bend = math.clamp(math.cos(want - w.heading), 0.25, 1)
+	local v = PeopleMotion.pace(w.v or 0, math.min(w.speed * bend, slow), if goal[3] == 3 then left else math.huge, dt)
+	if slow <= 0 then
+		v = math.max(0, (w.v or 0) - 14 * dt)
+	end
 	w.v = v
 	local move = v * dt
-	if dist <= move then
-		w.x, w.z = goal[1], goal[2]
+	-- (Cutting a corner a little, as people do; right up to a kerb or through a door.)
+	if left <= (if goal[3] == 2 or goal[3] == 5 or goal[3] == nil then 0.9 else math.max(move, 0.15)) then
 		if goal[3] == 3 then
 			-- At the kerb by the zebra: wait for the lights.
 			w.state = "wait"
@@ -475,7 +650,11 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 			atCorner(w, rng)
 		end
 	else
-		local nx, nz = w.x + dx / dist * move, w.z + dz / dist * move
+		-- They go the way they face, turning as they walk: never off sideways.
+		w.heading = PeopleMotion.turn(w.fig, w.heading, want, dt, math.max(v, 0.6))
+		local off = (want - w.heading + math.pi) % (2 * math.pi) - math.pi
+		local way = w.heading + math.clamp(off, -0.3, 0.3)
+		local nx, nz = w.x + math.sin(way) * move, w.z + math.cos(way) * move
 		if onRoad(d, nx, nz) then
 			-- Out on the road: never into a car (one turning the corner waits for them, and they
 			-- wait for one that's already there).
@@ -488,13 +667,11 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 				end
 			end
 		end
-		w.paused = false
+		w.paused = v < 0.05
 		w.x, w.z = nx, nz
-		local want = math.atan2(dx, dz)
-		w.heading = PeopleMotion.turn(w.fig, w.heading, want, dt, v)
 		-- Fading out over the last few studs into a shop.
 		if goal[3] == 1 then
-			w.fade = math.clamp(1 - (dist - 0.5) / 4, 0, 1)
+			w.fade = math.clamp(1 - (left - 0.5) / 4, 0, 1)
 			setFade(w, w.fade)
 		end
 	end
@@ -789,6 +966,8 @@ local function knockOver(w: Walker, wx: number, wz: number, car: Vector3, vel: V
 	axis = if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis
 	w.rag = Ragdoll.knock(w.fig, bones, v, axis * math.min(2 + speed * 0.09, 9))
 	w.state = "fly"
+	leaveSlot(w)
+	w.leg = nil
 	w.timer = 0
 	w.paused = false
 	w.door = nil
@@ -1362,6 +1541,7 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 			if not active or Vector2.new(wx - eye.X, wz - eye.Z).Magnitude > REACH then
 				-- Out of reach: off the street, to come back nearer.
 				w.state = "gone"
+				leaveSlot(w)
 				w.d = nil
 				TownLife.hideFigure(w.fig, list, cfs)
 				continue

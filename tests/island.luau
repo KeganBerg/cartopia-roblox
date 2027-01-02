@@ -703,6 +703,62 @@ return function(test)
 		end
 	end)
 
+	test("island: Mount Ember's road is one skin: no gaps, no steps, its lines on it", function()
+		-- Every road piece's top face, as the triangle it is; then points all over the road looked up in them.
+		local grid = {}
+		local function axes(p): (any, any, any)
+			local cy, sy, cz, sz, cx, sx = math.cos(p.ry), math.sin(p.ry), math.cos(p.rz or 0), math.sin(p.rz or 0), math.cos(p.rx), math.sin(p.rx)
+			local X = { cy * cz, sz, -sy * cz }
+			local Y = { -cy * sz * cx + sy * sx, cz * cx, sy * sz * cx + cy * sx }
+			return X, Y, { X[2] * Y[3] - X[3] * Y[2], X[3] * Y[1] - X[1] * Y[3], X[1] * Y[2] - X[2] * Y[1] }
+		end
+		for _, s in Ember.spots() do
+			for _, p in s.pieces or s.make() do
+				if p.n == "Asphalt" and p.lod ~= "mid" then
+					assert(p.s == "Wedge", "a flat slab in the road")
+					local X, Y, Z = axes(p)
+					local e = (if X[2] > 0 then 1 else -1) * p.w / 2
+					local function v(b, c)
+						return { p.u + s.x + X[1] * e + Y[1] * b + Z[1] * c, p.y + s.y - 0.6 + X[2] * e + Y[2] * b + Z[2] * c, p.v + s.z + X[3] * e + Y[3] * b + Z[3] * c }
+					end
+					local t = { v(-p.h / 2, -p.d / 2), v(-p.h / 2, p.d / 2), v(p.h / 2, p.d / 2) }
+					for gx = math.min(t[1][1], t[2][1], t[3][1]) // 16, math.max(t[1][1], t[2][1], t[3][1]) // 16 do
+						for gz = math.min(t[1][3], t[2][3], t[3][3]) // 16, math.max(t[1][3], t[2][3], t[3][3]) // 16 do
+							local k = gx * 100000 + gz
+							grid[k] = grid[k] or {}
+							table.insert(grid[k], t)
+						end
+					end
+				end
+			end
+		end
+		local pts, half = Island.EMBER_ROAD, Island.EMBER.half
+		for k = 3, #pts - 2 do
+			local a, b = pts[k], pts[k + 1]
+			for i = 0, 5 do
+				for o = -half + 0.7, half - 0.7, 0.8 do
+					local f = i / 6
+					local x = a.x + (b.x - a.x) * f + (a.tz + (b.tz - a.tz) * f) * o
+					local z = a.z + (b.z - a.z) * f - (a.tx + (b.tx - a.tx) * f) * o
+					local lo, hi = math.huge, -math.huge
+					for _, t in grid[x // 16 * 100000 + z // 16] or {} do
+						local A, B, C = t[1], t[2], t[3]
+						local D = (B[3] - C[3]) * (A[1] - C[1]) + (C[1] - B[1]) * (A[3] - C[3])
+						local p = ((B[3] - C[3]) * (x - C[1]) + (C[1] - B[1]) * (z - C[3])) / D
+						local q = ((C[3] - A[3]) * (x - C[1]) + (A[1] - C[1]) * (z - C[3])) / D
+						if p >= 0 and q >= 0 and p + q <= 1 then
+							local y = p * A[2] + q * B[2] + (1 - p - q) * C[2]
+							lo, hi = math.min(lo, y), math.max(hi, y)
+						end
+					end
+					assert(hi > -math.huge, `a hole in the road at point {k}, {o} off its middle`)
+					assert(hi - lo < 0.01, `a step of {hi - lo} in the road at point {k}`)
+					assert(math.abs(hi - a.y - (b.y - a.y) * f) < 0.12, `the road's {hi - a.y - (b.y - a.y) * f} off its own height at point {k}`)
+				end
+			end
+		end
+	end)
+
 	test("island: Mount Ember is detailed: barriers, chevrons, the sign, car park, platform, observatory, lava, tubes", function()
 		local count: { [string]: number } = {}
 		local kinds: { [string]: number } = {}
@@ -717,7 +773,7 @@ return function(test)
 				end
 			end
 		end
-		for name, n in { Asphalt = 350, EdgeLine = 650, BarrierRail = 300, BarrierPost = 90, ChevronBoard = 18, EmberSign = 1, ParkAsphalt = 1, BayLine = 6, PlatformDeck = 1, RailPost = 8, ScopeBody = 2, RimSign = 1, LabDome = 1, Dish = 1, WindCup = 4, SolarPanel = 2, Seismometer = 1, LavaLake = 1, LavaCrust = 10, TubeMouth = 3, TubeRock = 27, CairnStone = 6 } do
+		for name, n in { Asphalt = 1000, EdgeLine = 650, BarrierRail = 300, BarrierPost = 90, ChevronBoard = 18, EmberSign = 1, ParkAsphalt = 1, BayLine = 6, PlatformDeck = 1, RailPost = 8, ScopeBody = 2, RimSign = 1, LabDome = 1, Dish = 1, WindCup = 4, SolarPanel = 2, Seismometer = 1, LavaLake = 1, LavaCrust = 10, TubeMouth = 3, TubeRock = 27, CairnStone = 6 } do
 			assert((count[name] or 0) >= n, `Mount Ember has {count[name] or 0} {name}, wants {n}`)
 		end
 		assert(kinds.emberpark == 1 and kinds.emberlava == 1 and kinds.embertube == 3, "Mount Ember is missing a spot")
@@ -2203,6 +2259,12 @@ return function(test)
 			assert(not string.find(sh.hint, "·") and #sh.hint <= 44 and #sh.hint >= 12, `{sh.id}: hint "{sh.hint}"`)
 			-- Resting on something: the highest surface under it sits 1.2-2 under its middle.
 			local top, who = Island.sample(sh.x, sh.z).h, "ground"
+			-- (Mount Ember's road is laid in three-cornered pieces on their sides: its own height, not their boxes.)
+			for _, e in Island.ember(sh.x, sh.z) do
+				if e.d <= Island.EMBER.half and e.y <= sh.y and e.y > top then
+					top, who = e.y, "Mount Ember's road"
+				end
+			end
 			for _, b in grid[key(math.floor(sh.x / CELL), math.floor(sh.z / CELL))] or {} do
 				if inside(b, sh.x, sh.z, 0) and b.hi <= sh.y and b.hi > top then
 					top, who = b.hi, b.n

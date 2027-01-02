@@ -94,7 +94,7 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 		drop = 0,
 		dark = 0.25,
 		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
+		strokeColor = Ui.LINE,
 		class = "TextButton",
 	})
 	face.Selectable = false
@@ -248,7 +248,7 @@ local function item(ctx: any, kind: string, done: () -> ())
 		drop = 0,
 		dark = 0.25,
 		color = Kit.PANEL,
-		strokeColor = Kit.GOLD,
+		strokeColor = Ui.LINE,
 		class = "TextButton",
 	})
 	face.Selectable = false

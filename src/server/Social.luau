@@ -184,6 +184,8 @@ function Social.townInfo(self: Social, helperId: number, hostId: number): any
 		host = hostId,
 		townName = save.townName,
 		level = save.level,
+		-- (Its Town Rank, shared/TownRanks: the picture and name by theirs while you look round.)
+		rank = save.stats and save.stats.townRank or 0,
 		trophies = save.trophies or 0,
 		cars = #(save.cars or {}),
 		land = save.land,

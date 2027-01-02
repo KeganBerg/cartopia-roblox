@@ -186,13 +186,15 @@ local function chanceShort(p: number): string
 end
 
 -- The same chance as a percentage, which Roblox's rules ask for wherever luck is sold: four
--- figures past the first one that isn't 0 ("0.00000008333%", "2.5%").
+-- figures past the first one that isn't 0 ("0.00000008333%", "2.5%"), two for a chance as long as
+-- the Empyrean Seraph's ("0.0000000000000001%").
 local function percent(p: number): string
 	local v = p * 100
 	if v <= 0 then
 		return "0%"
 	end
-	local places = math.clamp(3 - math.floor(math.log10(v)), 0, 20)
+	local figures = if v < 1e-12 then 1 else 3
+	local places = math.clamp(figures - math.floor(math.log10(v)), 0, 20)
 	local s = string.format(`%.{places}f`, v)
 	if string.find(s, ".", 1, true) then
 		s = string.gsub(string.gsub(s, "0+$", ""), "%.$", "")
@@ -717,7 +719,7 @@ function Roll.open(ctx: any): Instance
 		setKind(id)
 	end)
 	local oddsHead = Ui.new("Frame", { Name = "Columns", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Parent = oddsCard })
-	Ui.text({ Text = "Base", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
+	Ui.text({ Text = "Base", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -156, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
 	Ui.text({ Text = "🍀 You", Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(104, 16), Parent = oddsHead })
 	local nowLabels: { [string]: TextLabel } = {}
 	local nowPercents: { [string]: TextLabel } = {}
@@ -744,11 +746,11 @@ function Roll.open(ctx: any): Instance
 				Ui.text({ Text = `+{math.floor((t.luck - 1) * 100 + 0.5)}% luck`, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 6), Size = UDim2.fromOffset(80, 16), Parent = row })
 			end
 			local base = RollOdds.chancesAll(1)[kind][t.id].car
-			Ui.text({ Text = chanceShort(base), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
+			Ui.text({ Text = chanceShort(base), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -156, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
 			nowLabels[t.id] = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 5), Size = UDim2.fromOffset(104, 18), Parent = row })
 			-- (Under each, the same chance as a percentage.)
-			Ui.text({ Name = "BasePercent", Text = percent(base), Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -112, 0, 22), Size = UDim2.fromOffset(104, 16), Parent = row })
-			nowPercents[t.id] = Ui.text({ Name = "NowPercent", Text = "", Body = true, TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 22), Size = UDim2.fromOffset(104, 16), Parent = row })
+			Ui.text({ Name = "BasePercent", Text = percent(base), Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -156, 0, 22), Size = UDim2.fromOffset(150, 16), Parent = row })
+			nowPercents[t.id] = Ui.text({ Name = "NowPercent", Text = "", Body = true, TextSize = 12, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 22), Size = UDim2.fromOffset(136, 16), Parent = row })
 			if tall then
 				local names = {}
 				for _, m in t.cars do

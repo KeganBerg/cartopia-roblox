@@ -36,6 +36,9 @@ const LID = {
 }
 // Climbed into over the side: a rail buggy, a gun truck, a racer, a boat, a longship.
 const OVER = ['dunerunner', 'tusker', 'pontone', 'paddle', 'tidebreaker', ...Object.keys(LID)]
+// An open car whose windscreen comes round its corners and back over the driver, so from the side it
+// looks like a window: its door stops at the top of its body, as any open car's.
+const ROUND_SCREEN = new Set(['marshal'])
 const CARD = { c: '#3d4047', o: 1, met: 0, rough: 0.7 }, PULL = { c: '#c9ced6', o: 1, met: 0.6, rough: 0.35 }
 const LINING = { c: '#2b2d31', o: 1, met: 0, rough: 0.85 }
 
@@ -129,8 +132,9 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   while (sill < hy && view.at(hz + 0.06, sill) < 0) sill += STEP
   // (At the middle of the driver's own window: of the stretches of side glass between its pillars,
   // the one most of the driver's room is behind.)
+  const round = ROUND_SCREEN.has(car)
   let zw = (hz + cabin.wheel[2]) / 2, pillar = null, most = 0.03
-  for (let y = hy; y < hy + 0.3; y += 0.02) {
+  for (let y = hy; y < hy + 0.3 && !round; y += 0.02) {
     for (let z = hz + 0.45; z > hz - 0.25; z -= STEP) {
       if (!isGlass.has(view.at(z, y))) continue
       const to = z
@@ -144,7 +148,7 @@ function placeDoor(car, pieces, tris, cabin, wheels, paint, glass) {
   // The belt: where the side glass starts, or an open car's body stops.
   // (The tallest stretch of glass there: a badge or a lamp of the same glass lower down isn't it.)
   let belt = 0, top = 0
-  for (let y = hy - 0.04; y < 1; y += STEP) {
+  for (let y = hy - 0.04; y < 1 && !round; y += STEP) {
     if (!isGlass.has(view.at(zw, y))) continue
     const from = y
     while (y < 1 && isGlass.has(view.at(zw, y + STEP))) y += STEP

@@ -29,6 +29,13 @@ RollOdds.TIERS = {
 	-- The Lucky Roll's own cars (Kegan's pick, 2026-12-11; drawn in tools/rollcars): each in a
 	-- tier of its own at its own uneven "1 in X", looking and sounding like its rank. Ethereal is
 	-- a new car rarity above Divine.
+	-- Past the Paradox (Kegan, 2027-01-02: "make one in like QI the max", "Yes, with closer odds"):
+	-- the Seraph is the rarest thing in the game, a car to dream of; the other four can be chased.
+	{ id = "ethereal7", name = "Ethereal", x = 1e18, color = "#d7a6ff", rank = "divine", cars = { "seraph" } },
+	{ id = "ethereal6", name = "Ethereal", x = 77e9, color = "#d7a6ff", rank = "divine", cars = { "orrery" } },
+	{ id = "ethereal5", name = "Ethereal", x = 24e9, color = "#d7a6ff", rank = "divine", cars = { "phoenix" } },
+	{ id = "ethereal4", name = "Ethereal", x = 8.8e9, color = "#d7a6ff", rank = "divine", cars = { "cathedral" } },
+	{ id = "ethereal3", name = "Ethereal", x = 3.7e9, color = "#d7a6ff", rank = "divine", cars = { "clockwork" } },
 	{ id = "ethereal2", name = "Ethereal", x = 1.2e9, color = "#d7a6ff", rank = "divine", cars = { "paradox" } },
 	{ id = "ethereal", name = "Ethereal", x = 180e6, color = "#d7a6ff", rank = "divine", cars = { "singularity" } },
 	{ id = "divine2", name = "Divine", x = 37e6, color = "#ffffff", rank = "divine", cars = { "prism" } },
@@ -578,6 +585,7 @@ end
 -- 25000000 -> "25M", 2500 -> "2.5K", 1e9 -> "1B", 250 -> "250" (Kegan: K/M/B wherever odds show).
 function RollOdds.short(n: number): string
 	local units: { { size: number, mark: string } } = {
+		{ size = 1e27, mark = "Oc" },
 		{ size = 1e24, mark = "Sp" },
 		{ size = 1e21, mark = "Sx" },
 		{ size = 1e18, mark = "Qi" },
@@ -591,7 +599,7 @@ function RollOdds.short(n: number): string
 		if n >= u.size then
 			local v = math.floor(n / u.size * 10 + 0.5) / 10
 			-- (999,950 rounds up to "1000K": say "1M".)
-			if v >= 1000 and u.mark ~= "Sp" then
+			if v >= 1000 and u.mark ~= "Oc" then
 				return RollOdds.short(v * u.size)
 			end
 			return (if v == math.floor(v) then tostring(math.floor(v)) else string.format("%.1f", v)) .. u.mark
@@ -637,13 +645,22 @@ function RollOdds.fullMeter(jackpot: number, gold: number, dry: number): string?
 	return nil
 end
 
+-- A random number in [0, 1) fine enough for a 1 in a quintillion: one number's steps are too coarse
+-- that close to 0, so a very low one is drawn again, evenly, inside its own small range. Every
+-- chance stays exactly the one shown.
+local LOW = 2 ^ -20
+function RollOdds.fine(rand: () -> number): number
+	local u = rand()
+	return if u < LOW then LOW * rand() else u
+end
+
 -- One roll at this luck. rand() returns [0, 1). Returns the car and its tier.
 -- atLeast: a tier id; the roll is then one of that tier or rarer (the Lucky Meter), in the same
 -- proportions as a normal roll.
 function RollOdds.roll(luck: number, rand: () -> number, atLeast: string?, pool: string?): (string, Tier)
 	local tiers = tiersOf(pool)
 	local c = RollOdds.chances(luck, pool)
-	local u = rand()
+	local u = RollOdds.fine(rand)
 	if atLeast then
 		local total = 0
 		for _, t in tiers do
@@ -726,7 +743,7 @@ end
 -- One roll for everything. Returns the kind, the item and its tier.
 function RollOdds.rollAll(luck: number, rand: () -> number): (string, string, Tier)
 	local c = RollOdds.chancesAll(luck)
-	local u = rand()
+	local u = RollOdds.fine(rand)
 	local all = {}
 	for _, kind in RollOdds.KINDS do
 		for _, t in tiersOf(kind) do

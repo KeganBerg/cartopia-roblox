@@ -78,6 +78,38 @@ export const ROLL_CARS = [
     power: 104, grip: 98, weight: 26, skill: 'freeze', likes: ['hq', 'glasstower', 'haunted'], colors: ['#eceff1', '#00e5ff', '#212121'],
     shape: { len: 1.4, wid: 0.8, body: 0.2, lift: 0.07, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.09, taper: 0.5, hood: 0, wheel: 0.145, drop: 0.02, nose: 0.07 },
   },
+  // Past the Paradox (Kegan, 2027-01-02: "more cars", the rarest at 1 in a quintillion): five cars with
+  // odds from the billions to 1 in 1 Qi, each a build of its own (shared tools in geo/apex.ts).
+  {
+    id: 'clockwork', name: 'Valmere Clockwork', body: 'clockwork', geo: 'clockworkGeo', cls: 'super', price: 3000000, unlockLevel: 46,
+    power: 111, grip: 101, weight: 30, skill: 'smooth', likes: ['cityhall', 'library', 'hq'], colors: ['#1f3f7a', '#e6e9ee', '#6d1426'],
+    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#b3121f', seat: '#6b3a22' },
+    shape: { len: 1.56, wid: 0.86, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.14, cabinZ: -0.24, taper: 0.7, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.06 },
+  },
+  {
+    id: 'cathedral', name: 'Corvane Cathedral', body: 'cathedral', geo: 'cathedralGeo', cls: 'super', price: 4000000, unlockLevel: 47,
+    power: 118, grip: 108, weight: 30, skill: 'torque', likes: ['haunted', 'cityhall', 'gallery'], colors: ['#16141c', '#e9e6ee', '#35205a'],
+    wheels: { rim: 'split', rimColor: '#d39b55', caliper: '#8b45ff', seat: '#5a1426' },
+    shape: { len: 1.6, wid: 0.86, body: 0.25, lift: 0.07, cabinLen: 0.7, cabinH: 0.17, cabinZ: -0.1, taper: 0.7, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.05 },
+  },
+  {
+    id: 'phoenix', name: 'Ignara Phoenix', body: 'phoenix', geo: 'phoenixGeo', cls: 'super', price: 6000000, unlockLevel: 48,
+    power: 128, grip: 115, weight: 25, skill: 'nitro', likes: ['firehouse', 'club', 'glasstower'], colors: ['#8a0a16', '#1c1216', '#f2f2ee'],
+    wheels: { rim: 'turbine', rimColor: '#d39b55', caliper: '#ff5a14', seat: '#3a1a12' },
+    shape: { len: 1.56, wid: 0.88, body: 0.22, lift: 0.07, cabinLen: 0.66, cabinH: 0.14, cabinZ: -0.07, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.08 },
+  },
+  {
+    id: 'orrery', name: 'Astraea Orrery', body: 'orrery', geo: 'orreryGeo', cls: 'super', price: 8000000, unlockLevel: 49,
+    power: 140, grip: 120, weight: 20, skill: 'slipstream', likes: ['academy', 'glasstower', 'library'], colors: ['#141c48', '#0f3b3a', '#e6e9ee'],
+    wheels: { rim: 'wire', rimColor: '#d39b55', caliper: '#7fd0ff', seat: '#4a2330' },
+    shape: { len: 1.6, wid: 0.88, body: 0.24, lift: 0.07, cabinLen: 0.6, cabinH: 0.15, cabinZ: 0.06, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.08 },
+  },
+  {
+    id: 'seraph', name: 'Empyrean Seraph', body: 'seraph', geo: 'seraphGeo', cls: 'super', price: 12000000, unlockLevel: 50,
+    power: 163, grip: 142, weight: 4, skill: 'nitro', likes: ['glasstower', 'helipad', 'cityhall'], colors: ['#f7f7fb', '#16161d', '#dbe8ff'],
+    wheels: { rim: 'turbine', rimColor: '#d39b55', caliper: '#d39b55', seat: '#e6e9f2' },
+    shape: { len: 1.6, wid: 0.88, body: 0.22, lift: 0.07, cabinLen: 0.7, cabinH: 0.14, cabinZ: -0.05, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.154, drop: 0.02, nose: 0.08 },
+  },
   // The Temple of the Sun's prize on Mango Key (Roblox only; look and 750,000 value OK'd by Kegan 2026-12-25).
   {
     id: 'sunscale', name: 'Sunscale', body: 'sunscale', geo: 'sunscaleGeo', cls: 'super', price: 750000, unlockLevel: 1, event: true,
@@ -490,5 +522,13 @@ export const ROLL_CARS = [
     power: 162, grip: 126, weight: 20, skill: 'nitro', likes: ['glasstower', 'club', 'firehouse'], colors: ['#1b181d', '#5c1712', '#39424d'],
     shape: { len: 1.56, wid: 0.88, track: 0.406, body: 0.2, lift: 0.07, cabinLen: 0.62, cabinH: 0.13, cabinZ: -0.06, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.152, drop: 0.02, nose: 0.08 },
     wheels: { rim: 'split', rimColor: '#2a262c', caliper: '#ff5a14', seat: '#3a1a12' },
+  },
+  // The City rank's prize (Roblox only, shared/TownRanks; the plan is Kegan's OK 2027-01-02, the model
+  // shown to him before it goes in): an open parade car. PI 112. Never rolled, sold or in a crate.
+  {
+    id: 'marshal', name: 'Grand Marshal', body: 'marshal', geo: 'marshalGeo', cls: 'sport', price: 600000, unlockLevel: 1, event: true,
+    power: 130, grip: 104, weight: 72, skill: 'smooth', likes: ['hq', 'library', 'stadium'], colors: ['#eef0f2', '#16254d', '#7a0f1e'],
+    shape: { len: 1.94, wid: 0.84, body: 0.24, lift: 0.08, cabinLen: 0.76, cabinH: 0.15, cabinZ: -0.07, taper: 0.8, hood: 0, wheel: 0.165, drop: 0, nose: 0.05, open: true },
+    wheels: { rim: 'mesh', rimColor: '#d9dde1', seat: '#8e1524' },
   },
 ]

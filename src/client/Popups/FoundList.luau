@@ -1,5 +1,5 @@
 --!strict
--- How much is left to find (Kegan, 2026-12-28): a small button in the big map's top-right corner with
+-- How much is left to find (Kegan, 2026-12-28): a small button over the big map's top-right corner with
 -- the pages found on that map, and the list it opens: every area you can get to, how many of its
 -- Explorer's Book pages you have, and a bar. Tap an area to look at it on the map. The counts are
 -- shared/FoundAreas'; the map (client/Popups/Warp) places both.
@@ -33,13 +33,13 @@ end
 
 -- The button's width for this map's count.
 function List.width(c: any): number
-	return 8 + 24 + 6 + math.ceil(Ui.textWidth(words(c), TEXT)) + 14
+	return 8 + 24 + 6 + math.ceil(Ui.textWidth(words(c), TEXT)) + 9
 end
 
 -- The button. c: its map's count. h: as tall as the legend across from it.
 function List.button(card: GuiObject, c: any, h: number, onTap: () -> ()): TextButton
 	local full = c.got >= c.total
-	local b = Ui.new("TextButton", { Name = "Found", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(List.width(c), h), BackgroundColor3 = if full then Ui.GILT else Ui.WHITE, ZIndex = 8, Parent = card }, {
+	local b = Ui.new("TextButton", { Name = "Found", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(List.width(c), h), BackgroundColor3 = if full then Ui.GILT else Ui.WHITE, ZIndex = 8, Parent = card }, {
 		Ui.round(),
 		Ui.stroke(3, PURPLE),
 	})

@@ -5,6 +5,8 @@
 --
 --   lune run tools/emulate/fogstreet.luau build/place.rbxl build/fogstreet.json
 --   HOUR=night|sunset|noon   SECS=40 (how long the fog has run)   R=360 (how far the street is built)
+--   SCENE=town: a town on the snow instead of the street, from above, or VIEW=road: from its road
+--   DRIVE=100: your car going that fast (studs a second), from its chase camera, stirring the fog (client/FogWake)
 --   Needs build/meshes.json (tools/models/build.mjs on a web checkout) for the lamps, trees and cars.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -56,10 +58,21 @@ local along = V(math.sin(d.yaw), 0, math.cos(d.yaw))
 local side = V(along.Z, 0, -along.X)
 local at = V(cx, Metro.Y, cz)
 cam.CFrame = look(at + V(0, 9, 0) - along * 6 + side * 3, at + V(0, 12, 0) + along * 80 + side * 0)
+-- (VIEW=above: looking down on it as the town view does.)
+if process.env.VIEW == "above" then
+	cam.CFrame = look(at + along * 160 + V(75, 80, 75).Unit * 480, at + along * 160)
+end
+local DRIVE = tonumber(process.env.DRIVE or "0")
+local mine = at + along * 60 - side * 9
+if DRIVE > 0 then
+	cam.CFrame = look(mine - along * 27 + V(0, 11, 0), mine + along * 12 + V(0, 4, 0))
+end
 local function near(x, z, r) return (x - cx - along.X * 160) ^ 2 + (z - cz - along.Z * 160) ^ 2 < r * r end
 
 local town = Instance.new("Folder")
 town.Parent = ws
+local TOWN = process.env.SCENE == "town"
+local function street()
 local function put(q)
 	local p = Instance.new("Part")
 	p.Size, p.Color = V(q.w, q.h, q.d), Color3.fromHex(q.c)
@@ -160,10 +173,39 @@ end
 do
 	local ok, m = pcall(Builder.build, process.env.MINE or "kaze")
 	if ok and m then
-		m:PivotTo(look(at + along * 24 + side * 9 + V(0, 0.1, 0), at + along * 90 + side * 9 + V(0, 0.1, 0)))
+		local from = if DRIVE > 0 then mine + V(0, 0.1, 0) else at + along * 24 + side * 9 + V(0, 0.1, 0)
+		m:PivotTo(if DRIVE > 0 then look(from, from - along * 60) else look(from, from + along * 66))
 		m.Parent = ws
 	end
 end
+end
+local function snowTown()
+	local ss = game:GetService("ServerScriptService").Server
+	emu.require(SH.Game.__js).setClock(function() return 1760000000000 end)
+	local towns = emu.require(ss.Towns).new(emu.require(SH.Game.store), function() return 1760000000000 end)
+	towns:open(1, nil)
+	local file = serde.decode("json", fs.readFile("tools/emulate/showcase-town.json"))
+	towns:_with(1, function() emu.require(SH.Game.store).useGame.setState({ level = 60, buildings = file.buildings }) end)
+	local save = towns:snapshot(1).save
+	local folder = Instance.new("Folder")
+	folder.Name, folder.Parent = "Towns", town
+	emu.require(ss.TownView).new(folder, "You", V(0, 0, 0), 1, function() end):render(save)
+	local done = false
+	coroutine.resume(coroutine.create(function()
+		emu.require(client.Countryside).draw(V(0, 0, 0), folder)(save)
+		done = true
+	end))
+	while not done do Emu.resumeWaits() end
+	local snow = Instance.new("Part")
+	snow.Name, snow.Size, snow.CFrame, snow.Color, snow.Parent = "Snow", V(4000, 2, 4000), CF.new(0, -1.6, 0), Color3.fromHex("#f0f3f8"), town
+	-- (A winter lawn, whatever season the models were drawn for.)
+	for _, p in folder:GetDescendants() do
+		if p:IsA("BasePart") and math.max(p.Size.X, p.Size.Z) > 20 and p.Size.Y < 6 and p.Color.G > p.Color.R and p.Color.G > p.Color.B then p.Color = Color3.fromHex("#f0f3f8") end
+	end
+	cam.CFrame = look(V(75, 80, 75).Unit * 800, V(0, 0, 0))
+	if process.env.VIEW == "road" then cam.CFrame = look(V(150, 11, 210), V(20, 14, 20)) end
+end
+if TOWN then snowTown() else street() end
 
 -- The rays see the city's plan: streets and sidewalks flat, everything else the blocks' buildings.
 local Asphalt, Roof = Instance.new("Part"), Instance.new("Part")
@@ -177,9 +219,13 @@ local function inStreet(x, z)
 	for _, l in Metro.V_LINES do if math.abs(v - l) < 26 then return true end end
 	return false
 end
-assert(inStreet(cx, cz), "the camera stands in a street")
+assert(TOWN or inStreet(cx, cz), "the camera stands in a street")
 pcall(R.implementMethod, "Workspace", "Raycast", function(_, o, dir)
 	if math.abs(dir.X) + math.abs(dir.Z) > 1e-3 or dir.Y > 0 then return nil end
+	if TOWN then
+		Asphalt.Name = if math.max(math.abs(o.X), math.abs(o.Z)) > 130 then "Meadow" else "Roof"
+		return { Position = V(o.X, 0, o.Z), Normal = V(0, 1, 0), Instance = Asphalt, Material = Enum.Material.Snow, Distance = o.Y }
+	end
 	return { Position = V(o.X, Metro.Y, o.Z), Normal = V(0, 1, 0), Instance = if inStreet(o.X, o.Z) then Asphalt else Roof, Material = Enum.Material.Asphalt, Distance = o.Y - Metro.Y }
 end)
 pcall(R.implementMethod, "ParticleEmitter", "Emit", function() end)
@@ -219,17 +265,27 @@ Refl.ground = function() return Metro.Y end
 local tex = emu.require(SH.AuraTextures)
 tex.stormpuff.id = 901
 if tex.fogbank then tex.fogbank.id = if process.env.OLD then 0 else 902 end
+-- (A foggy day, or DAY=clear: what most are like.)
+emu.require(SH.FogLook).dayRoll = function() return if process.env.DAY == "clear" then 0.17 else 1 end
 local Fog, Light = emu.require(client.GroundFog), emu.require(client.FogLight)
 if process.env.OLD then
 	-- (The fog as it was live before: PR 1083's numbers.)
 	Fog.POOL, Fog.PEAK, Fog.NEAR_GONE, Fog.NEAR_FULL, Fog.SIZE, Fog.SPREAD, Fog.TALL.every = 16, 0.5, 26, 80, 42, 1.8, 1000
 	emu.require(SH.FogLook).NIGHT = 0.6
 end
+local stir
+if DRIVE > 0 then
+	local Wake = emu.require(client.FogWake)
+	TownWeather.road = function() return { wet = 0, slush = 0 } end
+	emu.require(SH.FogLook).thickness = function() return 1 end -- (the most it ever is)
+	stir = function(dt) Wake.car("me", nil, look(mine + V(0, 3, 0), mine + V(0, 3, 0) + along * 10), DRIVE, 0, dt) end
+end
 local t = 0
 for _ = 1, tonumber(process.env.SECS or "40") * 30 do
 	t += 1 / 30
 	Fog.step(0, t, 1 / 30)
 	if not process.env.OLD then Light.step(t, 1 / 30) end
+	if DRIVE > 0 and not process.env.STILL then stir(1 / 30) end
 end
 
 local out = { parts = {}, puffs = {}, lamps = {} }

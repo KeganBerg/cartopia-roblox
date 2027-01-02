@@ -157,6 +157,60 @@ task.wait(6)
 ask:InvokeServer("clock", NOON - 18 * 3600)
 say(ask:InvokeServer("park") == true, "put in the car park at the top")
 task.wait(12)
+
+-- The start with a real car in each box, then the road's bends. The usual four, and the biggest four.
+local function spotAt(at, u, h)
+	local x, y, z = E.beside(at, u)
+	return Vector3.new(x, y + h, z)
+end
+do
+	local Shape = require(Shared:WaitForChild("CarShape"))
+	local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder"))
+	local Paint = require(Shared.Models:WaitForChild("Paint"))
+	local COLOURS = { "#1f6b3a", "#f2f2f2", "#1565c0", "#c62828" }
+	for name, ids in { usual = { "sprint", "gtr", "stallion", "hellcat" }, biggest = { "tusker", "sunscale", "hellcat", "magnate" } } do
+		ask:InvokeServer("cars", ids)
+		local folder = Instance.new("Folder")
+		folder.Name, folder.Parent = "LavaTourCars", workspace
+		for i, id in ids do
+			till(15, function()
+				return Builder.complete(id)
+			end)
+			local m = Builder.build(id)
+			say(m ~= nil and not Builder.boxed(m), `{id} is its real shape`)
+			if m then
+				pcall(Paint.apply, m, { color = COLOURS[i] })
+				m:PivotTo(CFrame.new())
+				local _, size = m:GetBoundingBox()
+				m:ScaleTo(m:GetScale() * Shape[id][3] / size.Z)
+				local cf, big = m:GetBoundingBox()
+				local at, u = E.slot(i)
+				at -= E.BOX.nose + big.Z / 2
+				local a, b = spotAt(at - 4, u, 0), spotAt(at + 4, u, 0)
+				-- (Its nose is +z; the middle of its box goes half its height over the road.)
+				local road = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi, 0)
+				m:PivotTo(road * CFrame.new(0, big.Y / 2, 0) * cf:Inverse())
+				for _, p in m:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.Anchored, p.CanCollide = true, false
+					end
+				end
+				m.Parent = folder
+			end
+		end
+		view(`start {name} driver`, spotAt(-66, 3, 8), spotAt(6, 1, 3))
+		view(`start {name} above`, spotAt(-22, 0.3, 70), spotAt(-21, 0, 0))
+		if name == "usual" then
+			view("start front", spotAt(14, -15, 8), spotAt(-28, 2, 2))
+		end
+		folder:Destroy()
+	end
+	for k, at in { 132, 736, 1360 } do
+		view(`bend {k} driver`, spotAt(at - 45, 0, 8), spotAt(at + 5, 0, 1), 5)
+		view(`bend {k} above`, spotAt(at, 1, 60), spotAt(at, 0, 0), 5)
+	end
+	held = nil
+end
 local park = { x = EK.PARK.x, y = EK.PARK.y, z = EK.PARK.z, yaw = EK.PARK.yaw }
 local D = EK.DESK
 count()

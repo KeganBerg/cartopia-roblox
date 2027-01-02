@@ -69,7 +69,7 @@ function IceKeep.card(ctx: any, k: number?, got: { boolean }, done: (() -> ())?)
 			TextSize = 22,
 			TextScaled = true,
 			TextWrapped = true,
-			TextColor3 = Color3.fromHex("#2a1d10"),
+			TextColor3 = Ui.INK,
 			Position = UDim2.fromOffset(16, 10),
 			Size = UDim2.new(1, -32, 1, -20),
 			Parent = sheet,

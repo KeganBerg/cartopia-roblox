@@ -6,6 +6,8 @@
 -- writes build/citymap-mini-gui.json (the HUD with the minimap, driving in the city) and
 -- build/citymap-full-gui.json (the full map open). SIZE=844x390 lays it out at a phone's size
 -- (QUESTS="museum=4,sewer=3" sets Side Quest progress: secrets under way draw search circles.)
+-- FIND="ivy" types that in the full map's search: writes "find" (its list) and "findpick" (the first picked).
+-- (FIND="#homes" presses that quick button.)
 -- (the HUD at its 0.66 floor). AT=u,v puts you elsewhere in the city (city frame).
 
 local fs = require("@lune/fs")
@@ -161,6 +163,29 @@ dump("mini")
 CM.toggle()
 CM.update()
 dump("full")
+if process.env.FIND then
+	coroutine.wrap(function()
+		CM._search().type(if process.env.FIND == "-" then "" else process.env.FIND)
+	end)()
+	-- (Its list is made a slice at a time: move time on till it's drawn.)
+	for _ = 1, 400 do
+		local sheet = root:FindFirstChild("FindList", true)
+		local say = sheet and sheet:FindFirstChild("Say", true)
+		if sheet and (sheet:FindFirstChild("Rows", true) or say and say.Text ~= "Looking...") then
+			break
+		end
+		Emu.resumeWaits()
+	end
+	dump("find")
+	local row = root:FindFirstChild("FindList", true):FindFirstChild("Row" .. (process.env.FIND_ROW or "1"), true)
+	print("found:", row and row:GetAttribute("Find"))
+	if row then
+		signalFor(row, "Activated"):Fire()
+		Emu.resumeWaits()
+		dump("findpick")
+	end
+	return
+end
 -- (A clue's card: the first 🔍 tapped, or CLUE=museum's.)
 do
 	local ring = root:FindFirstChild("Search" .. (process.env.CLUE or "museum"), true)

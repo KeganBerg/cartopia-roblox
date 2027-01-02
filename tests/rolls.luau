@@ -263,14 +263,14 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		-- (the Zenon Paradox, the rarest car: Ethereal, 1 in 1.2B)
-		assert(r.tier == "ethereal2" and r.model == "paradox" and r.x == 1.2e9 * 2400000000, "rand 0: a Cosmic Zenon Paradox")
+		-- (the Empyrean Seraph, the rarest car: Ethereal, 1 in 1 Qi)
+		assert(r.tier == "ethereal7" and r.model == "seraph" and r.x == 1e18 * 2400000000, "rand 0: a Cosmic Empyrean Seraph")
 		assert(#f.shouts == 1 and #f.boards == 1)
 		assert(f.rolls:serverLuck(), "server luck on")
 		assert(core(f.rolls, 1) == 2)
 		f.now += 181
 		assert(not f.rolls:serverLuck(), "off after 3 minutes")
-		assert(f.rolls:info(1).best.x == 1.2e9 * 2400000000, "best pull kept")
+		assert(f.rolls:info(1).best.x == 1e18 * 2400000000, "best pull kept")
 	end)
 
 	test("rolls: only a roll rarer than their best ever counts as a best, of any kind", function()
@@ -383,7 +383,7 @@ return function(test)
 		end })
 		f.rolls:join(1)
 		local r = f.rolls:roll(1)
-		assert(r.variant == "cosmic" and r.x == 1.2e9 * 2400000000, "rand 0: a Cosmic Zenon Paradox")
+		assert(r.variant == "cosmic" and r.x == 1e18 * 2400000000, "rand 0: a Cosmic Empyrean Seraph")
 		-- Just past Cosmic's and Void's shares: a Galaxy one.
 		local u = 1 / 2400000000 + 1 / 1500000 + 1e-12
 		expectEq(RollOdds.variant(function()
@@ -677,6 +677,33 @@ return function(test)
 		g.rolls:join(1)
 		assert(not g.rolls:roll(1, "all").pity, "one short isn't full")
 		expectEq(g.rolls:info(1).jackpot, RollOdds.JACKPOT_PITY, "the roll fills it")
+	end)
+
+	test("odds: the cars past the Paradox are Kegan's, and the cars before them kept theirs", function()
+		local c = RollOdds.chancesAll(1).cars
+		for id, x in { seraph = 1e18, orrery = 77e9, phoenix = 24e9, cathedral = 8.8e9, clockwork = 3.7e9, paradox = 1.2e9, singularity = 180e6, prism = 37e6, eclat = 25e6 } do
+			local t = RollOdds.tierOf(id) :: any
+			assert(t and t.name == (if x > 1e8 then "Ethereal" else "Divine"), id)
+			assert(math.abs(c[t.id].car * x - 1) < 1e-12, `{id} is 1 in {x}`)
+		end
+		expectEq(RollOdds.short(1e18), "1Qi")
+		expectEq(RollOdds.short(1e18 * 2400000000), "2.4Oc")
+	end)
+
+	test("odds: a 1 in a quintillion roll is exactly that, not rounded to what one random number can do", function()
+		-- What decides it: a first number under 2^-20, then a second under 2^20 / 1e18.
+		local function first(a: number, b: number): string
+			local seq, i = { a, b, 0 }, 0
+			local _, id = RollOdds.rollAll(1, function()
+				i += 1
+				return seq[i] or 0
+			end)
+			return id
+		end
+		local edge = 2 ^ 20 / 1e18
+		expectEq(first(2 ^ -21, edge * 0.999), "seraph")
+		expectEq(first(2 ^ -21, edge * 1.001), "orrery")
+		assert(first(2 ^ -19, 0) ~= "seraph", "an ordinary low number isn't it")
 	end)
 
 	test("odds: a full meter's chances add up to 1 and match what it rolls", function()

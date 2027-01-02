@@ -56,6 +56,8 @@ local Generous = require(ReplicatedStorage.Shared:WaitForChild("Generous"))
 Generous.apply()
 -- Roblox-only town fuel rebalance (shared/TownFuel, Kegan 2026-12-23), before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
+-- Town Ranks (shared/TownRanks, Kegan 2027-01-02): the shops' pay boost, the free land and the claim.
+;(require(ReplicatedStorage.Shared:WaitForChild("TownRanks")) :: any).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
 -- (And the Neon one, free for everyone: shared/NeonTown.)
 do
@@ -1011,8 +1013,10 @@ local sent: { [Player]: string } = {}
 -- The weekly events (server/Events, set up further down) see every change to a town here
 -- (kept on QuestHooks: this chunk is at Luau's limit of 200 locals).
 
+;(require(script.TownRank) :: any).start()
 local function push(player: Player, force: boolean?)
 	local snap = towns:snapshot(player.UserId)
+	;(require(script.TownRank) :: any).seen(player, snap.save)
 	if (QuestHooks :: any).seen then
 		pcall((QuestHooks :: any).seen :: any, player, snap.save)
 	end
@@ -3688,6 +3692,8 @@ do
 			end
 			local okL, lava = pcall((require(script.Eruption) :: any).start, remotes, lavaOpts)
 			if okL and lava then
+				local Eruption = require(script.Eruption) :: any
+				Eruption.live = lava
 				local racing = GetIn.racing
 				GetIn.racing = function(player: Player): boolean
 					return racing(player) or lava:racing(player.UserId)
@@ -6794,6 +6800,14 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				spot = if Ember.calls(workspace:GetServerTimeNow()) then (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot("mountember") else nil
 				if not spot then
 					return nil, "no eruption"
+				end
+				-- (In a space of their own: the card comes up for everyone at once.)
+				local lavaRun = (require(script.Eruption) :: any).live
+				if lavaRun then
+					local cf = lavaRun.safe(player)
+					local p, way = cf.Position, cf.LookVector
+					spot = { x = p.X, y = spot.y, z = p.Z, dx = way.X, dz = way.Z }
+					lavaRun.tell(player, "go")
 				end
 			end
 			if not spot then

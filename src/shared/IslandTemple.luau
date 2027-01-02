@@ -1050,7 +1050,7 @@ local function doorPieces(): Out
 		local len = 1.2 + hash(k, 122) * 0.5
 		db("ShrineVine", "Block", vu, g + 8 - len / 2, 2.2, 0.14, len, 0.1, MOSS, "Grass", { lod = "fine" })
 		for j = 1, 1 do
-			local p = db("ShrineLeaf", "Block", vu, g + 7.75, 2.18, 0.3, 0.2, 0.06, "#5f9640", "Grass", { lod = "fine" })
+			local p = db("ShrineLeaf", "Block", vu, g + 7.75, 2.23, 0.3, 0.2, 0.06, "#5f9640", "Grass", { lod = "fine" })
 			p.rz = (j - 1.5) * 1.2
 		end
 	end
