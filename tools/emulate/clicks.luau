@@ -3593,6 +3593,12 @@ do
 					player.Character = char
 				end
 			end
+			-- The repave menu (MENU_LIST="repave:here,repave"): four worn stretches, or one.
+			if name == "repave" then
+				emu.require(client.RoadCare).worn = function()
+					return if arg == "" then { {} } else { {}, {}, {}, {} }
+				end
+			end
 			-- MYCARS_STATE=1: the car picker with the second car driven and the fourth left parked.
 			if name == "mycars" and process.env.MYCARS_STATE then
 				local cars = store.useGame.getState().cars
@@ -3621,6 +3627,14 @@ do
 						n = #panel:GetDescendants()
 					end
 					print(`[open] {p}: {math.floor((os.clock() - t0) * 1000)} ms in the emulator, {n} pieces`)
+				end
+			end
+			if name == "repave" then
+				-- (Its pictures before they're uploaded: build/auratex, from tools/auratex/build.mjs.)
+				for _, d in hud.gui:GetDescendants() do
+					if d:IsA("ImageLabel") and string.sub(d.Name, 1, 4) == "road" then
+						d:SetAttribute("Key", "auratex:" .. d.Name)
+					end
 				end
 			end
 			if tap ~= "" then

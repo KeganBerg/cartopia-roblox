@@ -20,6 +20,7 @@ import { scenes } from './scenes.mjs'
 import { garage } from './garage.mjs'
 import { wet } from './wet.mjs'
 import { lava } from './lava.mjs'
+import { road } from './road.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
@@ -844,6 +845,8 @@ const TEXTURES = [
   ...Object.entries(wet({ pixels, downBeam, tileFbm, fbmOf, noise2, smooth })).map(([key, make]) => ({ key, make })),
   // Flowing lava and the shade at the foot of a wall (lava.mjs).
   ...Object.entries(lava({ pixels, tileFbm, smooth })).map(([key, make]) => ({ key, make })),
+  // A town road's wear, and what lies in its gutter (road.mjs, laid by shared/RoadDetail).
+  ...Object.entries(road({ sharp, tileFbm, fbmOf, noise2, smooth })).map(([key, make]) => ({ key, make })),
   // (Shown twice as wide as it's tall: half the height is all it needs.)
   { key: 'gridslot', make: async () => sharp(await gridSlot(1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
   { key: 'gridslotr', make: async () => sharp(await gridSlot(-1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
