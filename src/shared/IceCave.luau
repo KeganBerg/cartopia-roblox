@@ -1051,7 +1051,7 @@ local function frozenFalls(list: { Piece }, x: number, top: number, z: number, y
 		for k = 1, n - 1 do
 			local u = -width / 2 + k * width / n
 			local tall = high * (0.45 + 0.4 * hash(seed, k, side + 5))
-			sculpt(list, f, "Falls", if (k + seed) % 2 == 0 then "tongueB" else "tongueA", u, bottom + tall / 2, side * 3, turned, width / n * 0.9, tall, 3.6, "#e8f8ff", "Glacier", { t = 0.1 })
+			sculpt(list, f, "Falls", if (k + seed) % 2 == 0 then "tongueB" else "tongueA", u, bottom + tall / 2, side * 2.1, turned, width / n * 0.9, tall, 5.4, "#e8f8ff", "Glacier", { t = 0.1 })
 		end
 		for k = 0, n * 2 - 1 do
 			local u = -width / 2 + (k + 0.5) * width / (n * 2)
@@ -1505,11 +1505,11 @@ local function buildCave(): { Piece }
 		end
 		-- The bottom: black, with layers of dark mist over it.
 		local bx, by, bz = W(v.x, VOID_Y - 1, v.z)
-		put(list, nil, "Void", "Block", bx, by, bz, ID, v.rx * 2 + 6, 2, v.rz * 2 + 6, "#0c2147", "SmoothPlastic", { solid = true })
+		put(list, nil, "Void", "Block", bx, by, bz, ID, v.rx * 2 + 6, 2, v.rz * 2 + 6, "#071226", "SmoothPlastic", { solid = true })
 		-- (A faint blue light far down, so the columns stand in something and the drop reads.)
 		for _, u in { -0.5, 0.5 } do
 			local gx, gy, gz = W(v.x + u * v.rx, VOID_Y + 9, v.z)
-			put(list, nil, "Glow", "Ball", gx, gy, gz, ID, 1, 1, 1, "#2f6bff", "Neon", { t = 1, light = { colour = "#2f6bff", range = 60, brightness = 2.6 } })
+			put(list, nil, "Glow", "Ball", gx, gy, gz, ID, 1, 1, 1, "#2f6bff", "Neon", { t = 1, light = { colour = "#2f6bff", range = 60, brightness = 1.5 } })
 		end
 		-- Long icicles hanging down into it from the roof.
 		for k = 1, 10 do
@@ -2291,8 +2291,8 @@ local function buildChapter(): { Piece }
 		-- (Every other column's slabs start half a slab lower: level all round, their seams drew a grid.
 		-- Not by the tunnel's mouth, where it'd leave a gap over it.)
 		local lower = k % 2 == 1 and angleOff(a, math.pi) > hole + 0.35
-		-- (From a layer under the cave's floor, dark there, so the wall sinks into the pit.)
-		for j = -1, layers - (if lower then 0 else 1) do
+		-- (From two layers under the cave's floor, darker each time, so the wall sinks into the pit.)
+		for j = -2, layers - (if lower then 0 else 1) do
 			local y0 = -4 + j * layer - (if lower then layer / 2 else 0)
 			if mouth and y0 < TUNNEL_H + 6 and y0 > -12 then
 				continue
@@ -2303,8 +2303,9 @@ local function buildChapter(): { Piece }
 			local vein = (k - j * 1.6 + 1.2 * hash(j, 7)) % 11
 			local sunk = y0 < -10
 			local ice = vein < 2.2 and not sunk
-			local colour = if sunk then (if k % 2 == 0 then "#1b2a3b" else "#243649") elseif ice then ICE_WALL[1 + (k + j) % #ICE_WALL] else ROCK[1 + math.floor(hash(seed, 3) * #ROCK)]
+			local colour = if sunk then (if y0 < -20 then "#16232f" elseif y0 < -14 then "#2a3f55" else "#37506a") elseif ice then ICE_WALL[1 + (k + j) % #ICE_WALL] else ROCK[1 + math.floor(hash(seed, 3) * #ROCK)]
 			local wx, wy, wz = W(FREEZE.x + c * (R + 3), y0 + layer / 2, FREEZE.z + s * (R + 3))
+			FINE = y0 < -20
 			put(list, nil, "Wall", "Block", wx, wy, wz, ypr(yaw, (hash(seed, 4) - 0.5) * 0.1, (hash(seed, 5) - 0.5) * 0.1), width, layer + 2, 7 + 2 * hash(seed, 6), colour, if ice then "Glacier" else "Slate", { solid = true })
 			-- (Broken rock over each slab's face; phones see the slabs.)
 			FINE = true
