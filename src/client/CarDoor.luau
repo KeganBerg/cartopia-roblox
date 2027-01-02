@@ -443,7 +443,7 @@ local function draw(o: Open)
 		pair = {}
 		for _, way in { 1, -1 } do
 			local hinge = CFrame.new(Vector3.new(o.entry.hinge.X * way, o.entry.hinge.Y, o.entry.hinge.Z) * o.size);
-			(pair :: any)[way] = base * hinge * CFrame.Angles(0, angle * way * PAIR, 0) * hinge:Inverse()
+			(pair :: any)[way] = base * hinge * CFrame.Angles(0, -angle * way * PAIR, 0) * hinge:Inverse()
 		end
 	end
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}

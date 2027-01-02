@@ -53,8 +53,9 @@ export type Officer = {
 }
 
 -- Getting in and out, by their car's own middle (studs, its nose +Z): the seat, and the two spots beside it.
-local SEAT_X, SEAT_Z, SEAT_Y = 1.04, -0.2, 2.6
+local SEAT_X, SEAT_Z, SEAT_Y = 1.04, -0.2, 1.95
 local STEP_OUT, STEP_IN, BESIDE_Z = 2.9, 2.2, -0.7
+local DUCK = 0.5 -- radians over from the waist, under its roof
 local SIZE = 1.04
 local OUT, IN = 0.75, 0.6 -- seconds
 local WIDE = 0.55 -- how far open it is before they go through
@@ -310,6 +311,7 @@ local function getIn(o: Officer, speed: number, params: RaycastParams, dt: numbe
 	local x, z = beside(o, STEP_IN)
 	local there = runTo(o, x, z, 0.5, speed * (if far < 9 then 0.7 else 1.15), params, dt) or o.stuck > 1.5
 	if there then
+		o.run = math.max(0, o.run - dt * 8) -- (stood by it while it opens)
 		o.waited += dt
 		if not o.door or not CarDoor.isUp(o.door) then
 			return true
@@ -392,6 +394,14 @@ function Officers.draw(list: { Officer }, eye: Vector3)
 		end
 		local seated = (o.out ~= nil and o.out < 0.2) or (o.into ~= nil and o.into > 0.25)
 		local pose = PeopleMotion.pose(o.fig, if seated then "sit" elseif r > 0.4 then "jog" else "stand", os.clock(), o.stride, if seated then SEAT_Y / SIZE / TownLife.UNIT else nil)
+		-- (Head down till it's clear of the roof.)
+		local inside = if o.out then 1 - o.out elseif o.into then o.into else 0
+		local duck = smooth((inside - 0.25) / 0.35)
+		if duck > 0 then
+			pose = table.clone(pose)
+			pose.lean += DUCK * duck
+			pose.nod -= DUCK * 0.4 * duck
+		end
 		if h > 0 then
 			-- (The right hand comes up in front of them, palm out: stop!)
 			pose.arms[2] = pose.arms[2]:Lerp(arm(1, 1.45, 0), h)
