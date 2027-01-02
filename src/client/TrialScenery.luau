@@ -110,6 +110,8 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 end
 
 local Builder = require(Shared.Models:WaitForChild("Builder")) :: any
+local Nature = require(Shared:WaitForChild("Nature")) :: any
+local PlantedTrees = require(Shared:WaitForChild("PlantedTrees")) :: any
 
 local METAL = Color3.fromHex("#dfe6ec")
 local POST = Color3.fromHex("#5f6b76")
@@ -120,7 +122,11 @@ local SKIN = { "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac" }
 -- season leaves out dropped and what it adds put on (as server/Landscape does). Nil while its
 -- meshes haven't reached this screen (never stand-in boxes).
 local function plant(parent: Instance, name: string, at: Vector3, turn: number, scale: number): Model?
-	local m = Builder.build(name)
+	local season = Catalog.SEASON
+	-- (Trees: shared/Nature's own, as client/TownTrees'; rows of hundreds, so always the lighter ones.)
+	local kind, salt = PlantedTrees.KIND[name], Nature.sizeSalt(scale)
+	local wild = kind ~= nil and PlantedTrees.has(kind, salt, season, true)
+	local m = if wild then PlantedTrees.build(kind, salt, season, true) else Builder.build(name)
 	if not m then
 		return nil
 	end
@@ -128,8 +134,7 @@ local function plant(parent: Instance, name: string, at: Vector3, turn: number, 
 		m:Destroy()
 		return nil
 	end
-	local season = Catalog.SEASON
-	if season then
+	if season and not wild then
 		for _, d in m:GetDescendants() do
 			local hide = d:GetAttribute("Hide")
 			if typeof(hide) == "string" and string.find(hide, season, 1, true) then
@@ -566,7 +571,7 @@ function TrialScenery.attach(world: Instance): (eye: Vector3) -> ()
 	local built: { [string]: Model } = {}
 	-- Built once the trees' and bushes' meshes are here, so they never come out as boxes.
 	local function ready(): boolean
-		return Builder.complete("tree@1") and Builder.complete("pine@1") and Builder.complete("bush")
+		return Builder.complete("tree@1") and Builder.complete("pine@1") and Builder.complete("bush") and PlantedTrees.ready(Catalog.SEASON)
 	end
 	return function(eye: Vector3)
 		local near = if eye.Y > TOP_Y then -1 else (if phone() then NEAR_PHONE else NEAR)

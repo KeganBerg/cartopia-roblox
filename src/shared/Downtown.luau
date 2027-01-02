@@ -36,6 +36,9 @@ local Facades = if env.game
 local Metro = if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Metro")) :: any
 	else (require :: any)("./Metro")
+local Nature = if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Nature")) :: any
+	else (require :: any)("./Nature")
 local KIT = Metro.kit
 
 local Downtown = {}
@@ -69,6 +72,17 @@ local DOWN = 0.2
 -- shops' floor.
 local WALK = 0.74
 Downtown.WALK = WALK
+
+-- Where the sidewalk's lamps, trees, bins and benches stand, from the street's middle: down the middle
+-- of its brick strip (they stood on the seam between the bricks and the slabs: Kegan, 2027-01-02,
+-- "Alignment pass").
+local KERB_W, STRIP_W = 1.2, 7
+local FURNITURE = KERB + KERB_W + STRIP_W / 2
+Downtown.FURNITURE = FURNITURE
+-- The zebras' and the plates' middle from the crossing's: the line people walk over on (client/CityLife),
+-- clear of the light poles' feet and short of where the cars stop.
+local ZEBRA = KERB + 5.5
+local STOP = ZEBRA + 2.3 + 0.8 -- where the stop lines begin, from the crossing's middle
 
 local function darker(hex: string, k: number): string
 	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) :: number, tonumber(string.sub(hex, 4, 5), 16) :: number, tonumber(string.sub(hex, 6, 7), 16) :: number
@@ -253,7 +267,6 @@ end
 -- A block's sidewalk, from its kerb in: a concrete kerb, a red brick strip the lamps and trees stand
 -- in, stone slabs to the shop doors and old cobbles in the alleys behind, with drains in the kerb
 -- (Velora's own paving, shared/Metro.PAVING). It was one flat grey sheet from the street to the walls.
-local KERB_W, STRIP_W = 1.2, 7
 local PAVING = Metro.PAVING.mixed
 local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boolean)
 	local edge = half - KERB
@@ -283,6 +296,16 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 			table.insert(out, { n = "Drain", s = "Block", u = e * (edge + 0.03), y = 0.66, v = a, w = 0.14, h = 0.16, d = 3, c = "#1d1f21", m = "Metal", lod = "fine" })
 		end
 	end
+end
+
+-- A low clump of leaves with its flowers standing in it, its foot at (u, y, v): shared/Nature's own
+-- meshes (the beds had balls on balls).
+local function flowerClump(out: { Piece }, u: number, y: number, v: number, salt: number, bloom: string)
+	local spin = hash(salt + 90, 31) * math.pi * 2
+	local bush = ({ "shrubA", "shrubB", "shrubC" })[1 + math.floor(hash(salt + 90, 32) * 3)]
+	table.insert(out, Nature.piece("BedLeaf", bush, "core", u, y, v, 2, 1.1, spin, "#38652a", "SmoothPlastic", "fine"))
+	table.insert(out, Nature.piece("BedLeaf", bush, "leaf", u, y, v, 2, 1.1, spin, "#5d953d", "SmoothPlastic", "fine"))
+	table.insert(out, Nature.piece("BedBloom", if salt % 2 == 0 then "flowerA" else "flowerB", "petal", u, y, v, 2, 1.45, spin, bloom, "SmoothPlastic", "fine"))
 end
 
 -- The town's sign on Highvale Square: a navy board in a gilt frame between two brick piers with
@@ -340,12 +363,11 @@ local function townSign(out: { Piece }, sc: number, turn: number, winter: boolea
 		end
 	end
 	if not winter then
-		-- (Two rows, leaves under each flower.)
+		-- (Clumps of leaves and flowers, shared/Nature's.)
 		local blooms = { "#e0455e", "#f2b632", "#f4f1ea" }
-		for k = -11, 11 do
-			local q = if k % 2 == 0 then 5.3 else 6.2
-			add("BedLeaf", "Ball", k * 1.42, 1.85, q, 1.2, 1.2, 1.2, "#4d7a3f", "Grass", "fine")
-			add("BedBloom", "Ball", k * 1.42, 2.45, q, 0.72, 0.72, 0.72, blooms[1 + k % 3], "SmoothPlastic", "fine")
+		for k = -7, 7 do
+			local a, q = k * 2.15, if k % 2 == 0 then 5.3 else 6
+			flowerClump(out, sc + a * math.cos(turn) - q * math.sin(turn), 1.6, sc - a * math.sin(turn) - q * math.cos(turn), k, blooms[1 + k % 3])
 		end
 	end
 	for _, a in { -11, 0, 11 } do
@@ -384,10 +406,10 @@ local function cornerBeds(out: { Piece }, inner: number, winter: boolean, season
 				add("BedSnow", "Block", mid - 0.4, 3, 0.85, long - 1, 0.22, 1.2, "#eef2f5", "Snow", "near")
 			else
 				local n = 0
-				for a = from + 1.2, LONG - 1.4, 1.5 do
+				for a = from + 1.5, LONG - 1.5, 2.15 do
 					n += 1
-					add("BedLeaf", "Ball", a, 1.55, 2.4, 1.2, 1.2, 1.2, "#4d7a3f", "Grass", "fine")
-					add("BedBloom", "Ball", a, 2.15, 2.4 + 0.3 * (n % 2), 0.72, 0.72, 0.72, blooms[1 + n % 3], "SmoothPlastic", "fine")
+					local i, j = inner - 2 - a, inner - 2 - (2.35 + 0.35 * (n % 2))
+					flowerClump(out, c[1] * (if alongU then i else j), 1.35, c[2] * (if alongU then j else i), n + c[1] * 20 + c[2] * 50, blooms[1 + n % 3])
 				end
 			end
 		end
@@ -417,14 +439,15 @@ end
 
 -- One of the game's own models on Highvale's streets (client/CityProps): name (a Catalog model,
 -- or "car" for a traffic car picked by seed), at (u, v) from its block's middle, turned turn.
-export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number }
+export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number, slim: boolean? }
 
 -- A block's street furniture: lamps and trees along its sidewalks (block middle cx, cz; half its
 -- span half). In its own frame (u = x - cx).
 local function furniture(half: number, seed: number, winter: boolean, park: boolean, props: { Prop }?, season: string?): { Piece }
 	local out: { Piece } = {}
 	sidewalk(out, half, park, winter)
-	local edge = half - SIDEWALK + 4
+	local edge = half - FURNITURE
+	local ends = half - SIDEWALK + 4
 	local cart, mapped = false, false
 	local function prop(name: string, u: number, v: number, turn: number, extra: { [string]: any }?)
 		if props then
@@ -439,8 +462,8 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 	end
 	for side = 1, 4 do
 		local k = 0
-		local s = -edge + 12
-		while s < edge - 8 do
+		local s = -ends + 12
+		while s < ends - 8 do
 			k += 1
 			local u, v
 			if side == 1 then
@@ -469,7 +492,7 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				end
 			elseif not park and hash(seed * 4 + side, k) < 0.3 then
 				-- A car parked at the kerb, facing the way the traffic on its side goes, and a meter.
-				local out_ = SIDEWALK - 4 - KERB + 3
+				local out_ = FURNITURE - KERB + 3
 				local cu = u + (if side >= 3 then (if side == 3 then -out_ else out_) else 0)
 				local cv = v + (if side <= 2 then (if side == 1 then -out_ else out_) else 0)
 				prop("car", cu, cv, if side == 1 then HALF_PI elseif side == 2 then -HALF_PI elseif side == 3 then math.pi else 0, { y = 0, seed = seed * 100 + side * 30 + k })
@@ -483,16 +506,15 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 					table.insert(out, { n = "TreeGrateRim", s = "Block", u = u + e * 2.3, y = WALK + 0.04, v = v, w = 0.2, h = 0.16, d = 4.4, c = "#24272a", m = "Metal", lod = "fine" })
 				end
 				table.insert(out, { n = "TreeEarth", s = "Cylinder", u = u, y = WALK + 0.06, v = v, w = 0.12, h = 2.6, d = 2.6, rz = HALF_PI, c = if winter then "#dfe6ea" else "#4b3a2c", m = if winter then "Snow" else "Ground", lod = "fine" })
-				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
+				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.2 * hash(seed + k, side), reach = 700, slim = true })
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
 				if r < 0.3 then
 					DistrictKit.bench(out, DistrictKit.KITS.highvale, u, v, WALK, toStreet, winter)
 				elseif r < 0.48 and not cart then
-					-- A street vendor's cart (shared/Vendors), at most one a block, stood out toward
-					-- the kerb (Highvale's furniture line is close to the shops).
+					-- A street vendor's cart (shared/Vendors), at most one a block.
 					cart = true
-					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, WALK, toStreet, winter, 1.2)
+					Vendors.cart(out, Vendors.kindFor("highvale", seed + side * 3 + k), u, v, WALK, toStreet, winter)
 				elseif r < 0.62 then
 					-- Everyday sidewalk clutter (shared/StreetClutter), Old Town's kind (no hire bikes).
 					local kind = StreetClutter.pick("old", hash(seed * 4 + side, k + 210), mapped)
@@ -589,26 +611,27 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 		if not beyond then
 			continue
 		end
-		local along = KERB + 4
-		for k = -1.5, 1.5 do
-			local across = k * 6.4
+		-- (Six even bars from gutter to gutter.)
+		for k = -2.5, 2.5 do
+			local across = k * 4.6
 			if dir[1] ~= 0 then
-				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * along, y = lift, v = across, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near", proud = 0.25 })
+				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * ZEBRA, y = lift, v = across, w = 4.6, h = 0.2, d = 2.6, c = paint, lod = "near", proud = 0.25 })
 			else
-				table.insert(out, { n = "Zebra", s = "Block", u = across, y = lift, v = dir[2] * along, w = 3.4, h = 0.2, d = 6, c = paint, lod = "near", proud = 0.25 })
+				table.insert(out, { n = "Zebra", s = "Block", u = across, y = lift, v = dir[2] * ZEBRA, w = 2.6, h = 0.2, d = 4.6, c = paint, lod = "near", proud = 0.25 })
 			end
 		end
 	end
-	-- A stop line before each zebra, on the side traffic comes in on, and a studded plate at each end of
-	-- the zebra where the walk meets the kerb.
+	-- A stop line before each zebra, from the yellow lines to the gutter on the side traffic comes in on,
+	-- and a studded plate in the walk at each end of the zebra, square on to it.
 	for _, dir in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local next = if dir[1] ~= 0 then i - dir[1] else j - dir[2]
 		if next >= 1 and next <= #lines then
-			local a, q = KERB + 8.7, 6.9
+			local from, to = 0.7, 2.5 * 4.6 + 1.3
+			local a, q, long = STOP + 0.4, (from + to) / 2, to - from
 			if dir[1] ~= 0 then
-				table.insert(out, { n = "StopLine", s = "Block", u = dir[1] * a, y = lift, v = -dir[1] * q, w = 1, h = 0.2, d = 11.4, c = paint, lod = "near", proud = 0.25 })
+				table.insert(out, { n = "StopLine", s = "Block", u = dir[1] * a, y = lift, v = -dir[1] * q, w = 0.8, h = 0.2, d = long, c = paint, lod = "near", proud = 0.25 })
 			else
-				table.insert(out, { n = "StopLine", s = "Block", u = dir[2] * q, y = lift, v = dir[2] * a, w = 11.4, h = 0.2, d = 1, c = paint, lod = "near", proud = 0.25 })
+				table.insert(out, { n = "StopLine", s = "Block", u = dir[2] * q, y = lift, v = dir[2] * a, w = long, h = 0.2, d = 0.8, c = paint, lod = "near", proud = 0.25 })
 			end
 		end
 	end
@@ -616,14 +639,14 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 		-- (Only where there's a block at that corner.)
 		if (if c[1] > 0 then i > 1 else i < #lines) and (if c[2] > 0 then j > 1 else j < #lines) then
 			for _, alongU in { true, false } do
-				local a, q = KERB + 6, KERB + KERB_W + 1.1
-				table.insert(out, { n = "KerbPlate", s = "Block", u = c[1] * (if alongU then a else q), y = WALK + 0.01, v = c[2] * (if alongU then q else a), w = if alongU then 3.6 else 2.2, h = 0.12, d = if alongU then 2.2 else 3.6, c = "#5a5e62", m = "DiamondPlate", lod = "fine" })
+				local a, q = ZEBRA, KERB + KERB_W + 0.8
+				table.insert(out, { n = "KerbPlate", s = "Block", u = c[1] * (if alongU then a else q), y = WALK + 0.01, v = c[2] * (if alongU then q else a), w = if alongU then 3 else 1.6, h = 0.12, d = if alongU then 1.6 else 3, c = "#5a5e62", m = "DiamondPlate", lod = "fine" })
 			end
 		end
 	end
 	-- Double yellow lines on to the next crossing in +x and +z (lines are spaced evenly).
 	local gap = math.abs(lines[2] - lines[1])
-	local run = gap - 2 * (KERB + 8)
+	local run = gap - 2 * STOP -- (ending flush with the stop lines)
 	if i > 1 then
 		for _, off in { -0.5, 0.5 } do
 			table.insert(out, { n = "Centre", s = "Block", u = gap / 2, y = lift, v = off, w = run, h = 0.2, d = 0.4, c = if winter then "#e8d48a" else "#fbc02d", lod = "near", proud = 0.25 })
@@ -840,7 +863,7 @@ function Downtown.props(Landscape: any): { { [string]: any } }
 		local list: { Prop } = {}
 		furniture(b.half, b.seed, false, b.park, list)
 		for _, q in list do
-			table.insert(out, { name = q.name, x = b.x + q.u, y = Landscape.CITY_Y + q.y, z = b.z + q.v, yaw = q.turn, seed = q.seed, scale = q.scale, reach = q.reach })
+			table.insert(out, { name = q.name, x = b.x + q.u, y = Landscape.CITY_Y + q.y, z = b.z + q.v, yaw = q.turn, seed = q.seed, scale = q.scale, reach = q.reach, slim = q.slim })
 		end
 	end
 	return out

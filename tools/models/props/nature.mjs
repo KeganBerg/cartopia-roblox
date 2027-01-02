@@ -403,6 +403,141 @@ function tree(seed, { drawn, sides, joints, reach = 1 }) {
   return snow.idx.length ? { bark, snow } : { bark }
 }
 
+// ---- Trees in leaf: 17.6 studs tall at size 1, as the bare ones -----------------------------------
+// A trunk that splits into limbs, each ending in its own clump of leaves, so the crown is lumpy and
+// open underneath. Clumps: [x, y, z, r]. Leaves: `count` folded ones `long` studs, in two tones over a
+// dark core. (They were a pole with smooth balls on it: Kegan, 2027-01-02, "Trees look awful".)
+function limb(b, pts, radii, n) {
+  const rings = []
+  const first = unit(sub(pts[1], pts[0]))
+  let u = unit(cross(first, Math.abs(first[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]))
+  pts.forEach((p, k) => {
+    const d = unit(sub(pts[Math.min(k + 1, pts.length - 1)], pts[Math.max(k - 1, 0)]))
+    u = unit(add(u, d, -dot(u, d)))
+    const v = cross(d, u)
+    rings.push(Array.from({ length: n }, (_, j) => {
+      const a = (j / n) * Math.PI * 2, o = add(u.map((x) => x * Math.cos(a)), v, Math.sin(a))
+      return b.v(add(p, o, radii[k]), o)
+    }))
+  })
+  for (let k = 1; k < rings.length; k++) for (let j = 0; j < n; j++) {
+    const i = (j + 1) % n
+    b.tri(rings[k - 1][j], rings[k - 1][i], rings[k][i]); b.tri(rings[k - 1][j], rings[k][i], rings[k][j])
+  }
+}
+function leafy(seed, clumps, { count, long, sides, core: coreTris, fork = 5.6, step = 0.42, reach = 6.6 }) {
+  const rnd = random(seed), n = layers(noise(seed), 2), bark = new Build()
+  // The trunk, flared at its foot, leaning a little one way and back.
+  const sway = [(rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.9]
+  const at = (y) => [sway[0] * Math.sin((y / fork) * 2.2), y, sway[1] * Math.sin((y / fork) * 2.2)]
+  const ys = sides > 5 ? [-0.9, 0.05, 0.6, 1.6, fork * 0.6, fork] : [-0.9, 0.5, fork]
+  limb(bark, ys.map(at), ys.map((y) => (y < 0.1 ? 1.12 : y < 1 ? 0.82 : 0.72 - 0.16 * (y / fork))), sides)
+  for (const [x, y, z, r] of clumps) {
+    const end = [x * 0.8, y, z * 0.8], from = at(fork * (0.8 + 0.2 * rnd()))
+    const mid = add([0, 0, 0].map((_, k) => from[k] * 0.55 + end[k] * 0.45), [0, -0.35 - rnd() * 0.5, 0]), R = 0.24 + r * 0.055
+    limb(bark, sides > 5 ? [from, mid, end] : [from, end], sides > 5 ? [R * 1.35, R, R * 0.35] : [R * 1.2, R * 0.4], Math.max(3, sides - 3))
+  }
+  // Flat-bottomed clumps that run a little into each other.
+  const field = (x, y, z) => clumps.reduce((d, [a, b, c, r]) => {
+    const up = y - b
+    return smin(d, Math.hypot(x - a, up * (up < 0 ? 1.7 : 1.12), z - c) - r, 0.5)
+  }, 99) - 0.35 * n(x * 0.45, y * 0.45, z * 0.45)
+  const R = 8.5, box = { lo: [-R, 4, -R], hi: [R, 19, R], step, err: 0.25 }
+  const core = fielded((x, y, z) => field(x, y, z) + long * 0.28, { ...box, soft: 0.3 }, coreTris)
+  const leaf = new Build(), shade = new Build()
+  const total = clumps.reduce((t, c) => t + c[3] ** 2, 0)
+  for (const [a, b, c, r] of clumps) {
+    const each = Math.round((count * r * r) / total)
+    for (let k = 0; k < each; k++) {
+      const h = 1 - (2 * (k + 0.5)) / each, q = Math.sqrt(1 - h * h), t = k * 2.39996 + rnd() * 0.5
+      const d = [q * Math.cos(t), h, q * Math.sin(t)], seat = [a, b, c]
+      let far = r * 1.6
+      while (far > 0.1 && field(...add(seat, d, far)) > 0) far -= 0.08
+      const p = add(seat, d, far)
+      // (Not inside the next clump along.)
+      if (clumps.some(([x, y, z, o]) => (x !== a || y !== b || z !== c) && Math.hypot(p[0] - x, (p[1] - y) * (p[1] < y ? 1.7 : 1.12), p[2] - z) < o * 0.93)) continue
+      const nn = unit(grad(field, ...p, 0.25)), hang = unit(add([(rnd() - 0.5) * 1.5, -0.55 - rnd() * 0.5, (rnd() - 0.5) * 1.5], nn, 0.45))
+      const along = unit(add(hang, nn, -dot(hang, nn) * 0.5)), side = unit(cross(along, nn)), size = long * (0.78 + rnd() * 0.5), wide = size * 0.46
+      // Lighter where the light falls, darker underneath and here and there.
+      const to = nn[1] * 0.75 + (rnd() - 0.5) * 0.9 + n(p[0] * 0.5, p[1] * 0.5 + 7, p[2] * 0.5) * 0.35 > 0.1 ? leaf : shade
+      const foot = add(p, along, -size * 0.4), tip = add(add(p, along, size * 0.6), nn, size * 0.16)
+      const l = add(add(p, side, -wide), nn, -size * 0.03), rr = add(add(p, side, wide), nn, -size * 0.03), m = add(p, nn, size * 0.13)
+      const v = [foot, rr, tip, l, m].map((x, i) => to.v(x, add(nn, side, i === 1 ? 0.3 : i === 3 ? -0.3 : 0)))
+      for (const [x, y, z] of false ? [[v[0], v[1], v[4]], [v[1], v[2], v[4]], [v[2], v[3], v[4]], [v[3], v[0], v[4]]] : [[v[0], v[1], v[2]], [v[0], v[2], v[3]]]) {
+        const P = [x, y, z].map((i) => to.pos.slice(i * 3, i * 3 + 3))
+        dot(cross(sub(P[1], P[0]), sub(P[2], P[0])), nn) > 0 ? to.tri(x, y, z) : to.tri(x, z, y)
+      }
+    }
+  }
+  // To the bare trees' height, all by one measure.
+  let top = 0
+  for (const b of [leaf, shade, core]) for (let i = 1; i < b.pos.length; i += 3) top = Math.max(top, b.pos[i])
+  const subs = { bark, core, leaf, shade }
+  // (And no wider than client/TownTrees.REACH, which keeps the boughs off the roads.)
+  let out = 0
+  for (const b of [leaf, shade]) for (let i = 0; i < b.pos.length; i += 3) out = Math.max(out, Math.hypot(b.pos[i], b.pos[i + 2]))
+  const up = 17.6 / top, across = Math.min(up, reach / out)
+  for (const b of Object.values(subs)) for (let i = 0; i < b.pos.length; i++) b.pos[i] = r4(b.pos[i] * (i % 3 === 1 ? up : across))
+  // Four places for fruit to hang, half out of the leaves on a clump's outer side.
+  subs.leaf.fruit = clumps.slice(1, 5).map(([x, y, z, r]) => {
+    const q = Math.hypot(x, z), d = [x / q, 0, z / q]
+    let far = r * 1.6
+    while (far > 0.1 && field(...add([x, y - r * 0.1, z], d, far)) > 0) far -= 0.05
+    const p = add([x, y - r * 0.1, z], d, far)
+    return [p[0] * across, p[1] * up, p[2] * across].map(r4)
+  })
+  return subs
+}
+
+// ---- Pines: 17.5 studs tall at size 1 --------------------------------------------------------------
+// Whorls of drooping boughs up a tapering trunk, each bough its own ragged fan of needles: light at
+// its tip, dark toward the trunk and underneath. `snow`: what lies along the boughs in winter.
+function pine(seed, { tiers, boughs, wide = 1, fine = true }) {
+  const rnd = random(seed), subs = { bark: new Build(), leaf: new Build(), shade: new Build(), snow: new Build() }, TOP = 17.5
+  limb(subs.bark, fine ? [[0, -0.9, 0], [0, 0.1, 0], [0, 1, 0], [0, 15, 0]] : [[0, -0.9, 0], [0, 0.6, 0], [0, 15, 0]], fine ? [1.15, 0.85, 0.62, 0.1] : [1, 0.7, 0.1], fine ? 7 : 4)
+  const face = (b, pts, n) => {
+    const i = pts.map((p) => b.v(p, n)), up = dot(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])), n) > 0
+    for (let k = 2; k < i.length; k++) up ? b.tri(i[0], i[k - 1], i[k]) : b.tri(i[0], i[k], i[k - 1])
+  }
+  for (let t = 0; t < tiers; t++) {
+    const f = t / (tiers - 1), y = 4.9 + (TOP - 5.8) * f ** 0.94, reach = wide * (5 * (1 - f) ** 0.86 + 0.75), many = Math.max(5, Math.round(boughs * (1 - 0.45 * f)))
+    for (let k = 0; k < many; k++) {
+      const a = ((k + (t % 2) * 0.5 + (rnd() - 0.5) * 0.35) / many) * Math.PI * 2, L = reach * (0.84 + rnd() * 0.3), rise = 0.9 - 0.2 * rnd(), drop = L * (0.3 + 0.1 * rnd()) 
+      const o = [Math.cos(a), 0, Math.sin(a)], s = [-o[2], 0, o[0]], W = ((Math.PI * reach) / many) * 1.12
+      const p = (q, w, lift = 0) => [o[0] * q * L + s[0] * w, y + rise - drop * q * (0.55 + 0.75 * q) + lift, o[2] * q * L + s[2] * w]
+      const up = unit(add([0, 1, 0], o, 0.55)), left = unit(add(up, s, -0.55)), right = unit(add(up, s, 0.55))
+      // (A ridge down its middle, its edges lower and cut into fingers.)
+      const ridge = [0.02, 0.45, 0.78, 1].map((q) => p(q, 0, 0.16)), sag = -0.34 * (L / 6 + 0.3)
+      for (const [e, n] of [[-1, left], [1, right]]) {
+        const A = p(0.3, e * W * 0.5, sag), B = p(0.62, e * W * 0.86, sag * 1.5), C = p(0.64, e * W * 0.42, sag * 0.7), D = p(0.9, e * W * 0.5, sag * 1.4)
+        face(subs.shade, [ridge[0], A, ridge[1]], n)
+        face(subs.shade, [ridge[1], A, C], n)
+        face(subs.leaf, [A, B, C], n)
+        face(subs.leaf, [ridge[1], C, ridge[2]], n)
+        face(subs.leaf, [C, D, ridge[2]], n)
+        face(subs.leaf, [ridge[2], D, ridge[3]], n)
+        // Its dark underside.
+        const under = unit(add([0, -1, 0], o, 0.3))
+        face(subs.shade, [ridge[0], ridge[1], A], under)
+        face(subs.shade, [A, B, ridge[1]], under)
+        face(subs.shade, [ridge[1], D, ridge[3]], under)
+      }
+      // Snow along its back, a soft ridge narrowing to the tip.
+      const w = W * 0.44, h = 0.17
+      for (const [e, n] of [[-1, left], [1, right]]) {
+        const c = [p(0.22, 0, 0.16 + h), p(0.6, 0, 0.16 + h * 1.3), p(0.93, 0, 0.17)], r = [p(0.3, e * w * 0.8, sag * 0.5 + 0.06), p(0.62, e * w, sag * 0.75 + 0.06)]
+        face(subs.snow, [c[0], r[0], c[1]], n); face(subs.snow, [c[1], r[0], r[1]], n); face(subs.snow, [c[1], r[1], c[2]], n)
+      }
+    }
+  }
+  // The leader at the very top.
+  for (let j = 0; j < 5; j++) {
+    const q = (k) => [Math.cos((k / 5) * 6.2832) * 0.5 * wide, TOP - 1.9, Math.sin((k / 5) * 6.2832) * 0.5 * wide], n = unit([Math.cos(((j + 0.5) / 5) * 6.2832), 0.5, Math.sin(((j + 0.5) / 5) * 6.2832)])
+    face(subs.leaf, [q(j), q(j + 1), [0, TOP, 0]], n)
+  }
+  return subs
+}
+
 // ------------------------------------------------------------------------------------------------
 await MeshoptSimplifier.ready
 const FULL = { drawn: 4, sides: [7, 5, 3, 3], joints: [5, 3, 2, 1] }, FAR = { drawn: 3, sides: [4, 3, 3], joints: [2, 2, 1] }
@@ -423,8 +558,26 @@ const kit = {
   printL: print(-1), printR: print(1),
   treeA: tree(6, FULL), treeB: tree(19, { ...FULL, reach: 0.85 }), treeC: tree(35, { ...FULL, reach: 1.2 }),
   farA: tree(6, FAR), farB: tree(19, { ...FAR, reach: 0.85 }), farC: tree(35, { ...FAR, reach: 1.2 }),
+  ...Object.fromEntries(Object.entries({
+    A: [52, [[0, 14, 0, 3.5], [3.9, 11.3, 0.8, 3], [-3.5, 11.6, 1.6, 3.1], [0.6, 11, -3.9, 2.9], [-0.9, 10.6, 3.9, 2.7], [-3, 9.4, -2.7, 2.3]]],
+    B: [67, [[0.3, 15.4, 0.2, 3.2], [2.6, 12.2, 1.6, 3.1], [-2.8, 12.6, -0.6, 3.1], [0.4, 11.4, -2.9, 2.8], [-1.2, 9.9, 2.9, 2.6], [2.8, 9.3, -1.6, 2.2]]],
+    C: [83, [[-0.8, 12.9, 0.3, 3.5], [4.6, 11, -0.5, 3.1], [-4.7, 10.9, -0.9, 3], [1.5, 10.9, 4.1, 3], [-1.4, 10.7, -4.2, 2.9], [3.2, 9.4, -3.6, 2.2], [-3.4, 9.3, 3.2, 2.4]]],
+  }).flatMap(([k, [seed, clumps]]) => [
+    [`leafy${k}`, leafy(seed, clumps, { count: 1500, long: 1.02, sides: 8, core: 300 })],
+    [`leafyFar${k}`, leafy(seed, clumps, { count: 260, long: 2, sides: 4, core: 120 })],
+  ])),
+  // (For the sidewalks: taller trunks and slim crowns, over people's heads and clear of the awnings.)
+  ...Object.fromEntries(Object.entries({
+    A: [101, [[0, 15, 0, 2.6], [1.9, 13.2, 0.7, 2.3], [-1.8, 13.4, 0.8, 2.3], [0.2, 13, -2, 2.2], [-0.3, 12.4, 1.9, 1.9]]],
+    B: [118, [[0.2, 15.4, -0.1, 2.4], [1.5, 13.9, 1.3, 2.2], [-1.9, 13.8, -0.4, 2.3], [0.9, 12.7, -1.8, 2.1], [-0.7, 12.3, 1.7, 1.9]]],
+  }).flatMap(([k, [seed, clumps]]) => [
+    [`street${k}`, leafy(seed, clumps, { count: 1050, long: 0.95, sides: 8, core: 220, fork: 8, reach: 4.4 })],
+    [`streetFar${k}`, leafy(seed, clumps, { count: 190, long: 1.8, sides: 4, core: 90, fork: 8, reach: 4.4 })],
+  ])),
+  pineA: pine(71, { tiers: 14, boughs: 15 }), pineB: pine(94, { tiers: 15, boughs: 13, wide: 0.84 }),
+  pineFarA: pine(71, { tiers: 11, boughs: 7, fine: false }), pineFarB: pine(94, { tiers: 11, boughs: 6, wide: 0.84, fine: false }),
 }
-const list = [], lines = []
+const list = [], lines = [], fruit = []
 for (const [name, subs] of Object.entries(kit)) {
   const meshes = [], boxes = []
   for (const [role, b] of Object.entries(subs)) {
@@ -434,6 +587,7 @@ for (const [name, subs] of Object.entries(kit)) {
     boxes.push(`${role} = { ${[...lo.map((x, k) => (x + hi[k]) / 2), ...lo.map((x, k) => hi[k] - x)].map(r4).join(', ')} }`)
   }
   list.push({ name, meshes })
+  if (subs.leaf?.fruit) fruit.push(`\t${name} = { ${subs.leaf.fruit.map((p) => `{ ${p.join(', ')} }`).join(', ')} },`)
   lines.push(`\t${name} = { ${boxes.join(', ')} },`)
   console.log(name, meshes.map((m) => `${m.role} ${m.idx.length / 3}`).join(', '))
 }
@@ -444,5 +598,11 @@ writeFileSync(join(HERE, '../../../src/shared/NatureShapes.luau'), `-- GENERATED
 -- "nature:<name>:<role>".
 return {
 ${lines.join('\n')}
+}
+`)
+writeFileSync(join(HERE, '../../../src/shared/NatureFruit.luau'), `-- GENERATED by tools/models/props/nature.mjs. Don't edit by hand.
+-- Where fruit hangs on each tree in leaf (x y z at size 1, from its foot): shared/FarmProps' orchards.
+return {
+${fruit.join('\n')}
 }
 `)

@@ -19,6 +19,8 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
 local Catalog = require(Shared.Models:WaitForChild("Catalog")) :: any
+local Nature = require(Shared:WaitForChild("Nature")) :: any
+local PlantedTrees = require(Shared:WaitForChild("PlantedTrees")) :: any
 local PropHits = require(Shared:WaitForChild("PropHits")) :: any
 local Grand = require(Shared.Models:WaitForChild("Grand")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
@@ -87,7 +89,7 @@ end
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string?, knock: string?, light: string? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string?, knock: string?, light: string?, slim: boolean? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -156,11 +158,17 @@ local function build(p: Prop, pool: { any }): Model?
 			m:ScaleTo(m:GetScale() * p.scale)
 		end
 	else
-		if not Builder.complete(p.name) then
+		-- (Trees: shared/Nature's own, a lighter copy on phones.)
+		local kind = if p.slim then "street" else PlantedTrees.KIND[p.name]
+		local salt = Nature.saltAt(p.x, p.z)
+		local wild = kind ~= nil and PlantedTrees.has(kind, salt, Catalog.SEASON, Detail.low())
+		if not wild and not Builder.complete(p.name) then
 			return nil
 		end
-		m = Builder.build(p.name)
-		if m then
+		m = if wild then PlantedTrees.build(kind, salt, Catalog.SEASON, Detail.low()) else Builder.build(p.name)
+		if wild and m and p.scale ~= 1 then
+			m:ScaleTo(m:GetScale() * p.scale)
+		elseif m then
 			seasoned(m, p.name)
 			if p.name == "tree@1" or p.name == "pine@1" then
 				-- The web tree's flat ground disc (a white snow circle in winter) sat on the paving

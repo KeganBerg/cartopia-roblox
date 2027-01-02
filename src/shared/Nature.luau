@@ -227,4 +227,43 @@ function Nature.tree(salt: number, far: boolean?): string
 	return `nature:{if far then "far" else "tree"}{pick(TREES, salt, 71)}`
 end
 
+-- The same kit's trees in leaf and its pines (the bare ones above stand for the leafy ones in winter).
+-- Each model's pieces come in these colours; Nature.planted says what to repaint each for its season.
+Nature.TREE_BASE = { bark = "#6b4a38", core = "#35622a", leaf = "#5f9a3e", shade = "#467a31", snow = "#f4f8fb" }
+-- { leaf, shade, core }, lit side first.
+local LEAVES: { [string]: { { string } } } = {
+	summer = { { "#6a9f41", "#4b7f33", "#38652a" }, { "#5d953d", "#427530", "#315b27" }, { "#78a648", "#578737", "#406b2c" } },
+	spring = { { "#86b84e", "#659a3e", "#4a7a30" }, { "#f0b3c6", "#dd8ca9", "#b86a88" }, { "#77ad49", "#568d39", "#40702e" }, { "#f6d3dd", "#e6a9bd", "#c08299" } },
+	fall = { { "#df8a2e", "#c06a24", "#96501f" }, { "#c9502f", "#a53c28", "#7f2f22" }, { "#e5b23a", "#c98f2b", "#9c6d22" }, { "#a9a03f", "#8a8233", "#6a6428" } },
+}
+local NEEDLES = { { "#4d8150", "#34633f" }, { "#477a53", "#2f5d42" }, { "#578a4c", "#3c6b3b" } }
+
+-- A tree's salt from where it stands, so it's the same tree for everyone.
+function Nature.saltAt(x: number, z: number): number
+	return math.floor(math.abs(x * 3 + z * 7))
+end
+
+-- And from its size, where that's all its planter knows of it (client/TownTrees).
+function Nature.sizeSalt(scale: number): number
+	return math.floor(scale * 9973)
+end
+
+-- Which of the kit's trees stands for a "pine" or an "oak" planted from `salt` this season: the model's
+-- name (Builder.build), each of its colours to repaint ("#from" -> "#to"), and the colour to leave out.
+-- A "street" tree is an oak with a slim crown high over the sidewalk. As tall as the towns' own at size 1. `far`: a lighter one of the same shape.
+function Nature.planted(kind: string, salt: number, season: string?, far: boolean?): (string, { [string]: string }, string?)
+	local base = Nature.TREE_BASE
+	if kind == "pine" then
+		local c = NEEDLES[1 + math.floor(hash(salt, 82) * #NEEDLES)]
+		local name = `nature:pine{if far then "Far" else ""}{if hash(salt, 81) < 0.5 then "A" else "B"}`
+		return name, { [base.leaf] = c[1], [base.shade] = c[2], [base.bark] = "#5f4636" }, if season == "winter" then nil else base.snow
+	elseif season == "winter" then
+		return Nature.tree(salt, far), {}, nil
+	end
+	local list = LEAVES[season or "summer"] or LEAVES.summer
+	local c = list[1 + math.floor(hash(salt, 83) * #list)]
+	local shape = if kind == "street" then (if hash(salt, 72) < 0.5 then "A" else "B") else pick(TREES, salt, 71)
+	return `nature:{if kind == "street" then "street" else "leafy"}{if far then "Far" else ""}{shape}`, { [base.leaf] = c[1], [base.shade] = c[2], [base.core] = c[3] }, nil
+end
+
 return Nature

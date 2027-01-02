@@ -21,6 +21,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local StreetLight = shared("StreetLight")
+local Nature = shared("Nature")
 
 type Piece = { [string]: any }
 
@@ -105,11 +106,17 @@ function StreetKit.lamp(out: { Piece }, look: Look, u: number, v: number, y: num
 			-- A basket of flowers on a scroll bracket, on the kerb's side away from the banner.
 			put({ n = "BasketArm", s = "Block", y = y + 11.4, w = 2.6, h = 0.18, d = 0.18, ry = turn, c = paint, m = "Metal", lod = "fine" }, 1.3, 0)
 			put({ n = "BasketChain", s = "Block", y = y + 10.7, w = 0.1, h = 1.4, d = 0.1, ry = turn, c = paint, m = "Metal", lod = "fine" }, 2.4, 0)
-			put({ n = "Basket", s = "Ball", y = y + 9.6, w = 1.9, h = 1.4, d = 1.9, c = "#3f6e2e", m = "LeafyGrass", lod = "fine" }, 2.4, 0)
-			for k = 1, 4 do
-				local a = k / 4 * math.pi * 2 + seed
-				local c = FLOWERS[1 + math.floor(hash(seed, k) * #FLOWERS)]
-				put({ n = "Flowers", s = "Ball", y = y + 9.95 + 0.2 * hash(seed, k + 9), w = 0.65, h = 0.65, d = 0.65, c = c, m = "SmoothPlastic", lod = "fine" }, 2.4 + math.cos(a) * 0.6, math.sin(a) * 0.6)
+			-- (Its liner, a bush of leaves spilling over it, two kinds of bloom: shared/Nature's meshes.)
+			put({ n = "Basket", s = "Ball", y = y + 9.5, w = 1.7, h = 1.3, d = 1.7, c = "#4a3626", m = "Fabric", lod = "fine" }, 2.4, 0)
+			local bu, bv = at(2.4, 0)
+			local spin, tint = hash(seed, 5) * math.pi * 2, if hash(seed, 6) < 0.5 then "#5d953d" else "#6a9f41"
+			local bush = ({ "shrubA", "shrubB", "shrubC" })[1 + math.floor(hash(seed, 7) * 3)]
+			for _, q in { { "core", "#38652a" }, { "leaf", tint }, { "shade", "#427530" } } do
+				table.insert(out, Nature.piece("BasketLeaves", bush, q[1], bu, y + 9.15, bv, 2.5, 1.9, spin, q[2], "SmoothPlastic", "fine"))
+			end
+			local first = 1 + math.floor(hash(seed, 1) * #FLOWERS)
+			for k, name in { "flowerA", "flowerB" } do
+				table.insert(out, Nature.piece("Flowers", name, "petal", bu, y + 9.3, bv, 1.9, 1.5, spin + k * 2, FLOWERS[1 + (first + k) % #FLOWERS], "SmoothPlastic", "fine"))
 			end
 		end
 	end

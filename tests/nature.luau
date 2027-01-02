@@ -40,6 +40,13 @@ return function(test)
 			used[string.gsub(Nature.tree(salt), "nature:", "")] = true
 			used[string.gsub(Nature.tree(salt, true), "nature:", "")] = true
 		end
+		for _, kind in { "pine", "oak", "street" } do
+			for salt = 1, 60 do
+				for _, far in { false, true } do
+					used[string.gsub(Nature.planted(kind, salt, "summer", far), "nature:", "")] = true
+				end
+			end
+		end
 		for name in Shapes do
 			assert(used[name], `{name} is never planted`)
 		end
@@ -69,6 +76,50 @@ return function(test)
 		for salt = 1, 30 do
 			local near, far = Nature.tree(salt), Nature.tree(salt, true)
 			assert(string.gsub(near, "tree", "far") == far, `{near} turns into {far}`)
+		end
+	end)
+
+	test("nature: every planted tree is as tall as the towns', within its reach, and repaints only its own colours", function()
+		local Fruit = require("../src/shared/NatureFruit")
+		for _, season in { "spring", "summer", "fall", "winter" } do
+			for _, kind in { "pine", "oak", "street" } do
+				for salt = 1, 40 do
+					for _, far in { false, true } do
+						local name, paint, drop = Nature.planted(kind, salt, season, far)
+						local roles = Shapes[string.sub(name, 8)]
+						assert(roles and roles.bark, `{name} isn't in the kit`)
+						local known = {}
+						for role, hex in Nature.TREE_BASE do
+							known[hex] = role
+						end
+						for from, to in paint do
+							assert(roles[known[from]], `{name} has no {known[from]} to paint`)
+							assert(string.match(to, "^#%x%x%x%x%x%x$"), to)
+						end
+						assert(drop == nil or drop == Nature.TREE_BASE.snow)
+						if kind ~= "pine" and season == "winter" then
+							continue
+						end
+						local top, wide = 0, 0
+						for role, b in roles do
+							top = math.max(top, b[2] + b[5] / 2)
+							wide = math.max(wide, b[4] / 2, b[6] / 2)
+						end
+						assert(top > 17 and top < 18, `{name} is {top} tall`)
+						-- (client/TownTrees.REACH, which shared/RoadClear keeps off the roads.)
+						assert(wide <= 6.7, `{name} reaches {wide}`)
+						assert(roles.bark[2] - roles.bark[5] / 2 < -0.2, `{name} doesn't stand in the ground`)
+						if kind == "street" then
+							assert(wide <= 4.5 and roles.leaf[2] - roles.leaf[5] / 2 > 9, `{name} reaches into the awnings`)
+						end
+						if kind ~= "pine" then
+							assert(#Fruit[string.sub(name, 8)] == 4)
+							assert(roles.core and roles.leaf and roles.shade)
+							assert(roles.leaf[2] - roles.leaf[5] / 2 > 5, `{name}'s leaves hang in people's faces`)
+						end
+					end
+				end
+			end
 		end
 	end)
 end

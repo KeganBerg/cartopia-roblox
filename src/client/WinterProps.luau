@@ -5,6 +5,8 @@
 -- ask for the Roblox game (2026-12-08: "more winter environment items"); the web game has none.
 -- Plain parts (and the town's own pine for the holiday tree), so nothing needs uploading.
 
+local PlantedTrees = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PlantedTrees")) :: any
+
 local WinterProps = {}
 
 local SNOW = Color3.fromHex("#f4f8fb")
@@ -97,13 +99,14 @@ end
 -- A holiday tree: the town's own pine (with its winter snow), strung with coloured lights and a
 -- gold star on top. Nil when the pine's meshes haven't reached this screen yet.
 local function holidayTree(into: Model, base: CFrame, pick: number, extra: (string) -> Model?): boolean
-	local pine = extra("pine@1")
+	local wild = PlantedTrees.build("pine", pick, "winter") :: Model?
+	local pine = wild or extra("pine@1")
 	if not pine then
 		return false
 	end
 	pine:PivotTo(base)
 	pine.Parent = into
-	local snow = extra("season:pine@1:winter")
+	local snow = if wild then nil else extra("season:pine@1:winter")
 	if snow then
 		snow:PivotTo(base)
 		snow.Parent = into

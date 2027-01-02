@@ -472,7 +472,9 @@ return function(test)
 		-- rose 6% on a PC and 2% on a phone, tools/perf/citycensus.)
 		-- (6,500 since the low blocks are rows of separate buildings on paved, kerbed walks, 2027-01-02: the
 		-- street's whole part count rose 3% on a PC and 7% on a phone.)
-		assert(parts < 6500, `{parts} pieces downtown`)
+		-- (6,700 since the crossings' stripes run curb to curb, 2027-01-02. The new trees are four pieces
+		-- each in place of up to twenty five.)
+		assert(parts < 6700, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
@@ -521,6 +523,58 @@ return function(test)
 		assert(cars >= 10 and trees >= 30, `{cars} cars, {trees} trees`)
 	end)
 
+	test("landscape: Highvale's crossings line up: stripes, stop lines, yellow lines, curb plates and the brick strip", function()
+		local Downtown = require("../src/shared/Downtown")
+		local lines = Landscape.CITY_LINES
+		-- How far a place is from the nearest street's middle.
+		local function off(a: number): number
+			local best = math.huge
+			for _, l in lines do
+				best = math.min(best, math.abs(a - l))
+			end
+			return best
+		end
+		local stops, plates = 0, 0
+		for _, s in Downtown.spots(Landscape, "summer") do
+			local ends, stop, zebra = {}, {}, {}
+			for _, p in s.pieces do
+				if p.n == "StopLine" then
+					stops += 1
+					local alongU = p.w < p.d
+					table.insert(stop, { near = math.abs(if alongU then p.u else p.v) - math.min(p.w, p.d) / 2, inner = math.abs(if alongU then p.v else p.u) - math.max(p.w, p.d) / 2, outer = math.abs(if alongU then p.v else p.u) + math.max(p.w, p.d) / 2 })
+				elseif p.n == "Centre" then
+					table.insert(ends, { at = math.max(p.u, p.v) - math.max(p.w, p.d) / 2, half = math.abs(math.min(p.u, p.v)) + math.min(p.w, p.d) / 2 })
+				elseif p.n == "Zebra" then
+					table.insert(zebra, { mid = math.abs(if p.w > p.d then p.u else p.v), edge = math.abs(if p.w > p.d then p.v else p.u) + math.min(p.w, p.d) / 2, far = math.abs(if p.w > p.d then p.u else p.v) + math.max(p.w, p.d) / 2 })
+				elseif p.n == "TreeGrateRim" then
+					local d = math.min(off(s.x + p.u) + p.w / 2, off(s.z + p.v) + p.d / 2)
+					assert(d <= 22.2, `a tree grate {d} out runs over the edge of the bricks`)
+				elseif p.n == "LanternFoot" and off(s.x + p.u) < 24 or p.n == "LanternFoot" and off(s.z + p.v) < 24 then
+					local d = math.min(off(s.x + p.u), off(s.z + p.v))
+					assert(math.abs(d - Downtown.FURNITURE) < 0.01, `a lantern {d} from the street's middle`)
+				end
+			end
+			local widest = 0
+			for _, z in zebra do
+				widest = math.max(widest, z.edge)
+			end
+			for _, q in stop do
+				assert(math.abs(q.outer - widest) < 0.01, `a stop line ends at {q.outer}, the stripes at {widest}`)
+				assert(q.near > zebra[1].far + 0.5, "a stop line on the stripes")
+				for _, e in ends do
+					assert(math.abs(e.at - q.near) < 0.01 and q.inner >= 0.7 - 0.01, `the yellow lines end at {e.at}, the stop line starts at {q.near}`)
+				end
+			end
+			for _, p in s.pieces do
+				if p.n == "KerbPlate" then
+					plates += 1
+					assert(math.abs(math.max(math.abs(p.u), math.abs(p.v)) - zebra[1].mid) < 0.01, "a curb plate off its crossing")
+				end
+			end
+		end
+		assert(stops >= 60 and plates >= 100, `{stops} stop lines, {plates} plates`)
+	end)
+
 	test("landscape: nothing stands on the paths of Highvale Square", function()
 		local Downtown = require("../src/shared/Downtown")
 		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
@@ -538,7 +592,7 @@ return function(test)
 	test("landscape: Highvale's low blocks are rows of buildings, nothing hangs over the lanterns or stands twice", function()
 		local Downtown = require("../src/shared/Downtown")
 		local seen, kerbs, rows, signs = {}, 0, 0, {}
-		local reach = (Landscape.CITY_LINES[1] - Landscape.CITY_LINES[2]) / 2 - 20 -- (the lanterns' line, from a block's middle)
+		local reach = (Landscape.CITY_LINES[1] - Landscape.CITY_LINES[2]) / 2 - Downtown.FURNITURE -- (the lanterns' line, from a block's middle)
 		for _, s in Downtown.spots(Landscape, "winter") do
 			for _, p in s.pieces do
 				local key = `{p.n} {s.x + p.u} {p.y} {s.z + p.v} {p.w} {p.h} {p.d} {p.ry} {p.rx} {p.rz}`

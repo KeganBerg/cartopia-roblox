@@ -1722,7 +1722,7 @@ end
 -- One of the game's own models on the city's streets: name (a Catalog model, or "car" for a
 -- traffic car picked by seed), at (u, v) in the city's frame, y over the street's top, turned turn
 -- from the city's frame; drawn within reach studs.
-export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number, knock: string? }
+export type Prop = { name: string, u: number, v: number, y: number, turn: number, seed: number, scale: number, reach: number, knock: string?, slim: boolean? }
 
 -- Where the sidewalk's bands meet, from the block's middle: the lots' edge, the brick strip's
 -- inner edge, the kerb's inner edge (its outer edge is the street's, half - KERB).
@@ -2678,7 +2678,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 				-- A street tree in a little square of soil.
 				-- A steel grate round its foot, a little proud of the bricks.
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = SINK + curb + 0.02, v = v, w = 5, h = 0.3, d = 5, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
-				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
+				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, curb, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700, slim = true })
 			elseif hash(seed * 4 + side, k + 70) < 0.5 then
 				local from = #out
 				if kit then
@@ -3303,7 +3303,7 @@ function Metro.props(): { { [string]: any } }
 	local out = {}
 	for _, q in list do
 		local x, z = Metro.toWorld(q.u, q.v)
-		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach, knock = q.knock, light = q.light })
+		table.insert(out, { name = q.name, x = x, y = Metro.Y + q.y, z = z, yaw = Metro.YAW + q.turn, seed = q.seed, scale = q.scale, reach = q.reach, knock = q.knock, light = q.light, slim = q.slim })
 	end
 	return out
 end
