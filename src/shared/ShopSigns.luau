@@ -546,8 +546,8 @@ ShopSigns.CHALK = {
 	books = { { "Stories", "READ ALOUD" }, { "Comics", "NEW TODAY" } },
 } :: { [string]: { { string } } }
 -- (The door of a player's home upstairs is where these shops' boards would stand, shared/HomeTowers;
--- tools/check/cityfit.mjs finds any that isn't here.)
-ShopSigns.NO_CHALK = { [521413] = true, [521226] = true, [468118] = true, [457241] = true, [521313] = true, [521314] = true } :: { [number]: boolean }
+-- tools/check/cityfit.mjs finds any that isn't here. 647140: a quest's planter, giverclear.mjs.)
+ShopSigns.NO_CHALK = { [521413] = true, [521226] = true, [468118] = true, [457241] = true, [521313] = true, [521314] = true, [647140] = true } :: { [number]: boolean }
 local CHALKS = { "#ffd35c", "#ff9db0", "#8fe0c2", "#9fd0ff" }
 -- A chalkboard on the sidewalk by the door: a slate in a wooden frame leaning on its back legs, the
 -- special and the trade's symbol chalked on it. o: kind, seed, floor (the sidewalk's top), a, b (its

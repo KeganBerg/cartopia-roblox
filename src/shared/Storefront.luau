@@ -37,13 +37,14 @@ type Piece = { [string]: any }
 -- district: the part of town it stands in (Storefront.DISTRICTS), which leans its shops' trades
 -- and fronts that way; nil for no lean.
 -- nth: each shop's number among its kind (Storefront.number), by its place in Storefront.units' list.
-export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean?, district: string?, nth: { number }?, row: { any }? }
+export type Lot = { w: number, d: number, seed: number, faces: { { number } }, lobby: boolean?, district: string?, nth: { number }?, row: { any }?, walk: number? }
+-- walk: the top of the sidewalk outside over its shops' floor, where it isn't Velora's (WALK).
 -- One shop: face { fu, fv } (its outward side), theta (its frame's turn: a along its front, b
 -- inward), front { u, v } (its front's middle in the lot's frame), w (its width), seed, kind.
 -- nth: its number among the businesses of its kind (its own name, shared/ShopNames), if numbered.
 -- side: a shop's second front, on the other street of its corner: a window all along, no door.
 -- upper: a building of its own stands over it, flush with its front (shared/Metro's row buildings).
-export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string, district: string?, nth: number?, upper: boolean?, side: boolean? }
+export type Unit = { face: { number }, theta: number, front: { number }, w: number, seed: number, kind: string, district: string?, nth: number?, upper: boolean?, side: boolean?, walk: number? }
 
 -- The parts of town, each with its own lean (see Storefront.style and Storefront.trade):
 --   old       Old Town: brick, painted timber and stone fronts; bookshops, tea rooms, bistros
@@ -80,6 +81,7 @@ Storefront.HEIGHT = 15.6 -- the street floor's storey, floor to the tower's firs
 Storefront.MIN = 22 -- narrower runs are left solid
 local GLASS = "#9fc6dc"
 local DOOR, TOP = 7, 11.5
+local WALK = 0.4 -- the sidewalk's top over the shops' floor (Velora's; a lot's own: l.walk)
 -- Corner display windows: the backdrop (a deep, muted shade, so the window reads as a lit room
 -- behind glass, never a flat coloured panel) and its glow after dark (a touch warmer, Neon only on
 -- the backdrop, behind the goods), the deck's carpet, the risers and plinths, goods and the card.
@@ -167,6 +169,7 @@ function Storefront.units(l: Lot): { Unit }
 				kind = kind,
 				district = l.district,
 				upper = l.row ~= nil,
+				walk = l.walk,
 				-- (How far its building over it stands back: shared/Metro rowBuildings.)
 				set = if l.sets then l.sets[#out + 1] else nil,
 				nth = if l.nth then l.nth[#out + 1] else nil,
@@ -273,7 +276,7 @@ function Storefront.corners(l: Lot): { any }
 			local own = (l :: any).cnth
 			local nth = if own then own[#out + 1] else nil
 			local function unit(f: any, isSide: boolean?): any
-				return { face = f.face, front = f.front, theta = math.atan2(-f.face[1], -f.face[2]), w = W, seed = seed, kind = kind, district = l.district, nth = nth, side = isSide }
+				return { face = f.face, front = f.front, theta = math.atan2(-f.face[1], -f.face[2]), w = W, seed = seed, kind = kind, district = l.district, nth = nth, side = isSide, walk = l.walk }
 			end
 			local u = unit(door)
 			u.corner = c
@@ -986,7 +989,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	for k = from, #out do
 		if glow and out[k].n ~= "SignRail" and out[k].lod ~= "fine" then
 			-- Its light on the sidewalk in front of it (client/SignLife).
-			out[k].signGlow = { c = glow, u = u.front[1] - bu * 7, y = floor, v = u.front[2] - bv * 7 }
+			out[k].signGlow = { c = glow, u = u.front[1] - bu * 7, y = floor + (u.walk or WALK), v = u.front[2] - bv * 7 }
 			break
 		end
 	end
@@ -1179,7 +1182,7 @@ put({ n = "TallBoard", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tal
 				end
 			end
 			if free then
-				ShopSigns.chalkboard({ kind = u.kind, seed = seed, floor = floor + 0.4, a = a, b = b, turn = sd * 0.3, put = put })
+				ShopSigns.chalkboard({ kind = u.kind, seed = seed, floor = floor + (u.walk or WALK), a = a, b = b, turn = sd * 0.3, put = put })
 				break
 			end
 		end

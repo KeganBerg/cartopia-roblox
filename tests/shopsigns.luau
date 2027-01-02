@@ -68,6 +68,21 @@ return function(test)
 		assert(#closed == #open + 2, "CLOSED has two letters more")
 	end)
 
+	test("shop signs: in Highvale the sign's light and the chalkboards sit on its own, lower sidewalk", function()
+		local lights, frames = 0, 0
+		for _, s in Downtown.spots(require("../src/shared/Landscape") :: any, "summer") do
+			for _, p in s.pieces do
+				if p.signGlow then
+					lights += 1
+					assert(math.abs(p.signGlow.y - 0.6) < 0.001, `a light {p.signGlow.y} up, not on the sidewalk at 0.6`)
+				elseif p.n == "ChalkBoard" then
+					frames += 1
+				end
+			end
+		end
+		assert(lights > 50 and frames > 5, `{lights} lights, {frames} chalkboards`)
+	end)
+
 	test("shop signs: a chalkboard stands by the door, clear of it and of everything else out there", function()
 		local boards = 0
 		for _, u in Metro.units() do

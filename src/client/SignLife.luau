@@ -113,8 +113,8 @@ local function glow(eye: Vector3, budget: any, night: number, wet: number, dt: n
 		local flat = to.Magnitude
 		local seen = s.level * s.k * night * math.clamp((P.reach - s.d) / (P.reach * 0.35), 0, 1)
 		s.pool = s.pool or take()
-		-- (Over the sidewalk, which stands 0.4 above the shop's floor level.)
-		StreetGlow.lay(s.pool, s.at + Vector3.new(0, 0.5, 0), eye, P.deep, P.wide, s.color)
+		-- (s.at is on the sidewalk's top: shared/Storefront's signGlow.)
+		StreetGlow.lay(s.pool, s.at + Vector3.new(0, 0.1, 0), eye, P.deep, P.wide, s.color)
 		StreetGlow.show(s.pool, P.strength * seen * math.clamp((flat - 9) / 14, 0, 1))
 		if wet > 0.02 and i <= budget.streaks then
 			s.streak = s.streak or take()

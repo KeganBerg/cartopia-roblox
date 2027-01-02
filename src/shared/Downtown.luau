@@ -87,7 +87,7 @@ local function building(w: number, d: number, h: number, seed: number, winter: b
 	-- The street floor: walk-in shops on its street sides (shared/Storefront), the shops' floor a
 	-- little over the street (its top is SINK up this frame).
 	-- (Highvale's a country town's main street: its shops lean to Old Town's fronts and trades.)
-	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT, nth = nth }
+	local lot = { w = w, d = d, seed = seed, faces = faces, lobby = h > LOBBY_FROM, district = DISTRICT, nth = nth, walk = 0.6 - FLOOR }
 	Storefront.floor(out, lot, FLOOR, darker(wall, 0.86), darker(wall, 0.7))
 	local base = FLOOR + Storefront.HEIGHT
 	-- The tower: windows all over (client/Farmland puts the window picture on "win" pieces), in one
