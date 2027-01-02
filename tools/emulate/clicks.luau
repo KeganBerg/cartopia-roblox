@@ -417,6 +417,9 @@ end
 if emu.require(RS.Shared.IconImages).sheet == 0 or (SHOTS and require("@lune/fs").isFile("build/icons/list.json")) then
 	emu.require(RS.Shared.IconImages).sheet = 1
 end
+if emu.require(RS.Shared.IconImages).ranks == 0 or SHOTS then
+	emu.require(RS.Shared.IconImages).ranks = 1
+end
 if SHOTS then
 	local Builder = emu.require(RS.Shared.Models.Builder)
 	Builder.previewMeshes = true

@@ -52,6 +52,8 @@ local ALLOWED: { [string]: { any } } = {
 	splitBlock = { S },
 	rotateBlock = { S },
 	buyPlot = { N, N },
+	-- The next Town Rank, when it's earned (shared/TownRanks)
+	claimTownRank = {},
 	renameTown = { S },
 	setLights = { "table" },
 	setCityTheme = { "string?" },
