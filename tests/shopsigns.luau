@@ -211,4 +211,40 @@ return function(test)
 		end
 		assert(boards > left, `only {boards} boards lettered, {left} left as text`)
 	end)
+
+	test("shop signs: a sign for any wall keeps every name inside its board, or writes all of it flat", function()
+		assert(ShopSigns.fold("Éclair Señor Łódź") == "Eclair Senor Lodz", ShopSigns.fold("Éclair Señor Łódź"))
+		assert(ShopSigns.fold("E\u{0301}lan") == "Elan", "a mark typed on its own")
+		for design in ShopSigns.BOARD do
+			for _, size in { { 40, 7 }, { 24, 3 } } do
+				local w, h = size[1], size[2]
+				for _, name in { "Ace", "MIDNIGHT RACING COLLECTI", "WWWWWWWWWWWWWWWWWWWWWWWW", "Équipe Señor Gypsy Jag's", "Гонщики", "夜の峠 Crew" } do
+					for _, mark in { true, false } do
+						local out, sq = ShopSigns.board({ name = name, tc = "#ffffff", bg = "#1f3b34", design = design, symbol = "cafe" }, w, h, mark)
+						assert((sq ~= nil) == mark, "the badge's square")
+						local letters, flat, lo = 0, 0, math.huge
+						for _, p in out do
+							assert(math.abs(p.x) + p.w / 2 <= w / 2 + 0.01 and math.abs(p.y) + p.h / 2 <= h / 2 + 0.01, `{design}: {name}: {p.n} runs off the board`)
+							if p.n == "Letter" then
+								letters += 1
+								lo = math.min(lo, p.x - p.w / 2)
+							elseif p.text then
+								flat += 1
+								lo = math.min(lo, p.x - p.w / 2)
+								assert(p.text == name, "the whole name")
+							end
+						end
+						local plain = ShopSigns.fold(name)
+						if string.find(plain, "[\x80-\xFF]") then
+							assert(flat == 1 and letters == 0, `{name}: not written flat`)
+						else
+							assert(flat == 0 and letters == #string.gsub(plain, " ", ""), `{design}: {name}: {letters} letters`)
+						end
+						assert(not sq or sq.x + sq.size / 2 < lo, `{design}: {name}: words over the badge`)
+						assert(not sq or sq.x - sq.size / 2 > -w / 2, "badge off the board")
+					end
+				end
+			end
+		end
+	end)
 end

@@ -177,6 +177,151 @@ function ShopSigns.panel(p: any, seed: number): (any?, { any }?)
 	return board, out
 end
 
+-- Letters with accents as the plain ones they're built on, for names typed in any Latin alphabet.
+local PLAIN: { [string]: string } = {}
+for plain, marked in {
+	A = "ÀÁÂÃÄÅĀĂĄ", C = "ÇĆĈĊČ", D = "ĎĐÐ", E = "ÈÉÊËĒĔĖĘĚ", G = "ĜĞĠĢ", H = "ĤĦ", I = "ÌÍÎÏĨĪĬĮİ", J = "Ĵ", K = "Ķ", L = "ĹĻĽŁ",
+	N = "ÑŃŅŇ", O = "ÒÓÔÕÖØŌŎŐ", R = "ŔŖŘ", S = "ŚŜŞŠȘ", T = "ŢŤŦȚ", U = "ÙÚÛÜŨŪŬŮŰŲ", W = "Ŵ", Y = "ÝŶŸ", Z = "ŹŻŽ",
+	a = "àáâãäåāăą", c = "çćĉċč", d = "ďđð", e = "èéêëēĕėęě", g = "ĝğġģ", h = "ĥħ", i = "ìíîïĩīĭįı", j = "ĵ", k = "ķ", l = "ĺļľł",
+	n = "ñńņň", o = "òóôõöøōŏő", r = "ŕŗř", s = "śŝşšș", t = "ţťŧț", u = "ùúûüũūŭůűų", w = "ŵ", y = "ýÿŷ", z = "źżž",
+	AE = "Æ", ae = "æ", OE = "Œ", oe = "œ", ss = "ß", ["'"] = "‘’`´", ["-"] = "–—", [" "] = "\u{A0}",
+} do
+	for ch in string.gmatch(marked, utf8.charpattern) do
+		PLAIN[ch] = plain
+	end
+end
+function ShopSigns.fold(name: string): string
+	local plain = string.gsub(name, utf8.charpattern, PLAIN)
+	return (string.gsub(string.gsub(plain, "\xCC[\x80-\xBF]", ""), "\xCD[\x80-\xAF]", "")) -- (marks typed on their own)
+end
+
+-- A sign of an owner's own for any flat wall, w x h, with no shopfront round it. look: { name, tc, bg,
+-- design, symbol?, tube? } as Storefront.ownSign takes it; mark: keep a square clear at the left for
+-- a badge the caller puts up. Returns the pieces, each { n, s, mesh?, x, y, out, w, h, d, c, m, lamp?,
+-- lod? } from the sign's middle as you read it (x to the right, `out` its middle's way off the wall),
+-- and that square { x, y, size, out } (its middle; out is the face it sits on).
+-- A name with a mark the letters haven't got is written flat on the board instead, all of it: one
+-- piece with text, tc, font, over the words' space.
+ShopSigns.BOARD = {
+	raised = { font = "poppins", track = 0.04, m = "Metal", d = 0.35, caps = true },
+	painted = { font = "playfair", track = 0.05, m = "SmoothPlastic", d = 0.16 },
+	neon = { font = "pacifico", track = 0, m = "Metal", d = 0.16 },
+	marquee = { font = "limelight", track = 0.05, m = "SmoothPlastic", d = 0.14 },
+	slim = { font = "josefin", track = 0.34, m = "SmoothPlastic", d = 0.16, caps = true },
+	wood = { font = "alfa", track = 0.05, m = "WoodPlanks", d = 0.3, caps = true },
+} :: { [string]: any }
+function ShopSigns.board(look: any, w: number, h: number, mark: boolean?): ({ any }, any?)
+	local out: { any } = {}
+	local function add(n: string, x: number, y: number, back: number, pw: number, ph: number, d: number, c: string, m: string, more: any?)
+		local p: any = { n = n, s = "Block", x = x, y = y, out = back + d / 2, w = pw, h = ph, d = d, c = c, m = m }
+		for k, v in more or {} do
+			p[k] = v
+		end
+		table.insert(out, p)
+	end
+	local design = if ShopSigns.BOARD[look.design] then look.design else "raised"
+	local set = ShopSigns.BOARD[design]
+	local ink, lamp, lm = look.tc, WARM :: string?, "SmoothPlastic"
+	local face, edge = 0.4, 0.5 -- (how far the face stands off the wall; clear room inside the board's edge)
+
+	if design == "marquee" then
+		face, edge, ink, lamp = 1.56, 0.95, "#16161a", nil
+		add("Marquee", 0, 0, 0, w, h, 1.5, look.bg, "SmoothPlastic")
+		add("MarqueeFace", 0, 0, 1.44, w - 1, h - 1, 0.12, "#fff6e0", "SmoothPlastic", { lamp = "#ffdf9c" })
+		local n = math.floor(w / 1.5)
+		for k = 0, n - 1 do
+			for _, e in { -1, 1 } do
+				add("MarqueeBulb", -w / 2 + (k + 0.5) * w / n, e * (h / 2 - 0.25), 1.38, 0.34, 0.34, 0.34, "#fff0c4", "SmoothPlastic", { s = "Ball", lamp = "#ffc94f", lod = "fine" })
+			end
+		end
+	else
+		add("SignBoard", 0, 0, 0, w, h, face, if design == "neon" then "#17171d" else look.bg, set.m)
+		if design == "painted" then
+			edge = 0.7
+			for _, e in { -1, 1 } do
+				add("SignLine", 0, e * (h / 2 - 0.28), face, w - 0.56, 0.09, 0.03, ink, "Metal", { lod = "fine" })
+				add("SignLine", e * (w / 2 - 0.28), 0, face, 0.09, h - 0.65, 0.03, ink, "Metal", { lod = "fine" })
+			end
+		elseif design == "neon" then
+			ink, lamp, lm, edge = look.tube or look.bg, nil, "Neon", 0.6
+			for _, e in { -1, 1 } do
+				add("Tube", 0, e * (h / 2 - 0.2), face, w - 0.6, 0.12, 0.12, ink, "Neon")
+			end
+		elseif design == "wood" then
+			lm = "Wood"
+		end
+	end
+
+	-- The badge or symbol, a square at the left; the words have what's left of the board.
+	local tall, left = h - edge * 2, -w / 2 + edge + h * 0.14
+	local right, square = w / 2 - edge - h * 0.14, nil :: any
+	local sym = if not mark and look.symbol and look.symbol ~= "none" then ShopSigns.symbol(look.symbol, 1, 0.16, ink, lm) else nil
+	if mark or sym then
+		local size = math.min(tall * 0.86, w * 0.25)
+		square = { x = left + size / 2, y = 0, size = size, out = face }
+		left += size + tall * 0.16
+	end
+
+	local name = ShopSigns.fold(look.name)
+	name = string.gsub(string.gsub(name, "%s+", " "), "^ ?(.-) ?$", "%1")
+	name = if set.caps then string.upper(name) else ShopSigns.title(name)
+	local font, track, known = set.font, set.track, name ~= ""
+	for ch in string.gmatch(name, utf8.charpattern) do
+		known = known and Letters[font][ch] ~= nil
+	end
+	local wide = right - left
+	if known then
+		-- One line, or two split at the space that lets the letters stand tallest.
+		local best, lines = 0, {} :: { string }
+		local function try(set2: { string }, room: number)
+			local foot, top, widest = 0, 1, 0
+			for _, l in set2 do
+				local a, b = ShopSigns.reach(font, l)
+				foot, top, widest = math.min(foot, a), math.max(top, b), math.max(widest, ShopSigns.width(font, l, track))
+			end
+			local cap = math.min(tall * room / ((top - foot) * #set2 + 0.3 * (#set2 - 1)), wide / widest)
+			if cap > best * (if #set2 > 1 then 1.15 else 1) then
+				best, lines = cap, set2
+			end
+		end
+		try({ name }, 0.72)
+		for at in string.gmatch(name, "() ") do
+			try({ string.sub(name, 1, at - 1), string.sub(name, at + 1) }, 0.86)
+		end
+		local foot, top, widest = 0, 1, 0
+		for _, l in lines do
+			local a, b = ShopSigns.reach(font, l)
+			foot, top, widest = math.min(foot, a), math.max(top, b), math.max(widest, ShopSigns.width(font, l, track) * best)
+		end
+		-- (Badge and words sit in the middle of the board together.)
+		if square then
+			local slack = (wide - widest) / 2
+			square.x += slack
+			left += slack
+			wide = widest
+		end
+		for i, l in lines do
+			local y = ((#lines - 1) / 2 - (i - 1)) * (top - foot + 0.3) * best - (top + foot) / 2 * best
+			local x = -ShopSigns.width(font, l, track) / 2
+			for ch in string.gmatch(l, ".") do
+				local g = Letters[font][ch]
+				if g[4] > 0 then
+					add("Letter", left + wide / 2 + (x + g[2] + g[4] / 2) * best, y + (g[3] + g[5] / 2) * best, face, g[4] * best, g[5] * best, set.d, ink, lm, { s = "Mesh", mesh = `letters:{font}:{string.byte(ch)}`, lamp = lamp })
+				end
+				x += g[1] + track
+			end
+		end
+	elseif name ~= "" then
+		add("SignText", left + wide / 2, 0, face, wide, tall * 0.8, 0.04, if design == "neon" then "#17171d" elseif design == "marquee" then "#fff6e0" else look.bg, "SmoothPlastic", { text = look.name, tc = ink, font = "BuilderSansExtraBold" })
+	end
+	if sym then
+		sym.w, sym.h = sym.w * square.size, sym.h * square.size
+		sym.x, sym.y, sym.out, sym.lamp = square.x, 0, face + sym.d / 2, lamp
+		table.insert(out, sym)
+	end
+	return out, if mark then square else nil
+end
+
 -- o: the front's put, box and sizes (Storefront.front).
 function ShopSigns.dress(o: any)
 	local seed, style, kind = o.seed, o.style, o.kind
