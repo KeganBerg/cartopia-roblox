@@ -736,9 +736,32 @@ function IceCave.start()
 				crumbles[i] = nil
 			end
 		end
+		-- The aurora's ribbons swaying slowly over the lake (still with Reduce motion on).
+		local ribbons: { { part: BasePart, home: CFrame, ph: number } } = {}
+		local swayed = 0
+		local function sway(dt: number)
+			swayed += dt
+			if ribbons[1] == nil or ribbons[1].part.Parent == nil then
+				table.clear(ribbons)
+				for b = 1, 3 do
+					for _, part in tagged[`aurora:{b}`] or {} do
+						if part.Parent then
+							table.insert(ribbons, { part = part, home = part:GetAttribute("Home") or part.CFrame, ph = b * 2.1 })
+							part:SetAttribute("Home", part:GetAttribute("Home") or part.CFrame)
+						end
+					end
+				end
+			end
+			for _, r in ribbons do
+				r.part.CFrame = r.home * CFrame.new(math.sin(swayed * 0.11 + r.ph) * 5, math.sin(swayed * 0.17 + r.ph) * 0.8, 0) * CFrame.Angles(0, math.sin(swayed * 0.08 + r.ph) * 0.05, 0)
+			end
+		end
 		RunService.Heartbeat:Connect(function(dt)
 			if not indoor or not built then
 				return
+			end
+			if not Motion.reduced() then
+				sway(dt)
 			end
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -878,10 +901,15 @@ function IceCave.start()
 					freezeBase, freezeBack = Cave.FREEZE_HOPS[1].y, Cave.FREEZE_START
 				end
 				-- (Leaving, only our own light goes, never another place's: see client/Catacombs.)
+				-- (Frost in the air goes with the light.)
 				if inside then
 					DayNight.setIndoor(INDOOR)
-				elseif DayNight.indoor == INDOOR then
-					DayNight.setIndoor(nil)
+					MineAir.start("frost", CFrame.new(p), {})
+				else
+					MineAir.stop()
+					if DayNight.indoor == INDOOR then
+						DayNight.setIndoor(nil)
+					end
 				end
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				game:GetService("Players").LocalPlayer:SetAttribute("ExploringIceCave", inside or nil)

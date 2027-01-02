@@ -1273,12 +1273,12 @@ local function buildCave(): { Piece }
 			-- (Lying over on its side in the ice, so its shape reads from above.)
 			sculpt(list, fr, "Fish", "fish", 0, 0, 0, rotZ(math.pi / 2), 0.7, 2, 3.8, col, "SmoothPlastic")
 		end
-		for k = 1, 9 do
+		for k = 1, 6 do
 			local a = hash(k, 8) * 6.28
 			local d = hash(k, 9) * lr * 0.9
 			local cx, cy, cz = lx + math.cos(a) * d, OY + 1.26, lz + math.sin(a) * d
 			local s = 12 + 12 * hash(k, 11)
-			sculpt(list, nil, "Crack", if k % 2 == 0 then "cracksA" else "cracksB", cx, cy, cz, rotY(hash(k, 10) * 6.28), s, 0.06, s, "#f2fbff", "Neon", { t = 0.45 })
+			sculpt(list, nil, "Crack", if k % 2 == 0 then "cracksA" else "cracksB", cx, cy, cz, rotY(hash(k, 10) * 6.28), s, 0.06, s, "#d8f1fb", "Neon", { t = 0.68 })
 		end
 		-- The aurora: three soft bands of light waving across the roof.
 		local bands = { "#48ffb0", "#58c8ff", "#b46bff" }
@@ -1321,8 +1321,9 @@ local function buildCave(): { Piece }
 		local fr = frame(x, y, z, rotY(yaw))
 		-- The wall: thick glacier ice with frost in it, filling the tunnel.
 		put(list, fr, "IceWall", "Block", 0, TUNNEL_H / 2 + 1, 0, ID, TUNNEL_W + 10, TUNNEL_H + 4, 4, "#bfe8fb", "Glacier", { t = 0.25, solid = true, tag = "wall" })
-		for k = 1, 6 do
-			put(list, fr, "Frost", "Block", (hash(k, 3) - 0.5) * (TUNNEL_W + 4), 2 + hash(k, 4) * (TUNNEL_H - 2), -2.1, rotZ(hash(k, 5) * 3), 2 + 4 * hash(k, 6), 0.3, 0.2, "#ffffff", "Glass", { t = 0.35, tag = "wall" })
+		for k, c in { { -1, 0.3 }, { 1, 0.34 } } do
+			-- (Fine cracks standing in its face, either side, clear of the stars over them.)
+			sculpt(list, fr, "Frost", if k == 1 then "cracksA" else "cracksB", c[1] * (TUNNEL_W / 2 - 3), TUNNEL_H * c[2], -2.06, rotX(-math.pi / 2), 8, 0.1, 9, "#f4fcff", "Neon", { t = 0.5, tag = "wall" })
 		end
 		-- The stars: the order to light the pedestals, left to right as you face it, 1 to 4.
 		for i, id in IceCave.ORDER do
@@ -1712,9 +1713,9 @@ local function buildCave(): { Piece }
 			-- The ice round it: a big block, frost on its faces, cracks, snow on top, rime at its foot.
 			put(list, fr, "MammothIce", "Block", 0, 8.6, 3.8, ID, 14, 17.6, 31, "#cfefff", "Glass", { t = 0.62, solid = true })
 			put(list, fr, "MammothIce", "Block", 0.3, 7.6, 4, ypr(0.08, 0.04, 0.03), 13, 15, 29, "#bfe8fb", "Glass", { t = 0.82 })
-			for k = 1, 7 do
+			for k = 1, 4 do
 				local side = if k % 2 == 0 then -1 else 1
-				put(list, fr, "Crack", "Block", side * 7.05, 3 + 12 * hash(k, 61), -10 + 26 * hash(k, 62), rotX((hash(k, 63) - 0.5) * 2.4), 0.06, 0.2, 4 + 5 * hash(k, 64), "#ffffff", "Neon", { t = 0.4 })
+				sculpt(list, fr, "Crack", if k <= 2 then "cracksA" else "cracksB", side * 7.03, 5 + 7 * hash(k, 61), (if k <= 2 then -4 else 11) + 3 * hash(k, 62), rotZ(-side * math.pi / 2), 9, 0.1, 11, "#ffffff", "Neon", { t = 0.45 })
 			end
 			put(list, fr, "Snow", "Block", 0, 17.7, 3.8, ypr(0, 0.02, 0.03), 13, 1, 29.5, "#f4f9ff", "Snow")
 			for k = 1, 8 do
@@ -2212,9 +2213,7 @@ local function buildChapter(): { Piece }
 			rim(f, top, h.w, h.d, tag)
 			under(f, top, h.w, h.d, i * 7 + 300, 3, tag)
 			if h.kind == "crumble" then
-				for k = 1, 4 do
-					put(list, f, "Crack", "Block", (hash(i, k, 5) - 0.5) * h.w * 0.6, top + 0.06, (hash(i, k, 6) - 0.5) * h.d * 0.6, rotY(hash(i, k, 7) * 3), 0.18, 0.04, h.d * (0.4 + 0.4 * hash(i, k, 8)), "#ffffff", "Neon", { t = 0.45, tag = tag })
-				end
+				sculpt(list, f, "Crack", if i % 2 == 0 then "cracksA" else "cracksB", 0, top + 0.05, 0, ID, h.w * 0.92, 0.08, h.d * 0.92, "#f4fcff", "Neon", { t = 0.25, tag = tag })
 			end
 		elseif h.kind == "beam" then
 			put(list, f, "Beam", "Block", 0, top - 0.6, 0, ID, h.w, 1.2, h.d, "#d8f2ff", "Ice", { solid = true })
@@ -2258,9 +2257,8 @@ local function buildChapter(): { Piece }
 		put(list, cf, "CarIce", "Block", 0, 4, 0, ID, 8.6, 8, 17.2, "#cfefff", "Glass", { t = 0.62, solid = true })
 		put(list, cf, "CarIce", "Block", 0.2, 3.8, 0.1, ypr(0.04, 0.03, 0.02), 8.2, 7.4, 16.6, "#bfe8fb", "Glass", { t = 0.82 })
 		put(list, cf, "Snow", "Block", 0, 8.2, 0, ypr(0, 0.02, 0.02), 8.2, 0.6, 16.8, "#f4f9ff", "Snow")
-		for k = 1, 6 do
-			local side = if k % 2 == 0 then -1 else 1
-			put(list, cf, "Crack", "Block", side * 4.32, 1.5 + 6 * hash(k, 161), -7 + 14 * hash(k, 162), rotX((hash(k, 163) - 0.5) * 2.4), 0.06, 0.2, 2 + 3 * hash(k, 164), "#ffffff", "Neon", { t = 0.4 })
+		for k, side in { -1, 1 } do
+			sculpt(list, cf, "Crack", if k == 1 then "cracksA" else "cracksB", side * 4.34, 4, 1 - 2 * k, rotZ(-side * math.pi / 2), 6.4, 0.1, 8, "#ffffff", "Neon", { t = 0.5 })
 		end
 		for k = 1, 6 do
 			local a = k / 6 * 2 * math.pi

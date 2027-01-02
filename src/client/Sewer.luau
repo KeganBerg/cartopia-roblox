@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Sewer")) :: any
+local CaveShapes = require(Shared:WaitForChild("CaveShapes")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -31,6 +32,7 @@ local RatJoe = require(script.Parent.RatJoe) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local BoneMeshes = require(script.Parent.BoneMeshes) :: any
+local MineAir = require(script.Parent.MineAir) :: any
 local Rats = require(script.Parent.Rats) :: any
 local GusClient = require(script.Parent.GusPipes) :: any
 
@@ -160,6 +162,9 @@ local function make(p: any, parent: Instance): BasePart
 	if p.s == "Mesh" then
 		local m = BoneMeshes.make(p)
 		if m then
+			if CaveShapes.SHAPES[p.mesh] then
+				m.Material = material(p.m)
+			end
 			m.Parent = parent
 			return m
 		end
@@ -192,8 +197,8 @@ local function make(p: any, parent: Instance): BasePart
 	if p.t then
 		part.Transparency = p.t
 	end
-	-- (Bone ends whose meshes aren't here: nothing, the bank behind shows.)
-	if p.s == "Mesh" and string.sub(p.mesh or "", 1, 4) == "bank" then
+	-- (Bone ends and sculpted pieces whose meshes aren't here: nothing, never an egg.)
+	if p.s == "Mesh" and (string.sub(p.mesh or "", 1, 4) == "bank" or CaveShapes.SHAPES[p.mesh] ~= nil) then
 		part.Transparency = 1
 	end
 	if p.refl then
@@ -608,70 +613,222 @@ end
 
 -- ---- Valves -------------------------------------------------------------------------------------
 
-type ValveModel = { wheel: { BasePart }, offsets: { CFrame }, hub: CFrame, lamp: BasePart, light: PointLight, k: number, spin: number, turning: number }
+type ValveModel = {
+	wheel: { BasePart },
+	offsets: { CFrame },
+	hub: CFrame,
+	lamp: BasePart,
+	light: PointLight,
+	needle: BasePart,
+	dial: CFrame,
+	spray: { ParticleEmitter },
+	prompt: ProximityPrompt?,
+	k: number,
+	spin: number,
+	turning: number,
+	held: boolean,
+	pressure: number,
+	done: boolean,
+}
 local valves: { [number]: ValveModel } = {}
 
 local NUMERALS = { "I", "II", "III" }
+local turnValve: (number) -> () = function() end -- (asks the server; set in start)
+
+-- A sculpted piece (shared/CaveShapes) at cf, its size w by h by d; nil until its mesh is here.
+local function sculpted(parent: Instance, name: string, mesh: string, size: Vector3, cf: CFrame, colour: string, mat: string): BasePart?
+	local m = BoneMeshes.make({ n = name, s = "Mesh", mesh = mesh, x = 0, y = 0, z = 0, w = size.X, h = size.Y, d = size.Z, c = colour }) :: BasePart?
+	if m then
+		m.CFrame = cf * m.CFrame
+		m.Material = material(mat)
+		m.Parent = parent
+	end
+	return m
+end
+
+-- A fine spray of water out of the part's front, off until `Enabled`.
+local function spray(p: BasePart, rate: number): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Spray"
+	e.Texture = SMOKE
+	e.Enabled = false
+	e.Rate = rate
+	e.EmissionDirection = Enum.NormalId.Back
+	e.Lifetime = NumberRange.new(0.5, 0.8)
+	e.Speed = NumberRange.new(7, 11)
+	e.SpreadAngle = Vector2.new(16, 16)
+	e.Acceleration = Vector3.new(0, -24, 0)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0.95) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#a9c9bf"))
+	e.LightInfluence = 0.8
+	e.Parent = p
+	return e
+end
+
+-- Where a gauge's needle points: pressure 1 (in the red, top right) down to 0 (the green).
+local function needleAt(vm: ValveModel): CFrame
+	return vm.dial * CFrame.Angles(0, 0, math.rad(125 - 250 * vm.pressure)) * CFrame.new(0, 0.34, 0)
+end
+
 local function valve(parent: Instance, k: number, v: any)
 	local face = at(v.wx, Layout.FLOOR, v.wz, v.ry)
 	-- (face's +z points out of the wall into the room.)
 	-- (The end wall's face is 1.1 behind this frame's origin.) A thick main along the wall, an
 	-- iron valve body in it between bolted flanges, the stem out toward the room.
-	part(parent, "Main", Vector3.new(14.4, 1.8, 1.8), face * CFrame.new(0, 3.6, -0.15), "#7a4a2a", "CorrodedMetal", Enum.PartType.Cylinder)
-	part(parent, "Body", Vector3.new(2.6, 2.4, 2.4), face * CFrame.new(0, 3.6, 0), "#8a3a2a", "Metal")
-	part(parent, "Bonnet", Vector3.new(1.4, 1.4, 1.2), face * CFrame.new(0, 3.6, 1.0), "#6e2e22", "Metal")
+	local rust = "#7a4a2a"
+	part(parent, "Main", Vector3.new(14.4, 1.8, 1.8), face * CFrame.new(0, 3.6, -0.15), rust, "CorrodedMetal", Enum.PartType.Cylinder)
+	part(parent, "Body", Vector3.new(2.5, 2.7, 2.7), face * CFrame.new(0, 3.6, -0.15), "#8a3a2a", "Metal", Enum.PartType.Cylinder)
+	part(parent, "Bonnet", Vector3.new(1.3, 1.7, 1.7), face * CFrame.new(0, 3.6, 1.2) * CFrame.Angles(0, HALF_PI, 0), "#6e2e22", "Metal", Enum.PartType.Cylinder)
+	sculpted(parent, "Flange", "flange", Vector3.new(0.5, 2.2, 2.2), face * CFrame.new(0, 3.6, 1.55) * CFrame.Angles(0, HALF_PI, 0), "#5a3328", "Metal")
 	for _, s in { -1, 1 } do
-		part(parent, "Flange", Vector3.new(0.4, 3.0, 3.0), face * CFrame.new(s * 1.45, 3.6, -0.15), "#5a3328", "Metal", Enum.PartType.Cylinder)
-		for b = 0, 3 do
-			local a = b * HALF_PI + math.pi / 4
-			part(parent, "Bolt", Vector3.new(0.3, 0.3, 0.3), face * CFrame.new(s * 1.7, 3.6 + math.cos(a) * 1.15, -0.15 + math.sin(a) * 1.15), "#c9a23a", "Metal", Enum.PartType.Ball)
+		local f = face * CFrame.new(s * 1.45, 3.6, -0.15)
+		if not sculpted(parent, "Flange", "flange", Vector3.new(0.7, 3.1, 3.1), f, "#6b4032", "Metal") then
+			part(parent, "Flange", Vector3.new(0.4, 3.0, 3.0), f, "#5a3328", "Metal", Enum.PartType.Cylinder)
 		end
 		-- Wall clamps holding the main.
-		part(parent, "Clamp", Vector3.new(0.5, 2.2, 0.4), face * CFrame.new(s * 5.2, 3.6, 0.0), "#2f3436", "Metal")
+		part(parent, "Clamp", Vector3.new(0.5, 2.2, 0.4), face * CFrame.new(s * 5.2, 3.6, 0.72), "#2f3436", "Metal")
+		for _, e in { -1, 1 } do
+			part(parent, "ClampEar", Vector3.new(0.5, 0.3, 1.7), face * CFrame.new(s * 5.2, 3.6 + e * 1.05, -0.1), "#2f3436", "Metal")
+		end
 	end
-	part(parent, "Stem", Vector3.new(1.6, 0.5, 0.5), face * CFrame.new(0, 3.6, 1.6) * CFrame.Angles(0, HALF_PI, 0), "#6b6f72", "Metal", Enum.PartType.Cylinder)
-	-- The wheel: a ring of short bars, a hub, three spokes (spins round the stem).
-	local hub = face * CFrame.new(0, 3.6, 2.35)
+	part(parent, "Stem", Vector3.new(1.0, 0.5, 0.5), face * CFrame.new(0, 3.6, 2.1) * CFrame.Angles(0, HALF_PI, 0), "#6b6f72", "Metal", Enum.PartType.Cylinder)
+	-- The wheel: a round handwheel on the stem (a ring of short bars until its mesh is here).
+	local hub = face * CFrame.new(0, 3.6, 2.5)
 	local wheel: { BasePart } = {}
 	local offsets: { CFrame } = {}
 	local colour = "#c0392b"
 	local R = 1.9
-	for s = 0, 13 do
-		local a = s / 14 * math.pi * 2
-		local off = CFrame.Angles(0, 0, a) * CFrame.new(R, 0, 0)
-		table.insert(wheel, part(parent, "Rim", Vector3.new(0.34, 2 * R * math.sin(math.pi / 14) + 0.22, 0.34), hub * off, colour, "Metal"))
-		table.insert(offsets, off)
+	local about = CFrame.Angles(0, math.pi, 0)
+	local round = sculpted(parent, "Wheel", "wheel", Vector3.new(R * 2.19, R * 2.17, 0.55), hub * about, colour, "Metal")
+	if round then
+		table.insert(wheel, round)
+		table.insert(offsets, hub:Inverse() * round.CFrame)
+	else
+		for s = 0, 13 do
+			local a = s / 14 * math.pi * 2
+			local off = CFrame.Angles(0, 0, a) * CFrame.new(R, 0, 0)
+			table.insert(wheel, part(parent, "Rim", Vector3.new(0.34, 2 * R * math.sin(math.pi / 14) + 0.22, 0.34), hub * off, colour, "Metal"))
+			table.insert(offsets, off)
+		end
+		for s = 0, 2 do
+			local off = CFrame.Angles(0, 0, s * math.pi / 3)
+			table.insert(wheel, part(parent, "Spoke", Vector3.new(2 * R, 0.24, 0.24), hub * off, colour, "Metal"))
+			table.insert(offsets, off)
+		end
 	end
-	for s = 0, 2 do
-		local off = CFrame.Angles(0, 0, s * math.pi / 3)
-		table.insert(wheel, part(parent, "Spoke", Vector3.new(2 * R, 0.24, 0.24), hub * off, colour, "Metal"))
-		table.insert(offsets, off)
-	end
-	local cap = CFrame.Angles(0, HALF_PI, 0)
+	local cap = CFrame.new(0, 0, 0.16) * CFrame.Angles(0, HALF_PI, 0)
 	table.insert(wheel, part(parent, "Hub", Vector3.new(0.5, 0.8, 0.8), hub * cap, "#e0b040", "Metal", Enum.PartType.Cylinder))
 	table.insert(offsets, cap)
 	-- A brass plate with its number, and a lamp: red until it's turned, then green.
-	local plate = part(parent, "Plate", Vector3.new(2.8, 1.5, 0.15), face * CFrame.new(0, 6.6, -1.0), "#b08a3a", "Metal")
-	sign(plate, NUMERALS[k], "#fff3c4", Enum.NormalId.Back)
-	part(parent, "LampCage", Vector3.new(0.9, 0.9, 0.5), face * CFrame.new(1.9, 6.6, -0.85), "#2f3436", "Metal")
-	local lamp = part(parent, "Lamp", Vector3.new(0.7, 0.7, 0.7), face * CFrame.new(1.9, 6.6, -0.5), "#ff3b30", "Neon", Enum.PartType.Ball)
+	part(parent, "PlateBack", Vector3.new(4.0, 1.4, 0.12), face * CFrame.new(0.4, 6.95, -1.02), "#8a6a2c", "Metal")
+	local plate = part(parent, "Plate", Vector3.new(3.7, 1.1, 0.15), face * CFrame.new(0.4, 6.95, -0.95), "#3a2a12", "Metal")
+	sign(plate, `VALVE {NUMERALS[k]}`, "#ffe2a0", Enum.NormalId.Back)
+	part(parent, "LampBase", Vector3.new(0.4, 1.1, 1.1), face * CFrame.new(-2.4, 7.25, -0.9) * CFrame.Angles(0, HALF_PI, 0), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	local lamp = part(parent, "Lamp", Vector3.new(0.7, 0.7, 0.7), face * CFrame.new(-2.4, 7.25, -0.6), "#ff3b30", "Neon", Enum.PartType.Ball)
 	local light = Instance.new("PointLight")
 	light.Range = 10
 	light.Brightness = 1.2
 	light.Color = Color3.fromHex("#ff3b30")
 	light.Parent = lamp
-	valves[k] = { wheel = wheel, offsets = offsets, hub = hub, lamp = lamp, light = light, k = k, spin = 0, turning = 0 }
+	-- A pressure gauge on a short riser off the main: brass case, pale face, the red and green
+	-- marks at either end of its swing, the needle.
+	local gx, gy = -3.3, 5.7
+	part(parent, "GaugeRiser", Vector3.new(1.0, 0.36, 0.36), face * CFrame.new(gx, 4.8, -0.1) * CFrame.Angles(0, 0, HALF_PI), "#8a6a2c", "Metal", Enum.PartType.Cylinder)
+	part(parent, "GaugeCase", Vector3.new(0.5, 1.7, 1.7), face * CFrame.new(gx, gy, -0.1) * CFrame.Angles(0, HALF_PI, 0), "#a8843a", "Metal", Enum.PartType.Cylinder)
+	part(parent, "GaugeFace", Vector3.new(0.06, 1.44, 1.44), face * CFrame.new(gx, gy, 0.16) * CFrame.Angles(0, HALF_PI, 0), "#d9d2b8", "SmoothPlastic", Enum.PartType.Cylinder)
+	local dial = face * CFrame.new(gx, gy, 0.22)
+	for q = 0, 6 do
+		local p = part(parent, "GaugeMark", Vector3.new(0.09, 0.2, 0.03), dial * CFrame.Angles(0, 0, math.rad(125 - 250 * q / 6)) * CFrame.new(0, 0.56, -0.02), if q >= 5 then "#c0281c" elseif q <= 1 then "#2b8a46" else "#3a3428", "SmoothPlastic")
+		p.CastShadow = false
+	end
+	local needle = part(parent, "GaugeNeedle", Vector3.new(0.08, 0.86, 0.04), dial, "#8e1a12", "SmoothPlastic")
+	part(parent, "GaugePin", Vector3.new(0.1, 0.2, 0.2), dial * CFrame.new(0, 0, 0.02) * CFrame.Angles(0, HALF_PI, 0), "#2a2418", "Metal", Enum.PartType.Cylinder)
+	-- An outlet low on the wall where the held-back water rushes away as the wheel turns.
+	part(parent, "Outlet", Vector3.new(1.0, 1.2, 1.2), face * CFrame.new(3.4, 1.5, -0.7) * CFrame.Angles(0, HALF_PI, 0), rust, "CorrodedMetal", Enum.PartType.Cylinder)
+	local mouth = part(parent, "OutletMouth", Vector3.new(0.9, 0.9, 0.1), face * CFrame.new(3.4, 1.5, -0.2), "#080a09", "SmoothPlastic")
+	mouth.Shape = Enum.PartType.Ball
+	mouth.Size = Vector3.new(0.9, 0.9, 0.9)
+	mouth.CFrame = face * CFrame.new(3.4, 1.5, -0.55)
+	part(parent, "OutletPipe", Vector3.new(1.4, 0.8, 0.8), face * CFrame.new(3.4, 2.5, -0.7) * CFrame.Angles(0, 0, HALF_PI), rust, "CorrodedMetal", Enum.PartType.Cylinder)
+	local vm: ValveModel = {
+		wheel = wheel,
+		offsets = offsets,
+		hub = hub,
+		lamp = lamp,
+		light = light,
+		needle = needle,
+		dial = dial,
+		spray = { spray(mouth, 42) },
+		prompt = nil,
+		k = k,
+		spin = 0,
+		turning = 0,
+		held = false,
+		pressure = 1,
+		done = false,
+	}
+	needle.CFrame = needleAt(vm)
+	-- Hold E (or the button) and the wheel turns with you; let go and it slips back.
+	local grip = part(parent, "WheelGrip", Vector3.new(3.6, 3.6, 0.6), hub, "#000000")
+	grip.Transparency = 1
+	local pr = prompt(grip, "Turn", `Valve {NUMERALS[k]}`, function()
+		vm.held = false
+		turnValve(k)
+	end)
+	pr.HoldDuration = 1.4
+	pr.PromptButtonHoldBegan:Connect(function()
+		vm.held = true
+		Sfx.play("arcade-wrench", { volume = 0.35, speed = 0.8 })
+	end)
+	pr.PromptButtonHoldEnded:Connect(function()
+		vm.held = false
+	end)
+	vm.prompt = pr
+	valves[k] = vm
 end
 
-local function showValve(vm: ValveModel, done: boolean)
+-- A valve as the quest stands: turned (green, gauge at rest), or waiting, and only the next one
+-- in order has its "Turn" prompt.
+local function showValve(vm: ValveModel, s: number)
+	local done = turned(s) >= vm.k
 	local c = Color3.fromHex(if done then "#3fe07a" else "#ff3b30")
 	vm.lamp.Color = c
 	vm.light.Color = c
+	vm.done = done
+	local pr = vm.prompt
+	if pr then
+		pr.Enabled = s < Quests.DONE and turned(s) + 1 == vm.k
+	end
+end
+
+-- Each frame for a built valve: the wheel under the player's hands, the needle falling, the water.
+local function stepValve(vm: ValveModel, dt: number)
+	local rest = if vm.done then 0 else 1
+	local goal = if vm.held then 0.35 else rest
+	local was = vm.pressure
+	vm.pressure += math.clamp(goal - vm.pressure, -dt * 0.55, dt * 0.9)
+	if vm.pressure < 1 and vm.pressure > 0.02 and not vm.done then
+		vm.spin += (was - vm.pressure) * 9
+	end
+	if vm.turning > 0 then
+		vm.turning -= dt
+		vm.spin += dt * 4.5 * math.clamp(vm.turning, 0, 1)
+	end
+	for _, e in vm.spray do
+		e.Enabled = vm.held or vm.turning > 0
+	end
+	if was ~= vm.pressure or vm.turning > 0 then
+		for k, p in vm.wheel do
+			p.CFrame = vm.hub * CFrame.Angles(0, 0, vm.spin) * vm.offsets[k]
+		end
+		vm.needle.CFrame = needleAt(vm)
+	end
 end
 
 -- ---- The heart: flood gate, lift room -----------------------------------------------------------
 
-local gate: { bars: { BasePart }, home: { CFrame }, water: BasePart?, open: boolean }? = nil
+local gate: { bars: { BasePart }, home: { CFrame }, water: { BasePart }, wet: { CFrame }, lamps: { BasePart }, open: boolean }? = nil
 local liftSign: TextLabel? = nil
 local liftSignBack: TextLabel? = nil
 local liftPrompt: ProximityPrompt? = nil
@@ -701,6 +858,24 @@ local function heart(parent: Instance)
 			part(parent, "Rib", Vector3.new(1.4, H, 1.0), base * CFrame.new(dx * (R - 0.1), H / 2, dz * (R - 0.1)) * CFrame.Angles(0, a, 0), "#4b5557", "Slate")
 			part(parent, "Beam", Vector3.new(1.2, 1.0, R), base * CFrame.new(dx * R / 2, H - 0.5, dz * R / 2) * CFrame.Angles(0, a, 0), "#4b5557", "Slate")
 		end
+	end
+	-- A blind brick arch in each bay between the ribs (not over the door; deep, as the round wall
+	-- comes in 1.3 studs by its feet).
+	for k = 0, 10 do
+		local a = math.rad(20 + k * 30)
+		local wall = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, R - 0.1)
+		sculpted(parent, "WallArch", "archring", Vector3.new(22.4, 11.1, 3.0), wall * CFrame.new(0, 6.5 + 5.6, -0.6), "#8a7058", "Brick")
+		for _, e in { -1, 1 } do
+			part(parent, "ArchFoot", Vector3.new(1.2, 6.6, 1.8), wall * CFrame.new(e * 10.7, 3.3, -1.3), "#7a624c", "Brick")
+		end
+	end
+	-- What floats in on a flood, left round the walls: oil drums, a tyre, fallen brick.
+	for k, a in { 0.95, 2.5, 4.05, 5.1 } do
+		local spot = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, R - 5.5) * CFrame.Angles(0, k * 1.3, 0)
+		sculpted(parent, "Barrel", "drum", Vector3.new(2.6, 3.8, 2.6), spot * CFrame.new(0, 1.9, 0), if k % 2 == 0 then "#9a4431" else "#3a6b46", "CorrodedMetal")
+		sculpted(parent, "Barrel", "drum", Vector3.new(2.5, 3.6, 2.5), spot * CFrame.new(0.4, 1.24, 2.7) * CFrame.Angles(0, 0.3, 0) * CFrame.Angles(0, 0, HALF_PI), if k % 2 == 0 then "#4a5a63" else "#9a6a2c", "CorrodedMetal")
+		sculpted(parent, "Tyre", "tyre", Vector3.new(2.7, 0.76, 2.7), spot * CFrame.new(-2.9, 0.38, 0.8), "#1d1d1e", "Rubber")
+		sculpted(parent, "Rubble", "rubbleA", Vector3.new(3.0, 1.2, 2.9), spot * CFrame.new(-1.6, 0.55, -2.4), "#7a5e48", "Brick")
 	end
 	-- Fill over the doorway's arch (the door is a tunnel's height; the room is taller).
 	local door = base * CFrame.new(0, 0, R + 0.6)
@@ -732,6 +907,15 @@ local function heart(parent: Instance)
 			continue -- the cage's open side, toward the door
 		end
 		part(parent, "CageBar", Vector3.new(0.3, H, 0.3), lift * CFrame.new(math.sin(a) * 6.8, H / 2, math.cos(a) * 6.8), "#2f3436", "Metal")
+		-- Rails from each bar to the next, and a brace across the lower bay.
+		if k < 9 and math.cos((k + 1) / 10 * math.pi * 2) <= 0.8 then
+			local mid = a + math.pi / 10
+			local bay = lift * CFrame.new(math.sin(mid) * 6.47, 0, math.cos(mid) * 6.47) * CFrame.Angles(0, mid, 0)
+			for _, y in { 1.6, 5.4, 12.5 } do
+				part(parent, "CageRail", Vector3.new(4.2, 0.22, 0.22), bay * CFrame.new(0, y, 0), if y < 2 then "#b88a34" else "#3b4246", "Metal")
+			end
+			part(parent, "CageBrace", Vector3.new(5.6, 0.16, 0.16), bay * CFrame.new(0, 3.5, 0) * CFrame.Angles(0, 0, if k % 2 == 0 then 0.74 else -0.74), "#3b4246", "Metal")
+		end
 	end
 	part(parent, "CageTop", Vector3.new(0.6, 14.4, 14.4), lift * CFrame.new(0, H - 1, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
 	-- The lift's work lamp: a caged bulb hung on a short rod under the cage top, lighting the
@@ -745,8 +929,8 @@ local function heart(parent: Instance)
 	end
 	local ll = Instance.new("PointLight")
 	ll.Color = Color3.fromHex("#ffcf8a")
-	ll.Range = 28
-	ll.Brightness = 1.7
+	ll.Range = 34
+	ll.Brightness = 2.1
 	ll.Shadows = false
 	ll.Parent = liftBulb
 	local post = part(parent, "Post", Vector3.new(1.4, 4.2, 1.4), lift * CFrame.new(4.2, 2.4, 4.6), "#2f3436", "Metal", nil, true)
@@ -782,11 +966,35 @@ local function heart(parent: Instance)
 		table.insert(bars, part(parent, "GateRail", Vector3.new(14.6, 0.6, 0.6), cf, "#3b4246", "Metal", nil, true))
 		table.insert(home, cf)
 	end
-	local water = part(parent, "Flood", Vector3.new(0.4, R * 2, R * 2), base * CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, HALF_PI), "#2a7f6a", "Glass", Enum.PartType.Cylinder)
-	water.Transparency = 0.25
+	-- (Dark and murky, and a face of it standing at the bars: it was a pale green sheet with air under it.)
+	local level = part(parent, "Flood", Vector3.new(0.4, R * 2, R * 2), base * CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, HALF_PI), "#274d40", "SmoothPlastic", Enum.PartType.Cylinder)
+	level.Transparency = 0.06
+	local front = part(parent, "FloodFace", Vector3.new(14.4, 5.9, 0.3), gcf * CFrame.new(0, 1.25, -0.9), "#18322b", "SmoothPlastic")
+	front.Transparency = 0.1
+	local scum = part(parent, "FloodScum", Vector3.new(14.4, 0.16, 0.5), gcf * CFrame.new(0, 4.24, -0.85), "#5d6b46", "Fabric")
+	local water = { level, front, scum }
+	local wet: { CFrame } = {}
+	for k, w in water do
+		wet[k] = w.CFrame
+	end
 	local warn = part(parent, "GateSign", Vector3.new(7, 1.4, 0.2), gcf * CFrame.new(0, Layout.CROWN - 1.6, 0.8), "#d6a640", "Metal")
 	sign(warn, "FLOOD GATE", "#1b1b1b", Enum.NormalId.Back)
-	gate = { bars = bars, home = home, water = water, open = false }
+	-- Under it a lamp for each valve, red till it's turned: how far you've got, and what's missing.
+	local panel = part(parent, "GateLamps", Vector3.new(5.6, 1.5, 0.2), gcf * CFrame.new(0, Layout.CROWN - 3.1, 0.8), "#23292c", "Metal")
+	local lamps: { BasePart } = {}
+	for k = 1, 3 do
+		-- (Seen from the tunnel, whose +x is on your left: I, II, III left to right.)
+		local cf = panel.CFrame * CFrame.new((k - 2) * 1.8, 0, 0.1)
+		local num = part(parent, "GateNumber", Vector3.new(1.3, 0.62, 0.06), cf * CFrame.new(0, -0.36, 0.02), "#3a2a12", "Metal")
+		sign(num, NUMERALS[k], "#ffe2a0", Enum.NormalId.Back)
+		part(parent, "GateLampRing", Vector3.new(0.14, 0.76, 0.76), cf * CFrame.new(0, 0.34, 0.03) * CFrame.Angles(0, HALF_PI, 0), "#4b5357", "Metal", Enum.PartType.Cylinder)
+		table.insert(lamps, part(parent, "GateLamp", Vector3.new(0.5, 0.5, 0.5), cf * CFrame.new(0, 0.34, 0.1), "#ff3b30", "Neon", Enum.PartType.Ball))
+	end
+	-- Both hang from the arch on two rods, clear of the bars as they drop.
+	for _, e in { -2.4, 2.4 } do
+		part(parent, "SignRod", Vector3.new(0.16, 2.6, 0.16), gcf * CFrame.new(e, Layout.CROWN - 1.3, 0.62), "#2f3436", "Metal")
+	end
+	gate = { bars = bars, home = home, water = water, wet = wet, lamps = lamps, open = false }
 end
 
 -- Opens the flood gate (sliding the bars down into the floor, draining the water), or shuts it.
@@ -802,10 +1010,8 @@ local function showGate(open: boolean, now: boolean?)
 		TweenService:Create(b, info, { CFrame = cf }):Play()
 		b.CanCollide = not open
 	end
-	local w = g.water
-	if w then
-		local c = Layout.LIFT
-		TweenService:Create(w, info, { CFrame = CFrame.new(c.x, Layout.FLOOR + (if open then -3 else 4), c.z) * CFrame.Angles(0, Metro.YAW, 0) * CFrame.Angles(0, 0, HALF_PI) }):Play()
+	for k, w in g.water do
+		TweenService:Create(w, info, { CFrame = g.wet[k] - Vector3.new(0, if open then 7 else 0, 0) }):Play()
 	end
 	if not now and open then
 		Sfx.play("rescue-rumble", { volume = 0.8 })
@@ -814,6 +1020,16 @@ local function showGate(open: boolean, now: boolean?)
 		if s then
 			s.Text = if open then "GOING DOWN" else "NO POWER"
 			s.TextColor3 = Color3.fromHex(if open then "#7dff9a" else "#ff6b4a")
+		end
+	end
+end
+
+-- The gate's three lamps, one for each valve turned.
+local function showGateLamps(s: number)
+	local g = gate
+	if g then
+		for k, l in g.lamps do
+			l.Color = Color3.fromHex(if turned(s) >= k then "#3fe07a" else "#ff3b30")
 		end
 	end
 end
@@ -909,7 +1125,8 @@ function SewerClient.start()
 			for k, v in Layout.valves() do
 				if v.i == i and v.j == j then
 					valve(f, k, v)
-					showValve(valves[k], turned(step) >= k)
+					showValve(valves[k], step)
+					valves[k].pressure = if valves[k].done then 0.001 else 0.999
 				end
 			end
 			-- A chalk arrow toward the next target in about half the chambers (a hint, not a path).
@@ -954,17 +1171,29 @@ function SewerClient.start()
 			local before = step
 			step = s
 			for k, vm in valves do
-				showValve(vm, turned(s) >= k)
+				showValve(vm, s)
 				if not quiet and turned(before) < k and turned(s) >= k then
 					vm.turning = 1.6
-					Sfx.play("rescue-clunk", { volume = 0.9 })
+					Sfx.play("rescue-clunk", { volume = 0.5, speed = 0.85 })
+					Sfx.play("arcade-splash", { volume = 0.22, speed = 0.7 })
 				end
 			end
 			showGate(s >= 5, quiet)
+			showGateLamps(s)
 			for _, fn in listeners do
 				task.spawn(fn, before, s)
 			end
 		end
+		-- Turning a valve: the server checks you're at it and it's its turn (server/SewerValves).
+		task.spawn(function()
+			local remotes = ReplicatedStorage:WaitForChild("Cartopia", 60)
+			local event = remotes and remotes:WaitForChild("SewerValves", 60)
+			if event then
+				turnValve = function(k: number)
+					(event :: RemoteEvent):FireServer(k)
+				end
+			end
+		end)
 		setStep(readStep(), true)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(function()
 			local s = readStep()
@@ -1069,13 +1298,7 @@ function SewerClient.start()
 					f.bulb.Transparency = if out then 0.7 else 0
 				end
 				for _, vm in valves do
-					if vm.turning > 0 then
-						vm.turning -= dt
-						vm.spin += dt * 4.5
-						for k, p in vm.wheel do
-							p.CFrame = vm.hub * CFrame.Angles(0, 0, vm.spin) * vm.offsets[k]
-						end
-					end
+					stepValve(vm, dt)
 				end
 				local character = player.Character
 				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -1197,6 +1420,7 @@ function SewerClient.start()
 					h.Parent = under
 					heartFolder = h
 					showGate(step >= 5, true)
+					showGateLamps(step)
 				elseif not wantHeart and heartFolder then
 					heartFolder:Destroy()
 					heartFolder = nil
@@ -1260,7 +1484,14 @@ function SewerClient.start()
 						reverbKept = SoundService.AmbientReverb
 					end
 					SoundService.AmbientReverb = Enum.ReverbType.SewerPipe
+					-- Dust and damp in the lamplight (not in the cistern: Joe's fight has its own air).
+					if inArena then
+						MineAir.stop()
+					else
+						MineAir.start("sewer", CFrame.new(p), {})
+					end
 				else
+					MineAir.stop()
 					if DayNight.indoor == LOOK or DayNight.indoor == ARENA_LIGHT then
 						DayNight.setIndoor(nil)
 					end
