@@ -13,8 +13,7 @@ local Puzzle = require(script.Parent.StarCircle) :: any
 
 local LavaCards = {}
 
-local INK = Color3.fromHex("#4a2f1b")
-local LINE, GOOD = Color3.fromHex("#a9bfdd"), Color3.fromHex("#3f9b4f")
+local INK, GOOD = Color3.fromHex("#14213f"), Color3.fromHex("#2f9e44")
 local saved: any = nil
 local up: (() -> ())? = nil
 
@@ -64,15 +63,21 @@ end
 function LavaCards.runCard(ctx: any, kept: any, now: () -> number, go: () -> (), after: (() -> ())?)
 	local W, H = 640, 452
 	local overlay, face = Puzzle.card(ctx, W, H)
+	-- (White to light blue in a navy line, as the Town Rank menu.)
+	Ui.gradient("#ffffff", "#cfe0f8").Parent = face
+	local line = face:FindFirstChildOfClass("UIStroke")
+	if line then
+		line.Color = INK
+	end
 	Kit.title(face, Eruption.NAME, 12, 36)
-	local chip = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(300, 38), BackgroundColor3 = Color3.fromHex("#8f2a0e"), Parent = face }, { Ui.round(), Ui.stroke(2.5, INK) })
+	local chip = Ui.new("Frame", { Name = "When", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(300, 38), BackgroundColor3 = Color3.fromHex("#d9431a"), Parent = face }, { Ui.round(), Ui.stroke(2.5, INK) })
 	local clock = Ui.text({ Name = "Clock", Text = "", TextSize = 23, Size = UDim2.fromScale(1, 1), Parent = chip })
 	local medal = (require(script.Parent.IslandRace) :: any).medal
 	local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 	local cw = 188
 	for i = 1, 3 do
 		local won = kept.medal >= i
-		local c = Ui.new("Frame", { Name = Eruption.MEDALS[i], Position = UDim2.fromOffset(24 + (i - 1) * (cw + 14), 112), Size = UDim2.fromOffset(cw, 216), BackgroundColor3 = if won then Color3.fromHex("#dff3d8") else Ui.WHITE, Parent = face }, { Ui.corner(16), Ui.stroke(2.5, if won then GOOD else LINE) })
+		local c = Ui.new("Frame", { Name = Eruption.MEDALS[i], Position = UDim2.fromOffset(24 + (i - 1) * (cw + 14), 112), Size = UDim2.fromOffset(cw, 216), BackgroundColor3 = if won then Color3.fromHex("#c9f2bd") else Ui.WHITE, Parent = face }, { Ui.corner(16), Ui.stroke(3, INK) })
 		medal(c, string.lower(Eruption.MEDALS[i]), 58, UDim2.new(0.5, 0, 0, 52))
 		Ui.text({ Name = "Goal", Text = goalWords(i), TextSize = 27, TextColor3 = INK, Stroke = 0, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 34), Parent = c })
 		if won then

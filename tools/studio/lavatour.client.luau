@@ -166,7 +166,7 @@ end
 do
 	local Shape = require(Shared:WaitForChild("CarShape"))
 	local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder"))
-	local Paint = require(Shared:WaitForChild("Paint"))
+	local Paint = require(Shared.Models:WaitForChild("Paint"))
 	local COLOURS = { "#1f6b3a", "#f2f2f2", "#1565c0", "#c62828" }
 	for name, ids in { usual = { "sprint", "gtr", "stallion", "hellcat" }, biggest = { "tusker", "sunscale", "hellcat", "magnate" } } do
 		ask:InvokeServer("cars", ids)
