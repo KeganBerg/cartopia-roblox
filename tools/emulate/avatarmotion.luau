@@ -80,6 +80,15 @@ local function person(x, with)
 			p.Color = roblox.Color3.fromHex(if n == "Handle" then HAIR elseif n:find("Foot") then SHOE elseif n:find("Leg") or n == "LowerTorso" then TROUSERS elseif n:find("UpperTorso") or n:find("UpperArm") then SHIRT else SKIN)
 		end
 	end
+	-- (The boxes overlap at the joints with their sides level, which flickers: each a hair slimmer than the last.)
+	for n, k in { LowerTorso = 0.985, UpperArm = 0.99, LowerArm = 0.95, Hand = 0.91, UpperLeg = 0.965, LowerLeg = 0.93, Foot = 0.96 } do
+		for _, e in { "", "Left", "Right" } do
+			local p = m:FindFirstChild(e .. n)
+			if p then
+				p.Size *= Vector3.new(k, 1, k)
+			end
+		end
+	end
 	local leg = m.LeftUpperLeg
 	local thigh = math.abs(leg.LeftHipRigAttachment.Position.Y - leg.LeftKneeRigAttachment.Position.Y)
 	local low = m.LeftLowerLeg
