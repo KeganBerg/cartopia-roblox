@@ -165,7 +165,7 @@ CM.update()
 dump("full")
 if process.env.FIND then
 	coroutine.wrap(function()
-		CM._find.type(if process.env.FIND == "-" then "" else process.env.FIND)
+		CM._search().type(if process.env.FIND == "-" then "" else process.env.FIND)
 	end)()
 	-- (Its list is made a slice at a time: move time on till it's drawn.)
 	for _ = 1, 400 do

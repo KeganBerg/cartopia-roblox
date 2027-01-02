@@ -375,7 +375,9 @@ function CityMapUi.start(ctx: any)
 			Motion.panelOut(o)
 		end
 	end
-	local function openFull()
+	-- found: a place they searched for, to open on.
+	local openFull: (found: any?) -> ()
+	function openFull(found: any?)
 		if full and full.Parent then
 			return
 		end
@@ -730,29 +732,31 @@ function CityMapUi.start(ctx: any)
 			local px, py = M.fromWorld(h.x, h.z)
 			return h.region == "main" and px > 0 and py > 0 and px < M.W and py < M.H
 		end
-		local finder = MapFind.new({
-			bar = extras,
-			order = 0,
-			width = math.floor(math.clamp(bw + 28 - 62 - (if keys then 48 else 0) - 430 - Ui.textWidth("🗺️ Velora City", 32) - 18 - 30, 190, 300)),
-			over = Ui.new("Frame", { Name = "Over", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body }),
-			size = Vector2.new(bw, bh),
-			onOpen = function()
-				chooseClue(nil)
-			end,
-			onPick = function(e: any)
-				local h = MapFind.spot(e)
-				if inCity(h) then
-					chooseClue(h, pinFind(h))
-				else
-					closeFull()
-					;(require(script.Parent.Warp) :: any).map({ find = e })
-				end
-			end,
-		})
-		CityMapUi._find = finder
+		-- (Its own menu, in the map's place: its X comes back here.)
+		local function search(): any
+			closeFull()
+			return MapFind.open(root, {
+				onPick = function(e: any)
+					local h = MapFind.spot(e)
+					if inCity(h) then
+						openFull(h)
+					else
+						(require(script.Parent.Warp) :: any).map({ find = e })
+					end
+				end,
+				onBack = function()
+					openFull()
+				end,
+			})
+		end
+		MapFind.button(extras, 0, search)
+		CityMapUi._search = search
 		local to = GuideMe.spot()
 		if to and string.sub(to.id, 1, #MapFind.PREFIX) == MapFind.PREFIX and inCity(to) then
 			pinFind(to)
+		end
+		if found then
+			chooseClue(found, pinFind(found))
 		end
 		CityMapUi._pins = pins
 		CityMapUi._pick = function(id: string?)
@@ -805,6 +809,7 @@ function CityMapUi.start(ctx: any)
 		if holder.Visible or (full and full.Parent) then
 			CityMapUi.lastKey = os.clock()
 		end
+		MapFind.close()
 		toggleFull()
 	end)
 

@@ -2570,7 +2570,7 @@ function Warp.start(ctx: any)
 		if find and string.sub(find.id, 1, #MapFind.PREFIX) ~= MapFind.PREFIX then
 			find = nil
 		end
-		local finder: any = nil
+		local showing = "main" -- the land whose map is up
 		local show: (id: string, at: any?, pickIt: any?) -> ()
 		show = function(id: string, at: any?, pickIt: any?)
 			local old = list:FindFirstChild("WorldMap")
@@ -2587,9 +2587,7 @@ function Warp.start(ctx: any)
 			if title then
 				Ui.setText(title, if id == "main" then "🗺️ Map" else `{Regions.byId[id].icon} {Regions.byId[id].name}`)
 			end
-			if finder then
-				finder.close()
-			end
+			showing = id
 			worldMap(list, 1, P, nil, { big = true, size = size, focus = at, region = id, pick = pickIt, lands = canOpen, toLand = show, find = find })
 		end
 		local lands = {}
@@ -2624,26 +2622,22 @@ function Warp.start(ctx: any)
 			local sx, sy = Regions.point(land, h.mx, h.mz)
 			show(land.id, { sx = sx, sy = sy, zoom = land.zoom }, h)
 		end
-		do
-			-- (The search box, left of the lands' tabs: what room the longest title leaves it.)
-			local longest = 0
-			for _, r in lands do
-				longest = math.max(longest, Ui.textWidth(if r.id == "main" then "🗺️ Map" else `{r.icon} {r.name}`, 32))
-			end
-			local tabsW = if #lands > 1 then #lands * 52 else 0
-			local sheetW = math.min(MAP_PANEL_W, hw - 200)
-			finder = MapFind.new({
-				bar = extras,
-				order = 0,
-				width = math.floor(math.clamp(sheetW - 62 - tabsW - longest - 18 - 30, 190, 330)),
-				over = list,
-				size = size + Vector2.new(8, 8), -- (its padding's in it)
+		-- The search's own menu, in the map's place: what's picked there opens the map on it, its X on
+		-- what was showing.
+		local function search(): any
+			local at = showing
+			close()
+			return MapFind.open(ctx.gui, {
 				onPick = function(e: any)
-					goFind(MapFind.spot(e, canOpen))
+					worldMapPanel({ find = e })
+				end,
+				onBack = function()
+					worldMapPanel({ region = at })
 				end,
 			})
-			Warp._find = finder
 		end
+		MapFind.button(extras, 0, search)
+		Warp._search = search
 		if f and f.find then
 			goFind(MapFind.spot(f.find, canOpen))
 			return
@@ -2663,6 +2657,7 @@ function Warp.start(ctx: any)
 		if open and open.Parent and open.Name ~= "WorldMap" then
 			return
 		end
+		MapFind.close() -- (M's the map, always)
 		-- (Mid-race a warp off the map would throw the race away: LEAVE RACE first, as B's book does.)
 		if not open and (RaceLock.active() or me:GetAttribute("Racing") == true) then
 			return

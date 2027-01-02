@@ -1,15 +1,15 @@
 --!strict
 -- The maps' search (Kegan, 2027-01-02: "Make any shop or location searchable and navigatible within the
--- M map menu"): a box in the map's title bar, on the world map (client/Popups/Warp) and Velora's own
--- (client/Popups/CityMap). Type part of a name, or what you're after ("flowers", "gas"), and the places
--- it finds cover the map, nearest first (shared/MapSearch). Picking one goes back to the map with a pin
--- on it and its card (client/Popups/ClueCard): a warp close by, and GUIDE ME to its door.
---
--- In the title bar it stays in sight over a phone's keyboard, and the list takes the map's whole place,
--- so nothing on the map shows half under it.
+-- M map menu", then "Make the search menu seperate and the main map view always the default"): a menu of
+-- its own, behind the 🔍 Search button in the title bar of the world map (client/Popups/Warp) and Velora's
+-- own (client/Popups/CityMap). Type part of a name, or what you're after ("flowers"), or press a quick
+-- button, and the places it finds are listed, nearest first (shared/MapSearch). Picking one opens the map
+-- with a pin on it and its card (client/Popups/ClueCard): a warp close by, and GUIDE ME to its door. Its X
+-- goes back to the map.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
@@ -17,8 +17,10 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local Find = {}
 
 Find.PREFIX = "find:" -- what its spots' ids start with (client/GuideMe)
-Find.H = 42 -- the box's height
-local ROW, GAP, PAD = 66, 10, 12
+local H = 48 -- the box's height
+local WIDE, TALL = 900, 780 -- the menu at its biggest
+local ROW, GAP = 66, 10
+local EDGE = 10 -- in from the body's sides (the right one has the scroll bar)
 local CHIP = 42 -- a quick button's height
 local PURPLE = Color3.fromHex("#5e35b1")
 local BODY = Color3.fromHex("#37506a")
@@ -100,16 +102,61 @@ local function ready(): boolean
 	return Search.ready()
 end
 
-export type Control = { close: () -> (), type: (text: string) -> (), frame: Frame }
+export type Control = { close: () -> (), type: (text: string) -> () }
 
--- bar: the title bar's row; over: what the list covers (the map), size: how big that is; width: the box's. onPick(e) goes there.
-function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObject, size: Vector2, onOpen: (() -> ())?, onPick: (e: any) -> () }): Control
-	local frame = Ui.new("Frame", { Name = "Find", LayoutOrder = o.order, Size = UDim2.fromOffset(o.width, Find.H), BackgroundColor3 = Ui.WHITE, Parent = o.bar }, {
+-- The button that opens it, in a map's title bar.
+function Find.button(bar: Instance, order: number, onTap: () -> ()): GuiObject
+	local words = tr("Search")
+	local w = math.ceil(Ui.textWidth(words, 20)) + 4
+	local b = Ui.new("TextButton", { Name = "Search", Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.fromOffset(10 + 26 + 4 + w + 10, 40), BackgroundColor3 = Ui.WHITE, Parent = bar }, {
 		Ui.corner(12),
 		Ui.stroke(2.5, Ui.LINE),
+	})
+	local pic = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(26, 40), Parent = b })
+	Ui.glyph(pic, "🔍", 20)
+	Ui.text({ Name = "Name", Text = words, TextSize = 20, TextColor3 = Ui.INK, Position = UDim2.fromOffset(40, 0), Size = UDim2.fromOffset(w, 40), Parent = b })
+	Ui.onTap(b :: any, function()
+		pcall(Sfx.click)
+		onTap()
+	end)
+	return b
+end
+
+local up: Control? = nil
+
+-- Puts the menu away, if it's up (M goes straight to the map).
+function Find.close()
+	if up then
+		up.close()
+	end
+end
+
+-- Opens it over the HUD. onPick(e): show that one on the map; onBack: its X, back to the map.
+function Find.open(gui: Instance, o: { onPick: (e: any) -> (), onBack: () -> () }): Control
+	Find.close()
+	local close: () -> ()
+	local overlay, _, body = Ui.panel(gui, "🔍 Search", {
+		width = WIDE,
+		height = TALL,
+		keepWidth = true,
+		onClose = function()
+			close()
+			o.onBack()
+		end,
+	})
+	-- (A map's name: the HUD clears away for it, and its keys close it, as they do the map.)
+	overlay.Name = "WorldMap"
+	pcall(Sfx.menuOpen)
+	-- How big its body is before Roblox lays it out (as Ui.panel sizes the sheet).
+	local root = gui :: any
+	local wide = math.min(root.Size.X.Offset - 200, WIDE) - 28
+	local across = wide - EDGE * 2
+	local frame = Ui.new("Frame", { Name = "Find", Position = UDim2.fromOffset(EDGE, 2), Size = UDim2.fromOffset(across, H), BackgroundColor3 = Ui.WHITE, Parent = body }, {
+		Ui.corner(14),
+		Ui.stroke(2.5, Ui.LINE),
 	}) :: Frame
-	local glass = Ui.new("Frame", { Name = "Glass", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(30, Find.H), Parent = frame })
-	Ui.glyph(glass, "🔍", 19)
+	local glass = Ui.new("Frame", { Name = "Glass", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(30, H), Parent = frame })
+	Ui.glyph(glass, "🔍", 22)
 	local words = "Find any shop or place"
 	local box = Ui.new("TextBox", {
 		Name = "Input",
@@ -118,17 +165,17 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 		PlaceholderColor3 = Color3.fromHex("#6b7a90"),
 		ClearTextOnFocus = false,
 		FontFace = Ui.HEAVY,
-		TextSize = Ui.fitSize(words, 18, o.width - 40 - 44, 12, Ui.HEAVY_ENUM),
+		TextSize = Ui.fitSize(words, 21, across - 48 - H, 12, Ui.HEAVY_ENUM),
 		TextColor3 = Ui.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClipsDescendants = true,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(40, 0),
-		Size = UDim2.new(1, -52, 1, 0),
+		Position = UDim2.fromOffset(48, 0),
+		Size = UDim2.new(1, -48 - H, 1, 0),
 		Parent = frame,
 	}) :: TextBox
 
-	local sheet: GuiObject? = nil
+	local list = Ui.new("Frame", { Name = "FindList", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 2 + H + GAP + CHIP + 4), Size = UDim2.new(1, 0, 1, -(2 + H + GAP + CHIP + 4)), Parent = body })
 	local clear: GuiObject
 	local top: any = nil -- the best of what's listed: Enter goes there
 	local asked = 0
@@ -142,31 +189,26 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 		end
 	end
 
-	local function close()
+	local control: Control
+	function close()
 		asked += 1
-		chip = nil
-		chips = {}
-		top = nil
-		if sheet then
-			sheet:Destroy()
-			sheet = nil
+		if up == control then
+			up = nil
 		end
-		clear.Visible = false
-		box.Size = UDim2.new(1, -52, 1, 0)
-		box.Text = ""
 		pcall(function()
 			box:ReleaseFocus()
 		end)
+		overlay:Destroy()
 	end
-	-- (A quiet one: the map's own red X is right beside it. Its tap's a good finger wide.)
-	clear = Ui.new("TextButton", { Name = "Clear", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(Find.H, Find.H), BackgroundTransparency = 1, Visible = false, ZIndex = 3, Parent = frame })
+	-- (A quiet one: the menu's own red X is right over it. It empties the box.)
+	clear = Ui.new("TextButton", { Name = "Clear", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(H, H), BackgroundTransparency = 1, Visible = false, ZIndex = 3, Parent = frame })
 	local dot = Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromHex("#8fa3c0"), ZIndex = 3, Parent = clear }, { Ui.round() })
 	for _, turn in { 45, -45 } do
 		Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 3), Rotation = turn, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = dot }, { Ui.round() })
 	end
 	Ui.onTap(clear :: any, function()
 		pcall(Sfx.click)
-		close()
+		box.Text = ""
 	end)
 
 	local function pick(e: any)
@@ -176,21 +218,15 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 	end
 
 	local function say(text: string)
-		local s = sheet :: GuiObject
-		Ui.text({ Name = "Say", Text = text, TextSize = 22, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(30, 24), Size = UDim2.new(1, -60, 0, 64), Parent = s:FindFirstChild("Body") })
+		Ui.text({ Name = "Say", Text = text, TextSize = 22, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(30, 24), Size = UDim2.new(1, -60, 0, 64), Parent = list })
 	end
 
 	-- The list for what's typed.
 	local function draw()
-		local s = sheet
-		if not s then
-			return
-		end
-		local body = s:FindFirstChild("Body") :: GuiObject
 		asked += 1
 		local mine = asked
-		if not body:FindFirstChild("Rows") then
-			body:ClearAllChildren()
+		if not list:FindFirstChild("Rows") then
+			list:ClearAllChildren()
 			say("Looking...")
 		end
 		while not ready() do
@@ -199,25 +235,25 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 				return
 			end
 		end
-		if asked ~= mine or sheet ~= s then
+		if asked ~= mine then
 			return
 		end
 		local text = box.Text
 		local Search = shared("MapSearch")
 		local found = if chip then Search.near(chip, me(), allowed) else Search.search(text, me(), allowed)
 		top = if string.find(text, "%S") then found[1] else nil
-		body:ClearAllChildren()
+		list:ClearAllChildren()
 		if #found == 0 then
 			say("Nothing by that name. Try part of it, or what they sell!")
 			return
 		end
-		local cols = if o.size.X >= 640 then 2 else 1
-		local rows = Ui.scroller({ Name = "Rows", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), VerticalScrollBarInset = Enum.ScrollBarInset.None, Parent = body })
-		local w = (o.size.X - 8 - PAD * 2 - GAP * (cols - 1)) / cols
+		local cols = if wide >= 640 then 2 else 1
+		local rows = Ui.scroller({ Name = "Rows", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromScale(1, 1), VerticalScrollBarInset = Enum.ScrollBarInset.None, Parent = list })
+		local w = (across - GAP * (cols - 1)) / cols
 		local nameW = w - 12 - 46 - 12 - 12
 		for i, e in found do
 			local c, r = (i - 1) % cols, (i - 1) // cols
-			local row = Ui.new("TextButton", { Name = `Row{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(math.floor(PAD + c * (w + GAP)), PAD + r * (ROW + GAP)), Size = UDim2.fromOffset(math.floor(w), ROW), BackgroundColor3 = Ui.WHITE, Parent = rows }, {
+			local row = Ui.new("TextButton", { Name = `Row{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(math.floor(EDGE + c * (w + GAP)), 6 + r * (ROW + GAP)), Size = UDim2.fromOffset(math.floor(w), ROW), BackgroundColor3 = Ui.WHITE, Parent = rows }, {
 				Ui.corner(14),
 				Ui.stroke(2.5, if i == 1 and top then PURPLE else Color3.fromHex("#b9c9e2")),
 			})
@@ -244,7 +280,7 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 			end)
 		end
 		-- (Room under the last row.)
-		Ui.new("Frame", { Name = "Foot", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, PAD + math.ceil(#found / cols) * (ROW + GAP) - GAP), Size = UDim2.fromOffset(1, PAD), Parent = rows })
+		Ui.new("Frame", { Name = "Foot", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 6 + math.ceil(#found / cols) * (ROW + GAP) - GAP), Size = UDim2.fromOffset(1, 6), Parent = rows })
 	end
 
 	local function press(id: string?)
@@ -254,59 +290,34 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 		draw()
 	end
 
-	local function open()
-		if sheet then
-			return
-		end
-		-- (A button, so a tap between rows doesn't fall through to the map.)
-		local s = Ui.new("TextButton", { Name = "FindList", Text = "", AutoButtonColor = false, Position = o.over.Position, AnchorPoint = o.over.AnchorPoint, Size = o.over.Size, BackgroundColor3 = Color3.fromHex("#eef4fd"), ZIndex = 50, Parent = o.over.Parent })
-		s:SetAttribute("NoMotion", true)
-		s:SetAttribute("Flat", true)
-		Ui.corner(18).Parent = s
-		Ui.stroke(3, Color3.fromHex("#b39ddb")).Parent = s
-		sheet = s
-		-- The quick buttons, as wide as the rows under them.
-		local groups = shared("MapSearch").GROUPS
-		local across = o.size.X - 8 - PAD * 2
-		local cw = (across - GAP * (#groups - 1)) / #groups
-		local size = 20
-		for _, g in groups do
-			size = math.min(size, Ui.fitSize(tr(g.name), 20, cw - 24 - 30, 12))
-		end
-		for i, g in groups do
-			local x0, x1 = math.floor((i - 1) * (cw + GAP)), math.floor((i - 1) * (cw + GAP) + cw)
-			local c = Ui.new("TextButton", { Name = `Chip{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(4 + PAD + x0, 4 + PAD), Size = UDim2.fromOffset(x1 - x0, CHIP), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = s }, {
-				Ui.corner(14),
-				Ui.stroke(2.5, PURPLE),
-			})
-			local name = tr(g.name)
-			local nw = math.ceil(Ui.textWidth(name, size)) + 4
-			local left = (x1 - x0 - (30 + nw)) / 2
-			local pic = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(math.floor(left), 0), Size = UDim2.fromOffset(26, CHIP), ZIndex = 2, Parent = c })
-			Ui.glyph(pic, g.icon, 21, 3)
-			Ui.text({ Name = "Name", Text = name, TextSize = size, TextColor3 = Ui.INK, Position = UDim2.fromOffset(math.floor(left) + 30, 0), Size = UDim2.fromOffset(nw, CHIP), ZIndex = 2, Parent = c })
-			chips[g.id] = c
-			Ui.onTap(c :: any, function()
-				pcall(Sfx.click)
-				press(if chip == g.id then nil else g.id)
-			end)
-		end
-		Ui.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 4 + PAD + CHIP), Size = UDim2.new(1, 0, 1, -(4 + PAD + CHIP)), Parent = s })
-		clear.Visible = true
-		box.Size = UDim2.new(1, -40 - 42, 1, 0)
-		if o.onOpen then
-			o.onOpen()
-		end
-		draw()
+	-- The quick buttons, as wide as the rows under them.
+	local groups = shared("MapSearch").GROUPS
+	local cw = (across - GAP * (#groups - 1)) / #groups
+	local size = 20
+	for _, g in groups do
+		size = math.min(size, Ui.fitSize(tr(g.name), 20, cw - 24 - 30, 12))
+	end
+	for i, g in groups do
+		local x0, x1 = math.floor((i - 1) * (cw + GAP)), math.floor((i - 1) * (cw + GAP) + cw)
+		local c = Ui.new("TextButton", { Name = `Chip{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(EDGE + x0, 2 + H + GAP), Size = UDim2.fromOffset(x1 - x0, CHIP), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = body }, {
+			Ui.corner(14),
+			Ui.stroke(2.5, PURPLE),
+		})
+		local name = tr(g.name)
+		local nw = math.ceil(Ui.textWidth(name, size)) + 4
+		local left = (x1 - x0 - (30 + nw)) / 2
+		local pic = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(math.floor(left), 0), Size = UDim2.fromOffset(26, CHIP), ZIndex = 2, Parent = c })
+		Ui.glyph(pic, g.icon, 21, 3)
+		Ui.text({ Name = "Name", Text = name, TextSize = size, TextColor3 = Ui.INK, Position = UDim2.fromOffset(math.floor(left) + 30, 0), Size = UDim2.fromOffset(nw, CHIP), ZIndex = 2, Parent = c })
+		chips[g.id] = c
+		Ui.onTap(c :: any, function()
+			pcall(Sfx.click)
+			press(if chip == g.id then nil else g.id)
+		end)
 	end
 
-	box.Focused:Connect(function()
-		task.spawn(open)
-	end)
 	box:GetPropertyChangedSignal("Text"):Connect(function()
-		if not sheet then
-			return
-		end
+		clear.Visible = box.Text ~= ""
 		if string.find(box.Text, "%S") then
 			chip = nil
 			paint()
@@ -321,7 +332,7 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 		end)
 	end)
 	box.FocusLost:Connect(function(enter: boolean)
-		if not enter or not sheet then
+		if not enter then
 			return
 		end
 		-- (Enter goes to the best match for what's typed now, drawn yet or not.)
@@ -330,11 +341,10 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 			pick(top)
 		end
 	end)
-	return {
+	control = {
 		close = close,
 		-- (For the previews: types it in, or "#gas" presses that quick button.)
 		type = function(text: string)
-			open()
 			if string.sub(text, 1, 1) == "#" then
 				press(string.sub(text, 2))
 				return
@@ -342,8 +352,18 @@ function Find.new(o: { bar: Instance, order: number, width: number, over: GuiObj
 			box.Text = text
 			draw()
 		end,
-		frame = frame,
 	}
+	up = control
+	task.spawn(draw)
+	-- (With a keyboard, ready to type in.)
+	if UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+		task.defer(function()
+			pcall(function()
+				box:CaptureFocus()
+			end)
+		end)
+	end
+	return control
 end
 
 return Find

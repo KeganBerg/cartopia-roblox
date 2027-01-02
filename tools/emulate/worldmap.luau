@@ -277,7 +277,7 @@ if process.env.FIND then
 	dump("findbox")
 	local from = os.clock()
 	coroutine.wrap(function()
-		Warp._find.type(if process.env.FIND == "-" then "" else process.env.FIND)
+		Warp._search().type(if process.env.FIND == "-" then "" else process.env.FIND)
 	end)()
 	-- (Its list is made a slice at a time: move time on till it's drawn.)
 	for _ = 1, 400 do

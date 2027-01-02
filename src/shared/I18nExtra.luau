@@ -3,6 +3,7 @@
 -- are generated from the web game and don't hold them). client/Lang adds these to the web's.
 return {
 	es = {
+		["🔍 Search"] = "🔍 Buscar",
 		-- (The maps' search: client/Popups/MapFind.)
 		["Find any shop or place"] = "Busca una tienda o lugar",
 		["Looking..."] = "Buscando...",
@@ -495,6 +496,7 @@ return {
 		["🔗 Caught again! 💰2,500 💎10"] = "🔗 ¡Atrapado otra vez! 💰2,500 💎10",
 	},
 	pt = {
+		["🔍 Search"] = "🔍 Buscar",
 		-- (The maps' search: client/Popups/MapFind.)
 		["Find any shop or place"] = "Busque uma loja ou lugar",
 		["Looking..."] = "Procurando...",
@@ -990,6 +992,7 @@ return {
 	-- the names of buildings, which stay as written.
 	find = {
 		es = {
+			["Search"] = "Buscar",
 			["Watch the Meteors play"] = "Mira jugar a los Meteors",
 			["Gas"] = "Gasolina",
 			["Food"] = "Comida",
@@ -1084,6 +1087,7 @@ return {
 			["Skate round the village square"] = "Patina en la plaza del pueblo",
 		},
 		pt = {
+			["Search"] = "Buscar",
 			["Watch the Meteors play"] = "Veja os Meteors jogarem",
 			["Gas"] = "Gasolina",
 			["Food"] = "Comida",
