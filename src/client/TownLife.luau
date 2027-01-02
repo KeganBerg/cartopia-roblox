@@ -2199,6 +2199,22 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 				serverDetails[m.Name] = d
 			end
 			if d and eyeAt then
+				-- (Signalling for the next junction it turns at.)
+				d.signal = 0
+				local way = -a.s
+				for i = a.ci + 1, math.min(#a.legs, a.ci + 3) do
+					local leg = a.legs[i]
+					if leg.turn == 1 and leg.junction and not crashed then
+						-- (Ways: 0 +x, 1 -x, 2 +z, 3 -z; right of +x is +z.)
+						local right = ({ [0] = 2, 3, 1, 0 })[leg.inDir]
+						d.signal = if leg.outDir == right then 1 else -1
+						break
+					end
+					way += leg.c.len
+					if way * S > 22 then
+						break
+					end
+				end
 				CarDetail.place(d, shown, (at - eyeAt).Magnitude, dt)
 			else
 				m:PivotTo(shown)
@@ -2333,6 +2349,9 @@ end
 function TownLife.take(uid: string): Model?
 	local m = modelOf(uid)
 	taken[uid] = true
+	if m then
+		CarDetail.darkModel(m)
+	end
 	Crashes.drop(`town:{uid}`)
 	local a = traffic.agents:get(uid)
 	if a then

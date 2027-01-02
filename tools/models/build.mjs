@@ -33,6 +33,7 @@ import { cutDoors } from './doors.mjs'
 import { tuckWells } from './wells.mjs'
 import { freeBrakes } from './brakes.mjs'
 import { panes } from './panes.mjs'
+import { signals } from './signals.mjs'
 import { exhaustText, findExhausts } from './exhausts.mjs'
 import { kartScene } from './props/kartart.mjs'
 import { dressFar, dressStrip } from './props/venueart.mjs'
@@ -1389,7 +1390,11 @@ export function convert(data) {
   const glass = {}
   for (const [id, p] of Object.entries(data.panes ?? {}))
     glass[id] = Object.fromEntries(Object.entries(p).map(([end, list]) => [end, list.map((x, n) => (n === list.length - 1 ? x : x * SCALE))]))
-  return { models: out, panes: glass, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, exhausts, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
+  // Each car's turn signals (tools/models/signals.mjs), in studs.
+  const blinks = {}
+  for (const [id, s] of Object.entries(data.signals ?? {}))
+    blinks[id] = Object.fromEntries(Object.entries(s).map(([end, list]) => [end, list.map((x, n) => (n === 5 ? x : x * SCALE))]))
+  return { models: out, panes: glass, signals: blinks, scenery, races, looks, meshes, stats, ground, seasonHide, hatSpots, cabins, modDrops, modRedraws, wheels, brakes, exhausts, rims, panelDrops, trim, doors, stance, spins, townSizes: data.townSizes ?? {}, turbines: (data.turbines ?? []).map(([x, y, z, yaw, tint]) => [x * SCALE, y * SCALE, z * SCALE, yaw, tint]), city: (data.city ?? []).map(([x, y, z, w, h, d, yaw, c]) => [x * SCALE, y * SCALE, z * SCALE, w * SCALE, h * SCALE, d * SCALE, yaw, c]), textures: [...(data.textures ?? []), ...skinTextures(), ...propTextures()] }
 }
 
 // The game's own prop pictures (tools/models/props: the Catacombs' stacked bone ends), as textures
@@ -1582,6 +1587,8 @@ Catalog.LOOKS = {
   for (const [car, list] of Object.entries(result.brakes ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
   cat += '}\n\n-- Each car\'s windshield and rear window (tools/models/panes.mjs), for the rain that runs over them\n-- (client/RainGlass says what the numbers are), in studs from the car\'s middle on the ground.\nCatalog.PANES = {\n'
   for (const [car, p] of Object.entries(result.panes ?? {})) cat += `\t[${str(car)}] = { ${lists(p)} },\n`
+  cat += '}\n\n-- Each car\'s turn signals (tools/models/signals.mjs, client/CarSignals): the lit patch on its tail lamp and\n-- its headlight on the +x side: middle x y z, width, height, 1 if it\'s round. In studs from the car\'s\n-- middle on the ground.\nCatalog.SIGNALS = {\n'
+  for (const [car, p] of Object.entries(result.signals ?? {})) cat += `\t[${str(car)}] = { ${lists(p)} },\n`
   cat += exhaustBlock(result.exhausts)
   cat += '}\n\n-- Each car\'s stock rims (custom paint colours them).\nCatalog.RIMS = {\n'
   for (const [car, list] of Object.entries(result.rims ?? {})) cat += `\t[${str(car)}] = { ${list.map(num).join(', ')} },\n`
@@ -1773,6 +1780,7 @@ export function loadModels(file) {
   tuckWells(data)
   freeBrakes(data)
   data.panes = panes(data)
+  data.signals = signals(data)
   findExhausts(data)
   addKartCircuits(data)
   addStrips(data)

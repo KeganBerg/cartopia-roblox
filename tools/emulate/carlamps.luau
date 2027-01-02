@@ -57,8 +57,12 @@ for _, m in { drives, parked } do
 		end
 	end
 end
+local kept = {} -- (a tail lamp changes colour when it's lit)
+for _, m in { drives, parked } do
+	kept[m] = { lampsOf(m) }
+end
 local function lit(m)
-	local heads, tails = lampsOf(m)
+	local heads, tails = table.unpack(kept[m])
 	return heads[1].Material.Name == "Neon" and tails[1].Material.Name == "Neon"
 end
 local function drive(by)
@@ -84,6 +88,70 @@ drive(5)
 CarLamps.step(1, 41)
 CarLamps.step(0, 42)
 check(not lit(drives) and lampsOf(drives)[1].Material.Name == "SmoothPlastic", "plain again in the morning")
+
+-- Brake lights (client/CarSignals): brighter than the lamps are at night, and theirs again after.
+local CarSignals = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.CarSignals)
+local tail, head = kept[drives][2][1], kept[drives][1][1]
+local function hex(p)
+	return p.Color:ToHex():lower()
+end
+CarSignals.brake(drives, true)
+check(tail.Material.Name == "Neon" and hex(tail) ~= "ff1744" and head.Material.Name ~= "Neon", "brake lights by day, headlights off")
+local bright = hex(tail)
+CarSignals.brake(drives, false)
+check(tail.Material.Name ~= "Neon" and hex(tail) == "ff1744", "off again, its own red")
+drive(5)
+CarLamps.step(1, 43)
+local deep = hex(tail)
+CarSignals.brake(drives, true)
+check(deep ~= bright and hex(tail) == bright, "at night they brighten")
+CarSignals.brake(drives, false)
+check(hex(tail) == deep and tail.Material.Name == "Neon", "and dim again")
+local f = { on = false, still = 0, t = 0 }
+check(not CarSignals.feel(f, 30, 0, 0.1) and CarSignals.feel(f, 30, -20, 0.1) and CarSignals.feel(f, 20, -5, 0.1) and CarSignals.feel(f, 0, 0, 0.1), "on while slowing and while held at a light")
+f = { on = false, still = 0, t = 0 }
+check(not CarSignals.feel(f, 30, -12, 0.05) and not CarSignals.feel(f, 30, -2, 0.05) and not CarSignals.feel(f, 30, -12, 0.05) and CarSignals.feel(f, 30, -12, 0.05) and CarSignals.feel(f, 30, -2, 0.05), "a touch of the brakes doesn't flash them, and they don't flicker")
+f = { on = true, still = 0, t = 0 }
+check(not CarSignals.feel(f, 5, 10, 0.1) and not CarSignals.feel(f, 0, 0, 30), "off pulling away, and once parked")
+
+-- Turn signals: on the car's own lamps, the right side, for every car there's a spot for.
+local off, count = {}, 0
+for id in Catalog.SIGNALS do
+	local m = Builder.build(id)
+	m.Parent = game.Workspace
+	m:SetAttribute("Model", id)
+	local lo, hi, wide = math.huge, -math.huge, 0
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			lo, hi = math.min(lo, p.CFrame.Position.Z - p.Size.Z / 2), math.max(hi, p.CFrame.Position.Z + p.Size.Z / 2)
+			wide = math.max(wide, math.abs(p.CFrame.Position.X) + p.Size.X / 2)
+		end
+	end
+	local b = CarSignals.blink()
+	CarSignals.turn(b, m, 1, true, 0)
+	local seen = 0
+	for _, p in m:GetDescendants() do
+		if p.Name == "TurnSignal" then
+			seen += 1
+			local q = p.CFrame.Position
+			if q.X >= 0 or math.abs(q.X) > wide or p.Transparency ~= 0 or math.min(math.abs(q.Z - lo), math.abs(q.Z - hi)) > 1.2 then
+				table.insert(off, `{id} {q}`)
+			end
+		end
+	end
+	count += 1
+	if seen ~= 2 then
+		table.insert(off, `{id} has {seen}`)
+	end
+	CarSignals.turn(b, m, 1, true, CarSignals.BLINK * 1.5)
+	for _, p in m:GetDescendants() do
+		if p.Name == "TurnSignal" and p.Transparency ~= 1 then
+			table.insert(off, `{id} doesn't blink`)
+		end
+	end
+	m:Destroy()
+end
+check(count > 0 and #off == 0, `{count} cars signal at their own lamps {table.concat(off, "; ")}`)
 if bad > 0 then
 	process.exit(1)
 end
