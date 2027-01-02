@@ -346,6 +346,8 @@ require(script.SkinMotion).start()
 step("SkinMotion")
 -- Players on foot lean into turns, sprint and land with weight (AvatarMotion).
 require(script.AvatarMotion).start()
+-- What they pick up comes up in their hand for a moment (Held).
+require(script.Held).start()
 step("AvatarMotion")
 -- Tap-to-explain bubbles and Settings' FPS counter, over every screen.
 require(script.TapTip).start()

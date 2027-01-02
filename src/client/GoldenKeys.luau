@@ -14,6 +14,7 @@ local Keys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gold
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
+local Held = require(script.Parent.Held) :: any
 
 local GoldenKeys = {}
 
@@ -114,7 +115,8 @@ local function toast(text: string, big: boolean?)
 	end)
 end
 
--- A found key flies up, grows and fades, with a burst of sparkles.
+-- A found key comes up in your hand for a moment (client/Held), with a burst of sparkles; or, if you're driving,
+-- flies up and fades.
 local function collect(id: string)
 	local entry = models[id]
 	models[id] = nil
@@ -127,6 +129,9 @@ local function collect(id: string)
 	if sparkle then
 		sparkle.Speed = NumberRange.new(8, 16)
 		sparkle:Emit(40)
+	end
+	if Held.take(m) then
+		return
 	end
 	local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	for _, p in m:GetChildren() do
@@ -194,6 +199,7 @@ end
 
 -- For the preview (tools/emulate/keys.luau): draw the keys for the attribute as it is now.
 GoldenKeys._sync = sync
+GoldenKeys._build = build
 
 function GoldenKeys.start()
 	player:GetAttributeChangedSignal("GoldenKeys"):Connect(function()

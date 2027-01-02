@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion) :: any
 local Juice = require(script.Parent.Juice)
+local Held = require(script.Parent.Held) :: any
 
 local Finds = {}
 
@@ -174,7 +175,8 @@ function Finds.new(def: Def): any
 
 	-- ---- In the world -------------------------------------------------------------------------------
 
-	-- A found one flies up, grows and fades, with a burst of sparkles.
+	-- A found one comes up in your hand for a moment (client/Held), with a burst of sparkles; or, if you're
+	-- driving, flies up and fades.
 	local function collect(id: string)
 		local entry = models[id]
 		models[id] = nil
@@ -187,6 +189,9 @@ function Finds.new(def: Def): any
 		if sparkle then
 			sparkle.Speed = NumberRange.new(6, 12)
 			sparkle:Emit(30)
+		end
+		if Held.take(m) then
+			return
 		end
 		local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		for _, p in m:GetChildren() do

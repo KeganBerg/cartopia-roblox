@@ -34,6 +34,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local Held = require(script.Parent.Held) :: any
 local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 
 local IceCave = {}
@@ -311,6 +312,9 @@ function IceCave.start()
 			end
 		end
 
+		-- Crystals they've just asked for.
+		local asked: { [string]: boolean } = {}
+
 		-- Shows each tagged piece as the puzzle stands, and each prompt only when it can be used.
 		local function refresh()
 			if not built or not folder then
@@ -326,6 +330,23 @@ function IceCave.start()
 			show("shard", open)
 			for _, id in Cave.IDS do
 				local lit = open or Cave.isLit(s, id)
+				-- (Just taken: a copy of it comes up in your hand.)
+				if asked[id] and s.have[id] then
+					local copy = Instance.new("Model")
+					for _, part in tagged[`crystal:{id}`] or {} do
+						if part.Parent then
+							part:Clone().Parent = copy
+						end
+					end
+					copy.WorldPivot = CFrame.new(Cave.CRYSTALS[id].x, Cave.CRYSTALS[id].y + 2.5, Cave.CRYSTALS[id].z)
+					copy.Parent = folder
+					if not Held.take(copy) then
+						copy:Destroy()
+					end
+				end
+				if s.have[id] then
+					asked[id] = nil
+				end
 				show(`crystal:{id}`, not s.have[id] and not open)
 				show(`lit:{id}`, lit)
 				show(`dark:{id}`, not lit)
@@ -485,6 +506,7 @@ function IceCave.start()
 				local take = prompt(cs, "Take crystal", `{col.name} Frost Crystal`, 10)
 				take.Triggered:Connect(function()
 					if event then
+						asked[id] = true
 						event:FireServer("take", id)
 					end
 				end)
