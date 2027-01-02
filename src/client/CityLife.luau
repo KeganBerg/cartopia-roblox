@@ -35,6 +35,7 @@ local Crashes = require(script.Parent:WaitForChild("Crashes")) :: any
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
+local CarDoor = require(script.Parent:WaitForChild("CarDoor")) :: any
 local Wanted = require(script.Parent:WaitForChild("Wanted"))
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Away = require(script.Parent.Away)
@@ -104,6 +105,7 @@ type Walker = {
 	goal: Vector3?,
 	led: boolean,
 	from: { CFrame }?,
+	up: number?, -- how far up into the ambulance (0 to 1), then over onto its stretcher (to 2)
 	temp: boolean?, -- a motorcyclist thrown off their bike (client/WorldLife): gone for good after
 }
 
@@ -914,7 +916,10 @@ local function fadeFig(fig: any, t: number)
 end
 
 -- The paramedic: one figure, in green with a cap, out of the ambulance's back doors.
-type Medic = { fig: any, state: "off" | "out" | "kneel" | "help" | "back", at: Vector3, heading: number, stride: number, timer: number, fade: number, patient: Walker?, call: Emergency.Call? }
+type Medic = { fig: any, state: "off" | "open" | "down" | "out" | "kneel" | "help" | "back" | "up" | "shut", at: Vector3, heading: number, stride: number, timer: number, fade: number, patient: Walker?, call: Emergency.Call?,
+	door: any, up: number, -- (its back doors, client/CarDoor; how high up they stand, on its floor)
+	beside: number, -- which side of its step they wait (0 till they know)
+	aboard: boolean } -- (the patient's in: whoever they're drawn as now, out on the streets again, is nobody's patient)
 local medic: Medic? = nil
 
 local function makeMedic(): Medic
@@ -943,7 +948,7 @@ local function makeMedic(): Medic
 			x.CanQuery = false
 		end
 	end
-	return { fig = fig, state = "off", at = Vector3.zero, heading = 0, stride = 0, timer = 0, fade = 1, patient = nil, call = nil }
+	return { fig = fig, state = "off", at = Vector3.zero, heading = 0, stride = 0, timer = 0, fade = 1, patient = nil, call = nil, door = nil, up = 0, beside = 0, aboard = false }
 end
 
 -- Knocks walker w flying: the car's at `car` moving at `vel`.
@@ -993,6 +998,7 @@ local function backToStreets(w: Walker)
 	w.goal = nil
 	w.from = nil
 	w.led = false
+	w.up = nil
 	setFade(w, 0)
 end
 
@@ -1008,6 +1014,87 @@ local function getUp(w: Walker, face: number)
 	w.state = "rise"
 	w.timer = 0
 end
+
+-- The ambulance's back doors: its floor's height over the road, and how far in from its tail they stand on it.
+local FLOOR, INSIDE = 2.55, 3.4
+local DOORS_FAR = 120
+local STEP_DOWN, STEP_UP = 0.7, 0.8 -- seconds
+
+-- A spot on its floor, `deep` studs in from its tail (or behind it).
+local function aboard(call: Emergency.Call, deep: number): Vector3
+	local rear, car = call.rear :: Vector3, call.car :: Model
+	local nose = car:GetPivot().ZVector
+	return rear + Vector3.new(nose.X, 0, nose.Z).Unit * (2.5 + deep)
+end
+
+-- The way on foot from `from` to `goal` without going through the ambulance or its open doors: where to head
+-- for now, the goal itself or a corner of it on the way.
+local ROUND, BEHIND = 3.2, 2.35 -- (how far out from its middle it takes up, and its open doors behind its tail)
+local function round(call: Emergency.Call, from: Vector3, goal: Vector3): Vector3
+	local car = call.car
+	if not car or not call.rear then
+		return goal
+	end
+	local pose = (car :: Model):GetPivot()
+	local tail = pose:PointToObjectSpace(call.rear).Z + 2.5
+	local a, b = pose:PointToObjectSpace(from), pose:PointToObjectSpace(goal)
+	local side = if math.abs(a.X) > math.abs(b.X) then math.sign(a.X) else math.sign(b.X)
+	side = if side == 0 then 1 else side
+	local function clear(to: Vector3): boolean
+		for i = 0, 16 do
+			local q = a:Lerp(to, i / 16)
+			if math.abs(q.X) < ROUND and q.Z > tail - BEHIND and q.Z < 1 - tail then
+				return false
+			end
+		end
+		return true
+	end
+	for _, to in { b, Vector3.new(side * (ROUND + 1), 0, tail - BEHIND - 0.3), Vector3.new(side * (ROUND + 1), 0, 2 - tail) } do
+		if clear(to) then
+			local at = if to == b then goal else pose:PointToWorldSpace(to)
+			return Vector3.new(at.X, goal.Y, at.Z)
+		end
+	end
+	return goal
+end
+
+-- Getting up onto its floor or down off it, `u` of the way up: where, and how high (over its tail's edge, the
+-- feet first).
+local function climb(call: Emergency.Call, u: number, deep: number?): (Vector3, number)
+	local e = u * u * (3 - 2 * u)
+	local h = math.clamp((u - 0.1) / 0.45, 0, 1)
+	return (call.rear :: Vector3):Lerp(aboard(call, deep or INSIDE), e), FLOOR * h * h * (3 - 2 * h)
+end
+
+-- Ducked under its roof, `s` of the way (0 upright): knees bent, over from the waist, feet where they were.
+local STOOP_KNEE, STOOP_LEAN = 0.74, 0.66
+local STOOP_SKIRT = 0.95 -- (whose knees bend less: further over instead)
+local function stooped(fig: any, pose: Pose, s: number): Pose
+	if s <= 0 then
+		return pose
+	end
+	local p: any = table.clone(pose)
+	local a = STOOP_KNEE * s
+	p.legs = { { pose.legs[1][1] - a, pose.legs[1][2] + a * 2, pose.legs[1][3] }, { pose.legs[2][1] - a, pose.legs[2][2] + a * 2, pose.legs[2][3] } }
+	if p.exact then
+		p.hip = pose.hip - ((fig.thigh :: number) + (fig.shin :: number)) * (1 - math.cos(a))
+	else
+		p.hip = pose.hip - TownLife.LEG * (1 - math.cos(a))
+	end
+	local lean = (if fig.skirt then STOOP_SKIRT else STOOP_LEAN) * s
+	p.lean = pose.lean + lean
+	p.nod = pose.nod - lean * 0.5
+	return p
+end
+
+-- Once in, the patient sits on the edge of the stretcher: how far in, how far to its side, and how high.
+local SEAT_IN, SEAT_SIDE, SEAT_HIGH = 4.4, 1.6, 1.25
+local HUNCH = 0.72
+local SIT = 0.55 -- seconds
+-- The paramedic stands nearer the doors than that.
+local BY_DOORS = 2
+-- (Before they're open, further in, bent towards them.)
+local WAITING = 4.6
 
 -- One frame of someone knocked over (and of the paramedic coming for them).
 local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: { BasePart }, cfs: { CFrame })
@@ -1030,8 +1117,19 @@ local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: 
 				m.state = "out"
 				m.at = call.rear :: Vector3
 				m.fade = 1
+				m.up = 0
+				-- (Near enough to see them, its back doors open and out they step.)
+				local cam, car = workspace.CurrentCamera, call.car
+				local far = if cam and car then (m.at - cam.CFrame.Position).Magnitude else math.huge
+				m.door = if car and far < DOORS_FAR then CarDoor.other(car, "svc:ambulance", math.clamp(1 - far / 90, 0, 1) * 0.6) else nil
+				if m.door then
+					m.state, m.fade, m.up = "open", 0, FLOOR
+					m.at = aboard(call, WAITING)
+				end
 				m.patient = w
 				m.call = call
+				m.aboard = false
+				m.beside = 0
 				m.timer = 0
 			end
 			return
@@ -1073,20 +1171,54 @@ local function sceneStep(w: Walker, dt: number, now: number, rng: Random, list: 
 	if w.state == "off" then
 		local goal = w.goal :: Vector3
 		local p = base.Position
-		local flat = Vector3.new(goal.X - p.X, 0, goal.Z - p.Z)
-		local dist = flat.Magnitude
-		local move = math.min(dist, 5 * dt)
-		local at = if dist > 1e-3 then p + flat.Unit * move else p
+		local dist = Vector3.new(goal.X - p.X, 0, goal.Z - p.Z).Magnitude
+		local nextTo = if medic and medic.patient == w and medic.call and not w.up then round(medic.call, p, goal) else goal
+		local flat = Vector3.new(nextTo.X - p.X, 0, nextTo.Z - p.Z)
+		local move = math.min(flat.Magnitude, 5 * dt)
+		local at = if flat.Magnitude > 1e-3 then p + flat.Unit * move else p
 		local face = if dist > 0.3 then math.atan2(flat.X, flat.Z) else 0
 		at = Vector3.new(at.X, groundAt(at.X, at.Z, p.Y), at.Z)
 		base = if dist > 0.3 then CFrame.new(at) * CFrame.Angles(0, face, 0) else CFrame.new(at) * base.Rotation
 		w.base = base
 		w.stride += PeopleMotion.steps(w.fig, "walk", move)
 		w.bones = TownLife.pose(w.fig, base, standPose(w.fig, w.stride, dist > 0.3), nil, list, cfs)
+		-- Up into the ambulance by its open doors.
+		local m = medic
+		local call = if m and m.patient == w and m.door and CarDoor.isUp(m.door) then m.call else nil
+		if call and (w.up or dist <= 0.3) then
+			-- (Past 1, over onto the stretcher: there they sit till the doors are shut.)
+			local up = math.min(2, (w.up or 0) + dt / (if (w.up or 0) < 1 then STEP_UP else SIT))
+			w.up = up
+			local spot, high = climb(call, math.min(1, up))
+			local way = aboard(call, INSIDE) - (call.rear :: Vector3)
+			local face = math.atan2(way.X, way.Z)
+			local pose: Pose
+			if up <= 1 then
+				w.goal = Vector3.new(spot.X, p.Y, spot.Z)
+				w.stride += PeopleMotion.steps(w.fig, "walk", dt * 6)
+				pose = stooped(w.fig, standPose(w.fig, w.stride, true), high / FLOOR)
+			else
+				local u = up - 1
+				u = u * u * (3 - 2 * u)
+				local across = (call.car :: Model):GetPivot().XVector
+				local seat = aboard(call, SEAT_IN) - Vector3.new(across.X, 0, across.Z).Unit * SEAT_SIDE
+				spot = spot:Lerp(seat, u)
+				local turn = (math.atan2(across.X, across.Z) - face + math.pi) % (2 * math.pi) - math.pi
+				face += turn * u
+				pose = stooped(w.fig, PeopleMotion.pose(w.fig, "sit", os.clock(), nil, SEAT_HIGH / (w.fig.k :: number)), 1 - u * 0.999)
+				-- (Hunched over: they've been knocked down, and its roof's low.)
+				pose.lean += HUNCH * math.min(1, u * 2)
+				pose.nod -= HUNCH * 0.3 * math.min(1, u * 2)
+			end
+			w.base = CFrame.new(spot.X, groundAt(spot.X, spot.Z, call.pos.Y) + high, spot.Z) * CFrame.Angles(0, face, 0)
+			w.bones = TownLife.pose(w.fig, w.base :: CFrame, pose, nil, list, cfs)
+			setFade(w, 0)
+			return
+		end
 		-- Fading out over the last steps (into the ambulance, or off out of the scene).
-		local fade = math.clamp(1 - (dist - 0.3) / 3, 0, 1)
+		local fade = if call then 0 else math.clamp(1 - (dist - 0.3) / 3, 0, 1)
 		setFade(w, fade)
-		if dist <= 0.3 or w.timer > 12 then
+		if dist <= 0.3 or w.timer > (if w.led then 25 else 12) then
 			backToStreets(w)
 		end
 	end
@@ -1105,10 +1237,14 @@ local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
 		m.state = "off"
 		m.patient = nil
 		m.call = nil
+		if m.door then
+			CarDoor.shutOther(m.door, 0)
+			m.door = nil
+		end
 		TownLife.hideFigure(m.fig, list, cfs)
 	end
-	local aboard = m.state == "back" and w.state == "gone"
-	if call.state == "done" or not (aboard or w.state == "down" or w.state == "rise" or w.state == "stand" or w.state == "off") then
+	m.aboard = m.aboard or (m.state == "back" and (w.state == "gone" or (w.up or 0) >= 1))
+	if call.state == "done" or not (m.aboard or w.state == "down" or w.state == "rise" or w.state == "stand" or w.state == "off") then
 		-- (Called off: the patient gets up on their own.)
 		if w.state == "down" and w.rag then
 			w.call = nil
@@ -1119,7 +1255,8 @@ local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
 		return
 	end
 	local function walkTo(goal: Vector3): number
-		local flat = Vector3.new(goal.X - m.at.X, 0, goal.Z - m.at.Z)
+		local to = round(call, m.at, goal)
+		local flat = Vector3.new(to.X - m.at.X, 0, to.Z - m.at.Z)
 		local dist = flat.Magnitude
 		local move = math.min(dist, MEDIC_SPEED * dt)
 		if dist > 1e-3 then
@@ -1127,12 +1264,52 @@ local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
 			m.heading = math.atan2(-flat.X, -flat.Z)
 		end
 		m.stride += PeopleMotion.steps(m.fig, "walk", move)
-		return dist - move
+		return Vector3.new(goal.X - m.at.X, 0, goal.Z - m.at.Z).Magnitude
 	end
-	local where = if w.rag then Ragdoll.where(w.rag).Position elseif w.base then (w.base :: CFrame).Position else m.at
+	local where = if m.aboard then m.at elseif w.rag then Ragdoll.where(w.rag).Position elseif w.base then (w.base :: CFrame).Position else m.at
 	local y = groundAt(m.at.X, m.at.Z, call.pos.Y)
 	local pose: Pose = standPose(m.fig, 0, false)
-	if m.state == "out" then
+	local doors = m.door ~= nil and CarDoor.isUp(m.door)
+	if m.state == "open" then
+		-- Stood in the back of it as its doors swing open, then down off its floor.
+		local way = (call.rear :: Vector3) - m.at
+		m.heading = math.atan2(-way.X, -way.Z)
+		if not doors or m.door.swing.at > 0.7 or m.timer > 1.6 then
+			m.state, m.timer = "down", 0
+		end
+	elseif m.state == "down" then
+		local u = math.min(1, m.timer / STEP_DOWN)
+		m.at, m.up = climb(call, 1 - u, WAITING)
+		m.stride += PeopleMotion.steps(m.fig, "walk", dt * 6)
+		pose = standPose(m.fig, m.stride, true)
+		if u >= 1 then
+			m.state, m.timer, m.up = "out", 0, 0
+		end
+	elseif m.state == "up" then
+		local u = math.min(1, m.timer / STEP_UP)
+		local way = aboard(call, INSIDE) - (call.rear :: Vector3)
+		m.heading = math.atan2(-way.X, -way.Z)
+		m.at, m.up = climb(call, u, BY_DOORS)
+		m.stride += PeopleMotion.steps(m.fig, "walk", dt * 6)
+		pose = standPose(m.fig, m.stride, u < 1)
+		if u >= 1 then
+			m.state, m.timer = "shut", 0
+			if doors then
+				CarDoor.shutOther(m.door, 0)
+			end
+		end
+	elseif m.state == "shut" then
+		-- (Off it goes once they're shut.)
+		if not doors or m.timer > 1.5 then
+			m.door = nil
+			if w.up and w.state == "off" then
+				backToStreets(w)
+			end
+			Emergency.finish(call, workspace:GetServerTimeNow())
+			hide()
+			return
+		end
+	elseif m.state == "out" then
 		-- Out of the back doors (fading in) to the person's side.
 		m.fade = math.max(0, m.fade - dt * 2.5)
 		local side = Vector3.new(m.at.X - where.X, 0, m.at.Z - where.Z)
@@ -1165,18 +1342,39 @@ local function medicStep(dt: number, list: { BasePart }, cfs: { CFrame })
 			w.timer = 0
 		end
 	elseif m.state == "back" then
-		local left = walkTo(call.rear :: Vector3)
+		local goal = call.rear :: Vector3
+		if doors and not m.aboard then
+			-- (Beside the step while the patient goes up, out of their way: on the side they don't come from.)
+			local way = (aboard(call, INSIDE) - goal).Unit
+			local out = Vector3.new(way.Z, 0, -way.X)
+			if m.beside == 0 then
+				m.beside = if out:Dot(where - goal) > 0 then -1 else 1
+			end
+			goal += out * m.beside * 2.6 - way * 0.8
+		end
+		local left = walkTo(goal)
 		pose = standPose(m.fig, m.stride, left > 0.05)
-		m.fade = math.clamp(1 - (left - 0.3) / 3, 0, 1)
-		if left <= 0.05 and w.state == "gone" then
+		if left <= 0.05 and not m.aboard then
+			m.heading = math.atan2(-(where.X - m.at.X), -(where.Z - m.at.Z)) -- (watching them)
+		end
+		if doors then
+			-- (The patient up first, then them.)
+			if left <= 0.05 and m.aboard then
+				m.state, m.timer = "up", 0
+			end
+		else
+			m.fade = math.clamp(1 - (left - 0.3) / 3, 0, 1)
+		end
+		if not doors and left <= 0.05 and m.aboard then
 			-- Both aboard: off the ambulance goes.
 			Emergency.finish(call, workspace:GetServerTimeNow())
 			hide()
 			return
 		end
 	end
+	pose = stooped(m.fig, pose, m.up / FLOOR)
 	fadeFig(m.fig, m.fade)
-	local base = CFrame.new(m.at.X, y, m.at.Z) * CFrame.Angles(0, m.heading + math.pi, 0)
+	local base = CFrame.new(m.at.X, y + m.up, m.at.Z) * CFrame.Angles(0, m.heading + math.pi, 0)
 	TownLife.pose(m.fig, base, pose, nil, list, cfs)
 end
 
@@ -1393,5 +1591,8 @@ CityLife._onRoad = onRoad
 CityLife.ZEBRA = ZEBRA
 CityLife.WAIT = WAIT
 CityLife._walkers = walkers
+CityLife._medic = function()
+	return medic
+end
 
 return CityLife

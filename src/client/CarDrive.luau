@@ -29,6 +29,7 @@ local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) ::
 local SpeedFeel = require(ReplicatedStorage.Shared:WaitForChild("SpeedFeel"))
 local CarSignals = require(script.Parent:WaitForChild("CarSignals"))
 local Suspension = require(ReplicatedStorage.Shared:WaitForChild("Suspension"))
+local Climb = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Climb"))
 local DriverPose = require(ReplicatedStorage.Shared:WaitForChild("DriverPose"))
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
@@ -152,7 +153,7 @@ end
 -- The driver at the wheel (server/Driver seats them; shared/DriverPose): what they're moved from as they
 -- drive, the car's middle from the root, and each of their drawn parts: the body part it is or hangs
 -- from, and where it hangs.
-type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, parts: { [number]: { on: string, off: CFrame? } } }
+type Seated = { rig: DriverPose.Rig, cab: DriverPose.Cabin, scale: number, lean: number, from: CFrame, model: Model, tall: number, parts: { [number]: { on: string, off: CFrame? } } }
 
 -- The leaning body: a local copy of the car moved each frame, the real one hidden.
 type Body = { car: Model, copy: Model, parts: { BasePart }, rel: { CFrame }, hidden: { Instance }, switched: { Instance }, pivot: Vector3, added: RBXScriptConnection, wheels: Wheels.Rig?, sway: Suspension.State, seat: { [number]: boolean }?, driver: Seated? }
@@ -184,6 +185,8 @@ local groundRay = RaycastParams.new()
 -- Getting in: how far into the seat the driver is (0 to 1; nil once sat, or with no door to come in by).
 local sitting: number? = nil
 local SIT = 0.36 -- seconds
+local climbing: Climb.Side? = nil -- they get in and out over its side (shared/Climb)
+local leavingFor: number? = nil -- since when they've been climbing out (seconds)
 groundRay.FilterType = Enum.RaycastFilterType.Exclude
 groundRay.RespectCanCollide = true
 -- Stunts (hooks set): carried round the loop, or flying off a ramp. The camera then follows the
@@ -261,11 +264,18 @@ local function keepHidden()
 	end
 end
 
+-- Getting out of `going`: it's put away unseen whatever gets here first, the server's word, their move or the car's.
+-- (It was seen for a moment round the player standing beside it: Studio, 2027-01-02.)
+local going: Model? = nil
+local lastHere: CFrame? = nil
+local cars: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function dropBody()
 	if not body then
 		return
 	end
-	for _, d in body.hidden do
+	local stays = body.car ~= going and body.car.Parent == player.Character
+	for _, d in if stays then body.hidden else {} do
 		(d :: any).LocalTransparencyModifier = 0
 	end
 	for _, d in body.switched do
@@ -317,6 +327,24 @@ function CarDrive.over(gone: () -> (), model: Model?): () -> ()
 	return go
 end
 
+-- Their screen's asked the server to let them out.
+function CarDrive.going()
+	local character = player.Character
+	local real = character and character:FindFirstChild("Car")
+	going = if real and real:IsA("Model") then real else nil
+end
+
+-- Whether `car` is, or was, the one welded round this player.
+function CarDrive.mine(car: Instance): boolean
+	return cars[car] == true
+end
+
+-- The one they've just got in is still to be drawn (what stood there is what's to be seen), or they're still
+-- on their way into its seat.
+function CarDrive.waiting(): boolean
+	return sitting ~= nil or (body == nil and (over ~= nil or coming ~= nil))
+end
+
 -- (It isn't got in after all.)
 function CarDrive.stay()
 	over = nil
@@ -360,7 +388,7 @@ local function seated(copy: Model, car: Model, copies: { BasePart }, rel: { CFra
 	end
 	-- (Where the car stands is worked out from the root: its own pivot stays where it was made as it's
 	-- driven off, and they'd be drawn up through the roof.)
-	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, parts = parts }
+	return { rig = DriverPose.measure(driver), cab = cab, scale = car:GetScale(), lean = lean, from = CFrame.new(pivot) * FLIP, model = driver, tall = Climb.tall(driver, player.Character), parts = parts }
 end
 
 -- The ground under each wheel (below), and a car's springs come to rest on it before it's first seen: they start out
@@ -406,7 +434,12 @@ end
 
 -- Got in by the door: the driver comes in through it once they're here, and it's shut after them.
 local function takeSeat(made: Body)
-	if not CarDoor.isOpen() then
+	-- (Or over its side, a car without one: only just got in where it stood, not called for or won.)
+	local climb = Climb.of(made.car:GetAttribute("Model"))
+	if climb and not CarDoor.isOpen() and CarDoor.has(made.car:GetAttribute("Model")) then
+		climb = nil -- (A glass dome that isn't open: not through the glass.)
+	end
+	if not CarDoor.isOpen() and not (climb and over) then
 		return
 	end
 	local driver = made.copy:FindFirstChild("Driver")
@@ -425,7 +458,8 @@ local function takeSeat(made: Body)
 	made.seat = seat
 	if sitting == nil and not sat then
 		sitting, sat = 0, true
-		CarDoor.shut(SIT * 0.8)
+		climbing = if made.driver then climb else nil
+		CarDoor.shut(if climbing then Climb.IN * 0.95 else SIT * 0.8)
 	end
 end
 
@@ -452,7 +486,8 @@ local function install(made: Body)
 	if first and root and not carried then
 		settle(made.sway, root.CFrame * CFrame.new(made.pivot), if over and instead and instead.Parent then instead:GetPivot() else nil)
 	end
-	if not boarded and math.abs(state.speed) < 3 then
+	-- (Climbing in, it's when they drop into the seat: below.)
+	if not boarded and math.abs(state.speed) < 3 and not (sitting and climbing) then
 		boarded = true
 		Suspension.board(made.sway)
 	end
@@ -619,6 +654,8 @@ local function begin()
 		return
 	end
 	active = true
+	going, lastHere = nil, nil
+	cars[car] = true
 	humanoid.AutoRotate = false
 	yaw = headingOf(root.CFrame)
 	state = CarFeel.new()
@@ -634,6 +671,7 @@ local function begin()
 	feelCam = SpeedFeel.new()
 	fov = workspace.CurrentCamera.FieldOfView
 	sat, sitting, boarded, begun = false, nil, false, os.clock()
+	climbing, leavingFor = nil, nil
 	pcall(makeBody, root, humanoid, car)
 	local character = player.Character
 	if character then
@@ -642,6 +680,28 @@ local function begin()
 end
 
 -- The car as it's drawn for its driver, if it is (client/GetIn opens its door before getting out).
+-- Has them climb out over its side, if that's how one gets out of this car: how long that takes (0: it has a door).
+function CarDrive.climbOut(): number
+	local climb = body and body.driver and Climb.of(body.car:GetAttribute("Model"))
+	if not climb or (CarDoor.has((body :: Body).car:GetAttribute("Model")) and not CarDoor.isOpen()) then
+		return 0
+	end
+	climbing, sitting, leavingFor = climb, nil, 0
+	return Climb.OUT
+end
+
+-- (They stay in it after all.)
+function CarDrive.stayIn()
+	climbing, leavingFor = nil, nil
+	local real = going
+	going = nil
+	for _, d in if real and real.Parent and not body then real:GetDescendants() else {} do
+		if seen(d) then
+			(d :: any).LocalTransparencyModifier = 0
+		end
+	end
+end
+
 function CarDrive.drawn(): Model?
 	return if body then body.copy else nil
 end
@@ -878,6 +938,13 @@ end
 
 -- Each frame before drawing: the leaning body and the chase camera.
 local function renderStep(dt: number)
+	if going and not body then
+		if going.Parent then
+			CarDrive.show(going, false)
+		else
+			going = nil
+		end
+	end
 	if not active then
 		return
 	end
@@ -892,6 +959,11 @@ local function renderStep(dt: number)
 	if carried and CarDrive.hooks and CarDrive.hooks.at then
 		here = CarDrive.hooks.at(root) or here
 	end
+	-- (Stood beside it by the server before word that they're out of it is here: it stays where it is.)
+	if going and lastHere and (here.Position - lastHere.Position).Magnitude > math.max(3, (math.abs(state.speed) + 30) * dt * 1.5) then
+		here = lastHere
+	end
+	lastHere = here
 	if titleMount then
 		titleMount.CFrame = here
 	end
@@ -939,20 +1011,38 @@ local function renderStep(dt: number)
 		-- Their hands go round with the wheel, they look into the corner, and the car throws them about.
 		local driver = body.driver
 		if driver then
-			local pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
+			local pose
+			local growth = 1
+			if leavingFor and climbing then
+				leavingFor += dt
+				local u = 1 - leavingFor / Climb.OUT
+				growth = Climb.growth(u, driver.tall)
+				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, u, Climb.OFF, driver.tall)
+			elseif sitting and climbing then
+				growth = Climb.growth(sitting, driver.tall)
+				pose = Climb.pose(driver.rig, driver.cab, driver.scale, driver.lean, climbing, sitting, nil, driver.tall)
+				if not boarded and sitting > 0.85 then
+					boarded = true
+					Suspension.board(sway)
+				end
+			else
+				pose = DriverPose.pose(driver.rig, driver.cab, driver.scale, driver.lean, DriverPose.move(state.steer, side, eased(dt)))
+			end
+			Climb.size(driver.model, growth)
 			local seat = base * driver.from
 			for i, d in driver.parts do
 				local on = pose[d.on]
-				cfs[i] = if d.off then seat * on * d.off else seat * on
+				cfs[i] = if d.off then seat * on * Climb.worn(d.off, growth) else seat * on
 			end
 		end
 		if sitting then
 			-- In from outside the door, a little high over the sill, down onto the seat. (Driven off
 			-- already: they're in.)
-			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / SIT)
+			sitting = if math.abs(state.speed) > 12 then 1 else math.min(1, sitting + dt / (if climbing then Climb.IN else SIT))
 			local left = (1 - sitting) ^ 2
-			if body.seat and left > 0 then
-				local from = CFrame.new(CarDoor.side() * -2.4 * left, math.sin(math.pi * sitting) * 0.35, 0)
+			if body.seat and left > 0 and not climbing then
+				local way = CarDoor.way(left, sitting, body.car:GetAttribute("Model"), CarDoor.side())
+				local from = CFrame.new(-way.X, way.Y, -way.Z)
 				for i in body.seat do
 					cfs[i] = base * from * base:ToObjectSpace(cfs[i])
 				end

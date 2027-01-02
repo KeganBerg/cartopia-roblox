@@ -6,6 +6,7 @@
 -- shown again when it streams out. The swap in is a short crossfade (client/FadeIn).
 
 local FadeIn = require(script.Parent.FadeIn)
+local BuildLand = require(script.Parent.BuildLand) :: any
 
 local TownFar = {}
 
@@ -34,7 +35,7 @@ local function watchTown(town: Instance)
 		-- Only one streaming in from afar: a building put up or upgraded in front of the player
 		-- keeps its own build animation.
 		local camera = workspace.CurrentCamera
-		local soft = m:IsA("Model") and camera ~= nil and (m:GetPivot().Position - camera.CFrame.Position).Magnitude > STREAMED
+		local soft = m:IsA("Model") and camera ~= nil and (m:GetPivot().Position - camera.CFrame.Position).Magnitude > STREAMED and not BuildLand.expecting(m)
 		if soft then
 			FadeIn.show(m)
 		end

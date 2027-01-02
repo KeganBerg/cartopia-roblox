@@ -56,13 +56,62 @@ if not player then
 	game:GetService("Players").LocalPlayer = player
 end
 Emu.fakeMeshPacks(emu)
+for _, m in emu.require(RS.Shared.Models.Meshes).MESHES do
+	m.asset = if m.asset == 0 then 1 else m.asset
+end
 Builder.loadMeshes(1)
 local Police = emu.require(Client.Police)
+-- (Its officers' doors, client/CarDoor: NODOOR=1 without.)
+local CarDoor = emu.require(Client.CarDoor)
+CarDoor.ON = not process.env.NODOOR
+for _, id in { "svc:police", "svc:police-r" } do
+	Builder.loadDoor(id)
+	for _ = 1, 4 do
+		CarDoor.ready(id)
+	end
+	assert(not CarDoor.ON or CarDoor.ready(id), "the officers' doors aren't in")
+end
+local Officers = emu.require(Client.PoliceOfficers)
+do
+	local step, draw = Police._step, Officers.draw
+	local last = setmetatable({}, { __mode = "k" })
+	Police._step = function(dt)
+		step(dt)
+		CarDoor._step(dt)
+	end
+	-- (None jumps from one frame to the next as they get out or in.)
+	local out = Officers.out
+	Officers.out = function(...)
+		local o = out(...)
+		last[o] = nil
+		_G.outs = (_G.outs or 0) + 1
+		_G.byDoor = (_G.byDoor or 0) + (if o.door then 1 else 0)
+		return o
+	end
+	Officers.draw = function(list, eye)
+		for _, o in list do
+			local at = Vector3.new(o.x, 0, o.z)
+			if last[o] and o.age > 0 then
+				_G.leap = math.max(_G.leap or 0, (at - last[o]).Magnitude / (if process.env.FILM then 1 / 30 else 1 / 20))
+			end
+			last[o] = at
+		end
+		return draw(list, eye)
+	end
+end
 local now = 1000
 Police._clock = function()
 	return now
 end
 -- (Just what Police reads of the player's root.)
+-- (People ease from pose to pose by this run's clock, not by how long the run takes.)
+do
+	local Motion = emu.require(Client.PeopleMotion)
+	local pose = Motion.pose
+	Motion.pose = function(fig, what, _, ...)
+		return pose(fig, what, now, ...)
+	end
+end
 local root = { Position = Vector3.zero, CFrame = CFrame.new(), AssemblyLinearVelocity = Vector3.zero }
 local function put(cf)
 	root.CFrame, root.Position = cf, cf.Position
@@ -73,7 +122,11 @@ Police._where = function()
 end
 local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
 game.Workspace.CurrentCamera = cam
-local DT = 1 / 20
+-- FILM=<scene.json> films the first officer's car from when they get out (filmer.luau; with ONLY one case, 1 seed);
+-- BACK=1 from when they come back to it instead.
+local FILM = process.env.FILM
+local film, spot, filmed = FILM and require("./filmer").new(game), nil, 0
+local DT = if FILM then 1 / 30 else 1 / 20
 local TOP = 80 -- (Police's own guess when there's no engine to ask)
 
 -- A block's four corners, driven round (or run round) from its first.
@@ -129,6 +182,15 @@ local function chase(stars, secs, begin, onFoot, act)
 		put(if vel.Magnitude > 0.1 then CFrame.lookAt(pos, pos + vel) else CFrame.new(pos))
 		cam.CFrame = CFrame.lookAt(pos - (if vel.Magnitude > 1 then vel.Unit else Vector3.zAxis) * 28 + Vector3.new(0, 12, 0), pos)
 		Police._step(DT)
+		if film and filmed < 15 * 30 then
+			for _, o in Police._cops do
+				spot = spot or (o.officer and (not process.env.BACK or (o.officer.back and o.officer.door)) and o.model and o.model:GetPivot())
+			end
+			if spot then
+				filmed += 1
+				film.take(spot, 24)
+			end
+		end
 		local s = Police.state()
 		if process.env.TRACE and math.floor(t * 20 + 0.5) % 20 == 0 then for _, c in Police._cops do print(string.format("t%.1f dist %.0f speed %.0f seen %s officer %s bust %.2f losing %.2f", t, math.sqrt((c.x - pos.X) ^ 2 + (c.z - pos.Z) ^ 2), c.speed, tostring(c.seen), if c.officer then string.format("%.1f stuck %.1f y %.1f back %s", math.sqrt((c.officer.x - pos.X) ^ 2 + (c.officer.z - pos.Z) ^ 2), c.officer.stuck, c.officer.y - pos.Y, tostring(c.officer.back)) else "-", s.bust, s.losing)) end end
 		peak = math.max(peak, s.bust)
@@ -249,10 +311,13 @@ for _, stars in { 1, 3, 5 } do
 	report("sprints off at half a bar", stars, 14, mid, true, late(26), function(how, _, peak)
 		return how ~= "busted"
 	end)
-	local far = corner(parkFrom[1] - 1, parkFrom[2] - 1):Lerp(corner(parkFrom[1] - 2, parkFrom[2] - 1), 0.5)
-	report("hides in a car park", stars, 90, far, false, hide, function(how)
-		return how == "escaped"
-	end)
+	-- (Only where the city's been built with its car parks.)
+	if parkFrom then
+		local far = corner(parkFrom[1] - 1, parkFrom[2] - 1):Lerp(corner(parkFrom[1] - 2, parkFrom[2] - 1), 0.5)
+		report("hides in a car park", stars, 90, far, false, hide, function(how)
+			return how == "escaped"
+		end)
+	end
 	-- (At top speed, and boosting now and then.)
 	for _, v in { 74, 105 } do
 		report(`drives round the blocks at {v}`, stars, 150, mid, false, round(v), function(how, t)
@@ -429,6 +494,10 @@ if process.env.SHOT then
 	local fx, fz = math.sin(o.a), math.cos(o.a)
 	print("camera", serde.encode("json", { from = { o.x + fx * 13 + fz * 9, d.y + 6.5, o.z + fz * 13 - fx * 9 }, at = { o.x, d.y + 3, o.z }, fov = 50, far = 2000 }))
 end
+if film then
+	film.save(FILM, 30)
+end
+print(string.format("officers out %d times, %d through a door; fastest they moved %.0f studs a second", _G.outs or 0, _G.byDoor or 0, _G.leap or 0))
 if bad > 0 then
 	error(`{bad} chases went wrong`, 0)
 end

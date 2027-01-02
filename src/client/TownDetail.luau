@@ -20,6 +20,7 @@ local Yard = require(Shared:WaitForChild("TownYard")) :: any
 local Park = require(Shared:WaitForChild("ParkDetail")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Detail = require(script.Parent.Detail)
+local BuildLand = require(script.Parent.BuildLand) :: any
 local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 local TownTrees = require(script.Parent.TownTrees) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
@@ -430,6 +431,8 @@ local function idOf(m: Instance): number
 	return k :: number
 end
 
+function TownDetail.again() end -- looks round again at once
+
 function TownDetail.start()
 	local home = Instance.new("Folder")
 	home.Name = "TownDetail"
@@ -441,6 +444,10 @@ function TownDetail.start()
 	-- Each town's street furniture, listed afresh now and then (roads get built, lamps swapped).
 	local streets: { [string]: { at: number, list: { Stand } } } = {}
 	local wait = 0
+	-- (A building landing or growing, client/BuildLand, has none till it's down.)
+	TownDetail.again = function()
+		wait = 0
+	end
 	local blew = 0 -- when the flags last moved
 	local turn = 0 -- when this frame's planning began
 
@@ -544,7 +551,7 @@ function TownDetail.start()
 				continue
 			end
 			for _, m in buildings:GetChildren() do
-				if m:IsA("Model") and m:GetAttribute("Def") and m.PrimaryPart then
+				if m:IsA("Model") and m:GetAttribute("Def") and m.PrimaryPart and not BuildLand.moving(m) then
 					seen[idOf(m)] = true
 					local d = (m:GetPivot().Position - eye).Magnitude * lens
 					if d < far * KEEP then

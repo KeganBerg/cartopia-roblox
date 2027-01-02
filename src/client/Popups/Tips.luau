@@ -28,6 +28,7 @@ local Tutorial = require(script.Parent.Tutorial)
 local TownCamera = require(Client.TownCamera) :: any
 local Warp = require(script.Parent.Warp) :: any
 local Exploring = require(Client.Exploring)
+local Emotes = require(Client.Emotes)
 
 local Tips = {}
 
@@ -105,6 +106,7 @@ Tips.TIPS = {
 	end, go = function()
 		Warp.go("place:sparkplug", "Sparkplug Customs")
 	end, done = function(s) return builtCar(s) end },
+	{ id = "emotes", icon = "👋", text = if game:GetService("UserInputService").MouseEnabled then "Click yourself, or press X, to wave, cheer or sit down." else "Tap yourself to wave, cheer or sit down.", target = "", when = function() return TownCamera.isWalking() end, done = function() return Emotes.used end },
 	{ id = "gems", icon = "💎", text = "Gems are rare. Use them to skip waits, refill fuel and open Gold crates.", target = "gems", when = function() return true end },
 	{ id = "goals", icon = "📋", text = "Not sure what to do next? Goals show the way and pay coins.", target = "goals", when = function(s) return stat(s, "jobs") >= 8 end },
 	{ id = "garage", icon = "🔧", text = "Upgrade your car under CARS to win more races.", target = "cars", when = function(s) return stat(s, "races") >= 1 and stat(s, "upgrades") == 0 end, go = function(ctx) ctx.open("garage") end },

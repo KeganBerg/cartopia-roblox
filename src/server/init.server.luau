@@ -3738,6 +3738,20 @@ do
 			warn(`Desert quests: {errQ}`)
 		end
 	end
+	-- Players' hands going out to what they open, for those near them (server/Reaches).
+	do
+		local okR, errR = pcall((require(script.Reaches) :: any).start, remotes)
+		if not okR then
+			warn(`Reaches: {errR}`)
+		end
+	end
+	-- Their waves, cheers and sitting down (server/Emotes).
+	do
+		local okE, errE = pcall((require(script.Emotes) :: any).start, remotes)
+		if not okE then
+			warn(`Emotes: {errE}`)
+		end
+	end
 	-- Snowcrest Peaks' Plough the Pass: the depot's snowcat and the drifts it's cleared (server/
 	-- SnowQuests), kept with the side quests.
 	do
