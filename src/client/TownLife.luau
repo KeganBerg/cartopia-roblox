@@ -2334,6 +2334,7 @@ TownLife.figure = figure
 TownLife.pose = pose
 TownLife.hideFigure = hide
 TownLife.LEG = LEG
+TownLife.UNIT = K -- studs to one of those
 -- How high a seated figure's hips are, in model units (client/InsidePeople sits shoppers and diners down).
 TownLife.SIT_HIP = SIT_HIP
 TownLife.BENCH_HIP = BENCH_HIP

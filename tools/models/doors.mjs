@@ -26,6 +26,7 @@ const AT = {
   doppler: { d0: 0.21, d1: -0.13, sill: 0.156, belt: 0.36, top: 0.522, zw: 0.02, za: 0.19, zb: 0.095, zr: -0.07 },
   phantasm: { d0: 0.2, d1: -0.058, sill: 0.125, zr: -0.008 },
   masquerade: { d0: 0.185, d1: -0.17, sill: 0.118, belt: 0.298, top: 0.488, zw: 0, proud: '#fff3d6' },
+  'svc:police': { d0: 0.236, d1: -0.118, sill: 0.16, belt: 0.432, top: 0.664, zw: 0.05, za: 0.215, zb: 0.1, zr: -0.06 },
 }
 // A glass dome over the driver, that lifts up and back instead: from where up it's the dome's, and where it ends.
 const LID = {
@@ -334,15 +335,116 @@ function liftLid(data, car, model, tris, glass, cabin, lid) {
   data.doorsOf[car] = { lid: true, open: false, panels: { cut: [], door: [], shell: [] }, side: cabin.hip[0] < 0 ? -1 : 1, hinge: [0, lid.from, lid.back], back: lid.front, cut, door: doorFrom, shell: shellFrom }
 }
 
+// The ambulance's two back doors, swung out either way, and the room behind them: a stretcher down one side,
+// cupboards down the other. (In the car's own units: its back's at z -0.75, drawn by tools/servicecars/geo/ambulance.)
+const BACK = { z: -0.75, in: 0.05, half: 0.292, foot: 0.33, top: 0.952, far: 0.04, wall: 0.372, roof: 0.972 }
+function cutBack(data, model) {
+  const car = model.id, B = BACK, wheels = new Set(data.wheelsOf?.[car] ?? []), out = -B.z
+  // (Turned so its back faces the way a door does: what cuts a side then cuts this.)
+  const turn = (p) => [-p[2], p[1], p[0], ...(p.length > 5 ? [-p[5], p[4], p[3]] : [])]
+  const back = (p) => [p[2], p[1], -p[0], ...(p.length > 5 ? [p[5], p[4], -p[3]] : [])]
+  const door = [], shell = [], doorFrom = [], shellFrom = [], cut = [], leaves = []
+  const add = (list, from, polys, look, i, leaf) => {
+    const pos = [], nrm = [], idx = []
+    for (const poly of polys) {
+      const n = normal(poly)
+      if (!n) continue
+      const at = pos.length / 3
+      for (const p of poly) { pos.push(p[0], p[1], p[2]); const l = p.length > 5 ? Math.hypot(p[3], p[4], p[5]) : 0; nrm.push(...(l > 1e-3 ? [p[3] / l, p[4] / l, p[5] / l] : n)) }
+      for (let k = 1; k + 1 < poly.length; k++) idx.push(at, at + k, at + k + 1)
+    }
+    if (!idx.length) return
+    data.geos.push({ type: 'BufferGeometry', params: {}, pos: pos.map((v) => Math.round(v * 1e5) / 1e5), nrm: nrm.map((v) => Math.round(v * 1e3) / 1e3), idx })
+    list.push({ g: data.geos.length - 1, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], look })
+    from.push(i)
+    if (leaf) leaves.push(leaf)
+  }
+  const box = (x0, x1, y0, y1, z0, z1) => {
+    const c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]
+    return [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]].map((f) => f.map((i) => c[i]))
+  }
+  const outline = (s) => [[0, B.foot], [s * B.half, B.foot], [s * B.half, B.top], [0, B.top]]
+  model.pieces.forEach((piece, i) => {
+    const tris = wheels.has(i) ? null : trianglesOf(piece, data.geos)?.map((t) => t.map(turn))
+    if (!tris) return
+    const on = { 1: [], [-1]: [] }, left = []
+    for (const bit of bitsOf(tris)) {
+      // (A handle or a window belongs to the one door it's on.)
+      const all = bit.flat(), xs = all.map((p) => p[2]), ys = all.map((p) => p[1]), far = Math.min(...all.map((p) => p[0]))
+      const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2
+      if (far > out - B.in && Math.max(...xs) - Math.min(...xs) < 0.25 && Math.max(...ys) - Math.min(...ys) < 0.25 && Math.abs(x) > 0.004 && Math.abs(x) < B.half && y > B.foot && y < B.top) { on[x > 0 ? 1 : -1].push(...bit); continue }
+      for (const t of bit) {
+        let rest = [t]
+        for (const s of [1, -1]) rest = rest.flatMap((r) => { const [got, still] = carve(r, outline(s), 1, out - B.in); if (got) on[s].push(got); return still })
+        // (A face right on the line the two meet at goes to both, and is left over as well.)
+        const on0 = (p) => p[0] > out - B.in && Math.abs(p[2]) < 1e-4 && p[1] > B.foot - 1e-4 && p[1] < B.top + 1e-4
+        left.push(...rest.filter((r) => !r.every(on0)))
+      }
+    }
+    if (!on[1].length && !on[-1].length) return
+    cut.push(i)
+    for (const s of [1, -1]) add(door, doorFrom, on[s].map((t) => t.map(back)), piece.look, i, s)
+    add(shell, shellFrom, left.map((t) => t.map(back)), piece.look, i)
+  })
+  const look = (c, met = 0, rough = 0.7) => ({ c, o: 1, met, rough })
+  const WHITE = look('#e6ebee'), GREY = look('#9aa4ab'), DARK = LINING, GREEN = look('#2e7d5b', 0, 0.8), RED = look('#d32f2f'), LIGHT = { ...look('#fff7e6'), e: '#fff7e6' }, STEEL = look('#c9ced6', 0.6, 0.35), BLUE = look('#4f8fb8')
+  // Each door: as thick as a door is, white inside, a window with a black frame, a rail to pull it by.
+  for (const s of [1, -1]) {
+    const part = (x0, x1, y0, y1, z0, z1, l) => add(door, doorFrom, box(Math.min(s * x0, s * x1), Math.max(s * x0, s * x1), y0, y1, z0, z1), l, -1, s)
+    part(0.003, B.half - 0.003, B.foot + 0.003, B.top - 0.003, B.z + 0.0015, B.z + 0.03, WHITE)
+    part(0.06, 0.26, 0.67, 0.85, B.z + 0.03, B.z + 0.034, DARK)
+    part(0.07, 0.25, 0.68, 0.84, B.z + 0.034, B.z + 0.036, BLUE)
+    part(0.05, B.half - 0.04, 0.38, 0.6, B.z + 0.03, B.z + 0.034, GREY)
+    part(0.03, 0.042, 0.5, 0.64, B.z + 0.036, B.z + 0.048, STEEL)
+  }
+  const put = (l, ...boxes) => add(shell, shellFrom, boxes.flatMap((b) => box(...b)), l, -1)
+  const inside = (l, ...quads) => add(shell, shellFrom, quads.flatMap((q) => [q, [...q].reverse()]), l, -1)
+  const { half: H, foot: F, top: T, far: Z, wall: W, roof: R } = B, e = B.z + 0.004
+  // The room: walls, roof and the wall to the cab, a floor with a rubber mat, and the frame the doors shut in.
+  inside(WHITE,
+    [[-W, F, e], [-W, R, e], [-W, R, Z], [-W, F, Z]], [[W, F, e], [W, R, e], [W, R, Z], [W, F, Z]],
+    [[-W, R, e], [W, R, e], [W, R, Z], [-W, R, Z]], [[-W, F, Z], [W, F, Z], [W, R, Z], [-W, R, Z]],
+    [[-W, F, e], [-H, F, e], [-H, R, e], [-W, R, e]], [[W, F, e], [H, F, e], [H, R, e], [W, R, e]], [[-H, T, e], [H, T, e], [H, R, e], [-H, R, e]])
+  inside(GREY, [[-W, F, B.z + 0.001], [W, F, B.z + 0.001], [W, F, Z], [-W, F, Z]])
+  put(DARK, [-0.07, 0.07, F, F + 0.003, e + 0.01, Z - 0.02], [-H, H, F, F + 0.006, B.z + 0.001, B.z + 0.02])
+  // A stretcher: its legs and rails, the mattress, a pillow, a folded blanket and two straps.
+  put(STEEL, [-0.31, -0.3, F, F + 0.1, -0.66, -0.65], [-0.13, -0.12, F, F + 0.1, -0.66, -0.65], [-0.31, -0.3, F, F + 0.1, -0.12, -0.11], [-0.13, -0.12, F, F + 0.1, -0.12, -0.11], [-0.325, -0.105, F + 0.1, F + 0.112, -0.69, -0.06], [-0.108, -0.1, F + 0.17, F + 0.18, -0.55, -0.2], [-0.108, -0.1, F + 0.112, F + 0.17, -0.55, -0.542], [-0.108, -0.1, F + 0.112, F + 0.17, -0.208, -0.2])
+  put(look('#f4f7f8'), [-0.315, -0.115, F + 0.112, F + 0.15, -0.68, -0.07], [-0.29, -0.14, F + 0.15, F + 0.175, -0.17, -0.085])
+  put(GREEN, [-0.318, -0.112, F + 0.15, F + 0.162, -0.67, -0.4])
+  put(look('#e68a1f'), [-0.32, -0.11, F + 0.162, F + 0.166, -0.5, -0.47], [-0.32, -0.11, F + 0.15, F + 0.154, -0.32, -0.29])
+  // Cupboards down the other side: a bench over drawers, a shelf of kit, doors above.
+  put(look('#cfd7db'), [0.16, W - 0.001, F, F + 0.17, -0.62, Z - 0.002], [0.24, W - 0.001, 0.8, 0.95, -0.66, Z - 0.002])
+  put(GREEN, [0.155, W - 0.001, F + 0.17, F + 0.19, -0.625, Z - 0.002])
+  for (const z of [-0.6, -0.39, -0.18]) {
+    put(WHITE, [0.155, 0.16, F + 0.02, F + 0.085, z, z + 0.19], [0.155, 0.16, F + 0.095, F + 0.16, z, z + 0.19], [0.235, 0.24, 0.81, 0.94, z - 0.02, z + 0.175])
+    put(STEEL, [0.148, 0.155, F + 0.05, F + 0.056, z + 0.06, z + 0.13], [0.148, 0.155, F + 0.125, F + 0.131, z + 0.06, z + 0.13], [0.228, 0.235, 0.83, 0.836, z + 0.04, z + 0.11])
+  }
+  put(RED, [0.27, 0.36, F + 0.19, F + 0.26, -0.56, -0.42], [0.27, 0.36, F + 0.19, F + 0.25, -0.2, -0.1])
+  put(look('#ffffff'), [0.266, 0.27, F + 0.205, F + 0.245, -0.496, -0.484], [0.266, 0.27, F + 0.219, F + 0.231, -0.51, -0.47])
+  put(BLUE, [0.28, 0.36, F + 0.19, F + 0.3, -0.38, -0.25])
+  put(DARK, [0.276, 0.28, F + 0.215, F + 0.285, -0.365, -0.265])
+  // The wall to the cab: a window and a red cross beside it. Lights along the roof.
+  put(DARK, [-0.2, 0.02, 0.72, 0.88, Z - 0.006, Z - 0.002])
+  put(BLUE, [-0.19, 0.01, 0.73, 0.87, Z - 0.008, Z - 0.006])
+  put(RED, [0.1, 0.13, 0.55, 0.67, Z - 0.006, Z - 0.002], [0.055, 0.175, 0.595, 0.625, Z - 0.0062, Z - 0.002])
+  add(shell, shellFrom, [...box(-0.1, -0.06, R - 0.012, R - 0.002, -0.64, -0.04), ...box(0.06, 0.1, R - 0.012, R - 0.002, -0.64, -0.04)], LIGHT, -1)
+  data.models.push({ id: `door:${car}`, kind: 'piece', pieces: door }, { id: `shell:${car}`, kind: 'piece', pieces: shell })
+  data.doorsOf[car] = { car, open: true, panels: null, side: 1, hinge: [H, F, B.z], back: B.z, cut, door: doorFrom, shell: shellFrom, leaves }
+}
+
 // Cuts every car's door. Adds the models to `data` and says where each hangs in data.doorsOf.
 export function cutDoors(data, only) {
   data.doorsOf = {}
   data.climbsOf = {}
   const models = new Map(data.models.map((m) => [m.id, m]))
-  for (const [car, cabin] of Object.entries(data.cabins ?? {})) {
+  // (A town service's car is nobody's to get in, but the officer's out of the police car on whichever side the
+  // player is: both its front doors, the far one's as "svc:police-r".)
+  const mirror = (v) => [-v[0], v[1], v[2]]
+  const all = Object.entries(data.cabins ?? {}).flatMap(([car, cabin]) => car !== 'svc:police' ? [[car, car, cabin]]
+    : [[car, car, cabin], [`${car}-r`, car, { ...cabin, hip: mirror(cabin.hip), wheel: mirror(cabin.wheel), pedals: mirror(cabin.pedals) }]])
+  for (const [key, car, cabin] of all) {
     const model = models.get(car)
-    // (A town service's car is nobody's to get in.)
-    if (!model || cabin.tall || car.includes(':') || (only && !only.includes(car))) continue
+    if (!model || cabin.tall || (car.includes(':') && car !== 'svc:police') || (only && !only.includes(car))) continue
     const wheels = data.wheelsOf?.[car] ?? [], paint = model.paint ?? [], glass = data.trimOf?.[car]?.tint ?? []
     const tris = model.pieces.map((p) => trianglesOf(p, data.geos))
     if (OVER.includes(car)) {
@@ -506,7 +608,7 @@ export function cutDoors(data, only) {
       [[deep, under, d.d0], [inn, under, d.d0], [inn, d.belt - 0.02, d.d0], [deep, d.belt - 0.02, d.d0]],
     ]
     add(shell, shellFrom, both([...rim(outline(-0.001), d.inLow, 2, !!AT[car]), ...box]), LINING, -1)
-    data.models.push({ id: `door:${car}`, kind: 'piece', pieces: door }, { id: `shell:${car}`, kind: 'piece', pieces: shell })
+    data.models.push({ id: `door:${key}`, kind: 'piece', pieces: door }, { id: `shell:${key}`, kind: 'piece', pieces: shell })
     // Custom paint draws the paint as panels instead (panel:<car>:<hood|doors|roof|body>): the same door
     // cut out of those, "door:<car>:panels" and "shell:<car>:panels", each part a piece of one of them.
     const panels = { door: [], shell: [], cut: [] }, pdoor = [], pshell = []
@@ -522,7 +624,8 @@ export function cutDoors(data, only) {
       })
     }
     if (pdoor.length) data.models.push({ id: `door:${car}:panels`, kind: 'piece', pieces: pdoor, paint: pdoor.map((_, k) => k) }, { id: `shell:${car}:panels`, kind: 'piece', pieces: pshell, paint: pshell.map((_, k) => k) })
-    data.doorsOf[car] = { open: d.open, height: (d.upper ? d.upper[2][1] : d.belt) - d.sill, panels: pdoor.length ? panels : null, side, hinge: [side * (Math.max(d.inLow + 0.03, d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2)) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
+    data.doorsOf[key] = { car, open: d.open, height: (d.upper ? d.upper[2][1] : d.belt) - d.sill, panels: pdoor.length ? panels : null, side, hinge: [side * (Math.max(d.inLow + 0.03, d.view.out(d.d0 - 0.012, (d.sill + d.belt) / 2)) - 0.012), d.sill, d.d0], back: d.d1, cut, door: doorFrom, shell: shellFrom }
   }
+  if (models.has('svc:ambulance') && (!only || only.includes('svc:ambulance'))) cutBack(data, models.get('svc:ambulance'))
   return data
 }

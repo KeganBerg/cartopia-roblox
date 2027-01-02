@@ -35,6 +35,7 @@ export type Call = {
 	state: "waiting" | "there" | "done",
 	age: number,
 	rear: Vector3?,
+	car: Model?, -- the ambulance parked there (its back doors open: client/CityLife)
 	units: { [string]: boolean }, -- the vehicles sent (car uid -> arrived)
 	wreck: string?, -- a crash: the knocked car's key (client/Crashes)
 	-- Set by whoever takes it on (WorldLife), so it's sent only once; and at a wreck, when the

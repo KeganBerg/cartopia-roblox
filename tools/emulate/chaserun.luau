@@ -56,8 +56,49 @@ if not player then
 	game:GetService("Players").LocalPlayer = player
 end
 Emu.fakeMeshPacks(emu)
+for _, m in emu.require(RS.Shared.Models.Meshes).MESHES do
+	m.asset = if m.asset == 0 then 1 else m.asset
+end
 Builder.loadMeshes(1)
 local Police = emu.require(Client.Police)
+-- (Its officers' doors, client/CarDoor: NODOOR=1 without.)
+local CarDoor = emu.require(Client.CarDoor)
+CarDoor.ON = not process.env.NODOOR
+for _, id in { "svc:police", "svc:police-r" } do
+	Builder.loadDoor(id)
+	for _ = 1, 4 do
+		CarDoor.ready(id)
+	end
+	assert(not CarDoor.ON or CarDoor.ready(id), "the officers' doors aren't in")
+end
+local Officers = emu.require(Client.PoliceOfficers)
+do
+	local step, draw = Police._step, Officers.draw
+	local last = setmetatable({}, { __mode = "k" })
+	Police._step = function(dt)
+		step(dt)
+		CarDoor._step(dt)
+	end
+	-- (None jumps from one frame to the next as they get out or in.)
+	local out = Officers.out
+	Officers.out = function(...)
+		local o = out(...)
+		last[o] = nil
+		_G.outs = (_G.outs or 0) + 1
+		_G.byDoor = (_G.byDoor or 0) + (if o.door then 1 else 0)
+		return o
+	end
+	Officers.draw = function(list, eye)
+		for _, o in list do
+			local at = Vector3.new(o.x, 0, o.z)
+			if last[o] and o.age > 0 then
+				_G.leap = math.max(_G.leap or 0, (at - last[o]).Magnitude / (1 / 20))
+			end
+			last[o] = at
+		end
+		return draw(list, eye)
+	end
+end
 local now = 1000
 Police._clock = function()
 	return now
@@ -248,10 +289,13 @@ for _, stars in { 1, 3, 5 } do
 	report("sprints off at half a bar", stars, 14, mid, true, late(26), function(how, _, peak)
 		return how ~= "busted"
 	end)
-	local far = corner(parkFrom[1] - 1, parkFrom[2] - 1):Lerp(corner(parkFrom[1] - 2, parkFrom[2] - 1), 0.5)
-	report("hides in a car park", stars, 90, far, false, hide, function(how)
-		return how == "escaped"
-	end)
+	-- (Only where the city's been built with its car parks.)
+	if parkFrom then
+		local far = corner(parkFrom[1] - 1, parkFrom[2] - 1):Lerp(corner(parkFrom[1] - 2, parkFrom[2] - 1), 0.5)
+		report("hides in a car park", stars, 90, far, false, hide, function(how)
+			return how == "escaped"
+		end)
+	end
 	-- (At top speed, and boosting now and then.)
 	for _, v in { 74, 105 } do
 		report(`drives round the blocks at {v}`, stars, 150, mid, false, round(v), function(how, t)
@@ -448,6 +492,7 @@ if process.env.SHOT then
 	local fx, fz = math.sin(o.a), math.cos(o.a)
 	print("camera", serde.encode("json", { from = { o.x + fx * 13 + fz * 9, d.y + 6.5, o.z + fz * 13 - fx * 9 }, at = { o.x, d.y + 3, o.z }, fov = 50, far = 2000 }))
 end
+print(string.format("officers out %d times, %d through a door; fastest they moved %.0f studs a second", _G.outs or 0, _G.byDoor or 0, _G.leap or 0))
 if bad > 0 then
 	error(`{bad} chases went wrong`, 0)
 end

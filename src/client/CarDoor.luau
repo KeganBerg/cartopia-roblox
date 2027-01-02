@@ -20,7 +20,7 @@ local Builder = require(Models:WaitForChild("Builder")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Swing = require(ReplicatedStorage.Shared:WaitForChild("DoorSwing")) :: any
 
-type Entry = { side: number, lid: boolean?, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number }, panels: any }
+type Entry = { car: string?, leaves: { number }?, side: number, lid: boolean?, hinge: Vector3, back: number, cut: { number }, door: { number }, shell: { number }, panels: any }
 type Piece = { part: BasePart, at: CFrame, from: BasePart?, shade: boolean, tiles: { Texture } }
 type Open = {
 	id: string,
@@ -57,6 +57,7 @@ local drawn: { [string]: boolean } = {}
 local UNSEEN = 0.985 -- (see-through enough not to be seen, and still drawn)
 -- The windows wait down inside the doors: exactly on the car's own, the two flicker.
 local LIFT = 0.85 -- how far a dome lifts, as a share of a door's swing
+local PAIR = 1.55 -- how far round each of a pair of back doors goes, as a share of a car door's swing
 local SUNK = CFrame.new(0, -1.5, 0)
 
 -- The one switch for all of it: off, the cars get in and out without a door (as they do while a door's shapes
@@ -119,6 +120,24 @@ function CarDoor.ready(id: any): boolean
 	return warm[id]
 end
 
+-- Asks for a door's shapes (a police car's, an ambulance's: nobody walks up to those to get in). Whether they're in.
+local asked: { [string]: boolean } = {}
+function CarDoor.fetch(id: string): boolean
+	if CarDoor.ready(id) then
+		return true
+	end
+	if CarDoor.has(id) and not asked[id] then
+		asked[id] = true
+		task.spawn(function()
+			pcall(function()
+				local folder = ReplicatedStorage:WaitForChild("Cartopia", 30);
+				(folder :: any):WaitForChild("GetIn", 30):InvokeServer("door", { model = id })
+			end)
+		end)
+	end
+	return false
+end
+
 -- Whether its door's a glass dome over the seats.
 function CarDoor.lid(id: any): boolean
 	local entry = entryOf(id)
@@ -142,7 +161,8 @@ end
 -- nil for a car whose paint isn't its own any more (a wing or a hood that came with new bodywork):
 -- it keeps its door shut.
 local function planFor(car: Model, id: string, entry: Entry): Plan?
-	local stock = Catalog.MODELS[id]
+	-- (`entry.car`: a second door of a car that has one already, a police car's other side.)
+	local stock = Catalog.MODELS[entry.car or id]
 	if not stock then
 		return nil
 	end
@@ -417,13 +437,22 @@ local function draw(o: Open)
 	-- (A glass dome lifts up and back instead.)
 	local turn = if o.entry.lid then CFrame.Angles(-angle * LIFT, 0, 0) else CFrame.Angles(0, angle * -o.entry.side, 0)
 	local open = base * pin * turn * pin:Inverse()
+	-- (A pair of doors, an ambulance's: each swings out its own way, further round than a car's.)
+	local leaves, pair = o.entry.leaves, nil :: { [number]: CFrame }?
+	if leaves then
+		pair = {}
+		for _, way in { 1, -1 } do
+			local hinge = CFrame.new(Vector3.new(o.entry.hinge.X * way, o.entry.hinge.Y, o.entry.hinge.Z) * o.size);
+			(pair :: any)[way] = base * hinge * CFrame.Angles(0, angle * way * PAIR, 0) * hinge:Inverse()
+		end
+	end
 	local parts: { BasePart }, cfs: { CFrame } = {}, {}
 	for i, list in { o.shell, o.door } do
-		for _, p in list do
+		for k, p in list do
 			local pane = p.part.Transparency > 0.05
 			local seen = not o.near and (o.cover <= 0 or not pane)
 			table.insert(parts, p.part)
-			table.insert(cfs, (if i == 1 then base else open) * (if pane and not seen then SUNK else CFrame.identity) * p.at)
+			table.insert(cfs, (if i == 1 then base elseif pair then pair[(leaves :: any)[k]] else open) * (if pane and not seen then SUNK else CFrame.identity) * p.at)
 			p.part.LocalTransparencyModifier = if seen then 0 else UNSEEN
 			p.part.CastShadow = seen and p.shade
 			for _, t in p.tiles do

@@ -396,6 +396,7 @@ local function park(c: Cop)
 		Officers.away(c.officer)
 		c.officer = nil
 	end
+	Officers.gone(c.model)
 	c.look, c.stuck = nil, 0
 	c.model:PivotTo(HIDDEN)
 	lights(c, false, false)
@@ -1197,6 +1198,9 @@ local function step(dt: number)
 		end
 	end
 	local stopped = state.stars > 0 and slowFor > 0.5
+	if state.stars > 0 then
+		Officers.fetch()
+	end
 	local searching = unseen > 1.5
 	local held = false
 	-- Each police car.
@@ -1296,9 +1300,13 @@ local function step(dt: number)
 			-- gets out, once the car's stopped.
 			local pull = stopped and c.seen and (dist < Chase.PULL_UP or (dist < Chase.LEASH * 0.8 and c.speed < 4))
 			local gx, gz
+			if not pull then
+				Officers.gone(c.model)
+			end
 			if pull then
+				Officers.coming(c.model, c.x, c.z, c.a, p.X, p.Z)
 				if c.speed < 3 then
-					c.officer = Officers.out(holder(), c.x, d.y, c.z, c.a, c.hw, p.X, p.Z)
+					c.officer = Officers.out(holder(), c.x, d.y, c.z, c.a, c.hw, p.X, p.Z, c.model)
 				end
 				gx, gz = c.x, c.z
 			elseif c.seen and dist < DIRECT then

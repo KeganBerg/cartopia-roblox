@@ -1363,12 +1363,14 @@ export function convert(data) {
   // Doors: where each hangs (studs), the car's parts it's cut from, and for each part of the door and
   // of the car without it, the car's part it's a piece of (0: the lining, a colour of its own).
   const doors = {}
-  for (const [car, d] of Object.entries(data.doorsOf ?? {})) {
+  for (const [key, d] of Object.entries(data.doorsOf ?? {})) {
+    // (Which car's it is, when that isn't its own name: a second door of the same car. And which way each piece of a pair swings.)
+    const car = d.car ?? key
     const from = (id, list) => list.flatMap((i, k) => toParts(id, [k]).map(() => (i < 0 ? 0 : toParts(car, [i])[0] ?? 0)))
     // (And of a car in custom paint, by panel and the part of that.)
     const zoned = (id, list) => list.flatMap(([zone, k], n) => toParts(id, [n]).map(() => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]))
     const panels = d.panels && { cut: d.panels.cut.map(([zone, k]) => [zone, toParts(`panel:${car}:${zone}`, [k])[0] ?? 0]), door: zoned(`door:${car}:panels`, d.panels.door), shell: zoned(`shell:${car}:panels`, d.panels.shell) }
-    doors[car] = { panels, lid: d.lid, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${car}`, d.door), shell: from(`shell:${car}`, d.shell) }
+    doors[key] = { ...(car !== key && { car }), ...(d.leaves && { leaves: d.leaves.flatMap((way, k) => toParts(`door:${key}`, [k]).map(() => way)) }), panels, lid: d.lid, side: d.side, hinge: d.hinge.map((x) => x * SCALE), back: d.back * SCALE, cut: toParts(car, d.cut), door: from(`door:${key}`, d.door), shell: from(`shell:${key}`, d.shell) }
   }
   const climbs = {}
   for (const [car, c] of Object.entries(data.climbsOf ?? {})) climbs[car] = { side: c.side, out: c.out * SCALE, up: c.up * SCALE }
@@ -1593,7 +1595,7 @@ Catalog.LOOKS = {
   for (const [car, byKind] of Object.entries(result.trim ?? {})) cat += `\t[${str(car)}] = { ${lists(byKind)} },\n`
   cat += '}\n\n-- Each car\'s door on the driver\'s side (tools/models/doors.mjs, client/CarDoor): the side it\'s on, where\n-- its hinge stands and how far back it reaches (studs), the car\'s parts it\'s cut from, and the one of\n-- those that each part of "door:<car>" and "shell:<car>" is a piece of (0: the lining). `panels`: the same\n-- for a car in custom paint, its paint in panels ("door:<car>:panels"): { panel, part of it }.\nCatalog.DOORS = {\n'
   for (const [car, d] of Object.entries(result.doors ?? {}))
-    cat += `\t[${str(car)}] = { side = ${d.side},${d.lid ? ' lid = true,' : ''} hinge = V3(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''} },\n`
+    cat += `\t[${str(car)}] = {${d.car ? ` car = ${str(d.car)},` : ''} side = ${d.side},${d.lid ? ' lid = true,' : ''}${d.leaves ? ` leaves = { ${d.leaves.join(', ')} },` : ''} hinge = V3(${d.hinge.map(num).join(', ')}), back = ${num(d.back)}, cut = { ${d.cut.join(', ')} }, door = { ${d.door.join(', ')} }, shell = { ${d.shell.join(', ')} }${d.panels ? `, panels = { ${['cut', 'door', 'shell'].map((k) => `${k} = { ${d.panels[k].map(([z, i]) => `{ ${str(z)}, ${i} }`).join(', ')} }`).join(', ')} }` : ''} },\n`
   cat += '}\n\n-- The cars climbed into over the side (shared/Climb): which side, how far out the car reaches there from\n-- its middle and how high it stands, in studs.\nCatalog.CLIMBS = {\n'
   for (const [car, c] of Object.entries(result.climbs ?? {})) cat += `\t[${str(car)}] = { side = ${c.side}, out = ${num(c.out)}, up = ${num(c.up)} },\n`
   cat += '}\n\n-- Each fly-over\'s turning parts (rotors, props, FlyByModels.tsx): the point and axis they turn\n-- about from the model\'s middle, in studs, radians a second, and the parts (indices into MODELS).\nCatalog.SPINS = {\n'

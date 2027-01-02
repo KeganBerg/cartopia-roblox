@@ -459,7 +459,7 @@ function GetIn.start(towns: any)
 		elseif op == "door" then
 			-- Walked up to a car: its door's shapes (client/CarDoor), ready for when they get in.
 			local id = type(spec) == "table" and spec.model
-			if type(id) == "string" and data.carDef(id) then
+			if type(id) == "string" and (data.carDef(id) or (type(Catalog.DOORS) == "table" and Catalog.DOORS[id])) then
 				Builder.loadDoor(id)
 			end
 			return true
