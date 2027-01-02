@@ -990,6 +990,7 @@ return {
 	-- the names of buildings, which stay as written.
 	find = {
 		es = {
+			["Watch the Meteors play"] = "Mira jugar a los Meteors",
 			["Gas"] = "Gasolina",
 			["Food"] = "Comida",
 			["Clothes"] = "Ropa",
@@ -1083,6 +1084,7 @@ return {
 			["Skate round the village square"] = "Patina en la plaza del pueblo",
 		},
 		pt = {
+			["Watch the Meteors play"] = "Veja os Meteors jogarem",
 			["Gas"] = "Gasolina",
 			["Food"] = "Comida",
 			["Clothes"] = "Roupas",

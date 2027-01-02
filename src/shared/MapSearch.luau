@@ -85,7 +85,7 @@ local KINDS: { [string]: { string } } = {
 	gasshop = { "⛽", "Gas station", "fuel petrol mini mart store snacks" },
 	diner = { "🍳", "Diner", "food breakfast restaurant" },
 	general = { "🛒", "General store", "groceries supplies" },
-	fondue = { "🫕", "Cafe", "food fondue cocoa coffee" },
+	fondue = { "🧀", "Cafe", "food fondue cocoa coffee" },
 	skirent = { "🎿", "Ski rentals", "skis snowboard rent hire" },
 	tickets = { "🎟️", "Ticket hall", "lift pass map" },
 	gear = { "🧗", "Gear shop", "outdoor supplies climbing" },
@@ -258,7 +258,7 @@ local STEPS: { (add: Add, pause: () -> ()) -> () } = {
 				local x, z = shared("Metro").toWorld(r.u, r.v)
 				at = { x = x, z = z }
 			end
-			add({ id = `place:{p.id}`, name = p.name, icon = p.icon, what = p.sub, more = if p.farm then "farm barn" else nil, x = at.x, z = at.z, mx = p.x, mz = p.z, farm = p.farm ~= nil })
+			add({ id = `place:{p.id}`, name = p.name, icon = p.icon, what = if p.id == "arena" then "Watch the Meteors play" else p.sub, more = if p.farm then "farm barn" elseif p.id == "arena" then "basketball game town league" else nil, x = at.x, z = at.z, mx = p.x, mz = p.z, farm = p.farm ~= nil })
 		end
 		for _, sec in P.SECRETS do
 			-- (Far underground, or out of the world: no road goes there.)

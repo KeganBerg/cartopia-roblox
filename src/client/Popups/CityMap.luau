@@ -689,16 +689,41 @@ function CityMapUi.start(ctx: any)
 			Ui.new("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(22, if under then 7 else 43), Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundColor3 = hex("#5e35b1"), BorderSizePixel = 0, ZIndex = 16, Parent = holderPin })
 			local disc = Ui.new("Frame", { Name = "Disc", Position = UDim2.fromOffset(0, discY), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = hex("#ffd23f"), ZIndex = 17, Parent = holderPin }, { Ui.round(), Ui.stroke(3, hex("#5e35b1")) })
 			Ui.glyph(disc, h.icon, 26, 18)
-			-- (Its name on the side with room.)
+			-- (Its name on the side with room that isn't under your own arrow, or else below it.)
 			local w = Ui.textWidth(h.name, 20) + 8
-			local right = x + 28 + w < mw - 8
-			Ui.text({ Name = "Name", Text = h.name, TextSize = 20, Stroke = 2.5, StrokeColor = INK, AnchorPoint = Vector2.new(if right then 0 else 1, 0.5), Position = UDim2.fromOffset(if right then 50 else -6, discY + 21), Size = UDim2.fromOffset(w, 24), TextXAlignment = if right then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right, ZIndex = 17, Parent = holderPin })
+			local at = where()
+			local yx, yy = -1000, -1000
+			if at then
+				yx, yy = M.fromWorld(at.X, at.Z)
+				yx, yy = yx * fullS, yy * fullS
+			end
+			local level = math.abs(yy - (if under then y + 27 else y - 29)) < 34
+			local fitsR, fitsL = x + 28 + w < mw - 8, x - 28 - w > 8
+			local clearR = fitsR and not (level and yx > x and yx < x + 28 + w + 20)
+			local clearL = fitsL and not (level and yx < x and yx > x - 28 - w - 20)
+			local right = clearR or not clearL and fitsR
+			local below = not clearR and not clearL and not under and y + 30 < M.H * fullS and x - w / 2 > 8 and x + w / 2 < mw - 8
+			Ui.text({
+				Name = "Name",
+				Text = h.name,
+				TextSize = 20,
+				Stroke = 2.5,
+				StrokeColor = INK,
+				AnchorPoint = Vector2.new(if below then 0.5 elseif right then 0 else 1, 0.5),
+				Position = UDim2.fromOffset(if below then 22 elseif right then 50 else -6, if below then 64 else discY + 21),
+				Size = UDim2.fromOffset(w, 24),
+				TextXAlignment = if below then Enum.TextXAlignment.Center elseif right then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
+				ZIndex = 17,
+				Parent = holderPin,
+			})
 			findPin = holderPin
 			Ui.onTap(holderPin :: any, function()
 				pcall(Sfx.tab)
 				chooseClue(h, y)
 			end)
-			makeWay("find", Rect.new(if right then x - 24 else x - 28 - w, if under then y else y - 53, if right then x + 28 + w else x + 24, if under then y + 53 else y), holderPin)
+			local x0 = if below then x - math.max(24, w / 2) elseif right then x - 24 else x - 28 - w
+			local x1 = if below then x + math.max(24, w / 2) elseif right then x + 28 + w else x + 24
+			makeWay("find", Rect.new(x0, if under then y else y - 53, x1, if under then y + 53 elseif below then y + 28 else y), holderPin)
 			return y
 		end
 		local function inCity(h: any): boolean
