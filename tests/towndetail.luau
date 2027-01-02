@@ -202,4 +202,28 @@ return function(test)
 		end
 		assert(n >= 7, `{n}`)
 	end)
+
+	test("town detail: a shop's yard keeps to its lot, off the walls, and has a back door with its bins", function()
+		local boxes = shop()
+		local lot = box(-13, 13, -1, 0.3, -12, 13, "eadfc8", "Pavement")
+		local wall = #boxes
+		for _, home in { false, true } do
+			for _, season in { "winter", "summer" } do
+				local without = TownDetail.pieces(shop(), 3, nil, nil, nil, season)
+				local list = TownDetail.pieces(shop(), 3, nil, nil, nil, season, { lot = lot, home = home })
+				assert(#list > #without + 20, `{#list} {#without}`)
+				assert(count(list, function(p) return p.solid end) >= 1, "nothing behind")
+				for _, p in list do
+					if p.y < 3.5 and not p.slope then
+						assert(p.x - p.w / 2 > lot.x0 - 0.1 and p.x + p.w / 2 < lot.x1 + 0.1 and p.z - p.d / 2 > lot.z0 - 0.1 and p.z + p.d / 2 < lot.z1 + 0.1, `{p.m} {p.c} off the lot`)
+					end
+					-- (What you can bump into stands outside the walls.)
+					if p.solid then
+						assert(p.x - p.w / 2 > 10 or p.x + p.w / 2 < -10 or p.z - p.d / 2 > 8 or p.z + p.d / 2 < -8, "in the wall")
+					end
+				end
+			end
+		end
+		assert(#boxes == wall)
+	end)
 end

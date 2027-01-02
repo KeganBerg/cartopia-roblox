@@ -649,6 +649,9 @@ function TownYard.dress(c: any)
 		if math.max(w, d) > 4.6 or math.min(w, d) < 0.24 or w * d < 0.1 then
 			continue
 		end
+		if not b.block and math.max(w, d) < 1.25 then
+			continue -- (Flower heads and knobs: a cap on each looks like a row of hats.)
+		end
 		local green = not b.block and h > 0.9
 		if green then
 			local r, g = tonumber(string.sub(b.c, 1, 2), 16) or 0, tonumber(string.sub(b.c, 3, 4), 16) or 0
