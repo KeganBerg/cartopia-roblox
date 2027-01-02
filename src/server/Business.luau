@@ -7,7 +7,8 @@
 --
 --   "buy", kind            pay the price (level high enough): it's yours, standing at the first
 --                          free spot of its kind in this server.
---   "name", kind, s, c     its sign's name (Roblox's text filter) and colour: free the first
+--   "name", kind, s, c     its sign's name (Roblox's text filter) and colour, or c = { color, design,
+--                          symbol } (shared/ShopSigns' style and hanging symbol): free the first
 --                          time, RENAME coins after.
 --   "open", kind           at your business, on foot: the shift starts. Customers queue up (one
 --                          every Business.gap seconds, up to QUEUE), the front one with an order.
@@ -33,6 +34,7 @@ local function shared(name: string): any
 end
 local Rules = shared("Business")
 local BizSpots = shared("BizSpots")
+local ShopSigns = shared("ShopSigns")
 local NameWait = shared("NameWait")
 local Guard: any = if roblox then (require :: any)((script :: any).Parent.Guard) else (require :: any)("./Guard")
 
@@ -169,7 +171,7 @@ function Server.spotInfo(self: Server, kind: string, i: number): string?
 	local sh = self.shifts[userId]
 	local open = sh ~= nil and sh.kind == kind
 	local stars = Rules.stars(shop.recent, shop.decor)
-	return `{userId}|{shop.color}|{if open then 1 else 0}|{if open then sh.waiting else 0}|{if open and sh.order then table.concat(sh.order, ",") else ""}|{stars}|{shop.name}`
+	return `{userId}|{shop.color}|{if open then 1 else 0}|{if open then sh.waiting else 0}|{if open and sh.order then table.concat(sh.order, ",") else ""}|{stars}|{shop.design or ""},{shop.symbol or ""}|{shop.name}`
 end
 
 local function showSpot(self: Server, kind: string, i: number?)
@@ -438,6 +440,11 @@ function Server.name(self: Server, userId: number, kindId: any, text: any, color
 		return nil, "none"
 	end
 	local name = Rules.cleanName(text)
+	local design, symbol = shop.design, shop.symbol
+	if type(color) == "table" then
+		local d, m = ShopSigns.cleanLook(color.design, color.symbol)
+		design, symbol, color = d or design, m or symbol, color.color
+	end
 	local c = if type(color) == "number" and Rules.COLORS[color] and math.floor(color) == color then color else nil
 	if not name or not c then
 		return nil, "name"
@@ -466,6 +473,7 @@ function Server.name(self: Server, userId: number, kindId: any, text: any, color
 			return false
 		end
 		s.name, s.color, s.named = name, c, true
+		s.design, s.symbol = design, symbol
 		return true
 	end)
 	if not ok then
@@ -1386,6 +1394,8 @@ function Server.view(self: Server, userId: number): any
 		out.owned[id] = {
 			name = s.name,
 			color = s.color,
+			design = s.design,
+			symbol = s.symbol,
 			named = s.named,
 			kitchen = s.kitchen,
 			menu = s.menu,

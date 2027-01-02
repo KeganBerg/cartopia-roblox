@@ -88,13 +88,58 @@ function ShopSigns.title(s: string): string
 	if string.find(s, "%l") then
 		return s
 	end
-	return (string.gsub(s, "(%a)([%a']*)", function(a: string, rest: string)
+	local set = string.gsub(s, "(%a)([%a']*)", function(a: string, rest: string)
 		return a .. string.lower(rest)
+	end)
+	-- ("Grill and Chill": the little words stay small, but for the first.)
+	return (string.gsub(set, " (%a+)%f[%W]", function(w: string): string?
+		return if w == "And" or w == "Of" or w == "The" or w == "In" or w == "To" then " " .. string.lower(w) else nil
 	end))
+end
+
+-- The colour a neon tube glows for an owner's colours: the board's, as bright as light is; a grey
+-- or black board's letters instead (a tube that dark would read as off).
+function ShopSigns.tube(tc: string, bg: string): string
+	local function rgb(hex: string): { number }
+		local n = tonumber(string.sub(hex, 2), 16) :: number
+		return { math.floor(n / 65536), math.floor(n / 256) % 256, n % 256 }
+	end
+	local c = rgb(bg)
+	local hi, lo = math.max(c[1], c[2], c[3]), math.min(c[1], c[2], c[3])
+	if hi - lo < 40 then
+		return tc
+	end
+	for i = 1, 3 do
+		c[i] = math.floor(255 - (255 - c[i] / hi * 255) * 0.8 + 0.5)
+	end
+	return string.format("#%02x%02x%02x", c[1], c[2], c[3])
 end
 
 -- The sign an owner gets on each style of front till they pick one.
 ShopSigns.DESIGN = { modern = "raised", stone = "raised", granite = "raised", pagoda = "raised", brick = "painted", timber = "painted", neon = "neon", diner = "marquee", cafe = "slim", boutique = "slim", market = "wood", dock = "wood" } :: { [string]: string }
+
+-- What an owner picks from in the sign editor (client/SignEditor), in its order.
+ShopSigns.DESIGNS = {
+	{ id = "raised", name = "BOLD" },
+	{ id = "painted", name = "CLASSIC" },
+	{ id = "neon", name = "NEON" },
+	{ id = "marquee", name = "SHOWTIME" },
+	{ id = "slim", name = "MODERN" },
+	{ id = "wood", name = "TIMBER" },
+}
+ShopSigns.SYMBOLS = { "none", "tea", "burgers", "bagels", "ramen", "dimsum", "fish", "juice", "bistro", "star", "crown", "heart", "lightning", "car", "paw", "sun" }
+
+-- The design and symbol a player asked for, each nil unless it's one of those (the server checks
+-- what it saves with this; the crews' signs too).
+function ShopSigns.cleanLook(design: any, symbol: any): (string?, string?)
+	local d: string? = nil
+	for _, o in ShopSigns.DESIGNS do
+		if o.id == design then
+			d = o.id
+		end
+	end
+	return d, if type(symbol) == "string" and table.find(ShopSigns.SYMBOLS, symbol) then symbol else nil
+end
 
 -- A trade's symbol as a piece, `size` across its longer side and not placed yet (nil if it has none).
 function ShopSigns.symbol(kind: string, size: number, d: number, c: string, m: string?): any?
@@ -243,7 +288,7 @@ function ShopSigns.board(look: any, w: number, h: number, mark: boolean?): ({ an
 				add("SignLine", e * (w / 2 - 0.28), 0, face, 0.09, h - 0.65, 0.03, ink, "Metal", { lod = "fine" })
 			end
 		elseif design == "neon" then
-			ink, lamp, lm, edge = look.tube or look.bg, nil, "Neon", 0.6
+			ink, lamp, lm, edge = look.tube or ShopSigns.tube(look.tc, look.bg), nil, "Neon", 0.6
 			for _, e in { -1, 1 } do
 				add("Tube", 0, e * (h / 2 - 0.2), face, w - 0.6, 0.12, 0.12, ink, "Neon")
 			end
@@ -613,7 +658,7 @@ function ShopSigns.dress(o: any)
 			goosenecks(w, "#1b1b1b", math.min(o.front, b - 0.1))
 		elseif design == "neon" then
 			box("SignBoard", 0, y0, b, o.inner - 0.6, h, 0.35, "#17171d", "Metal")
-			line("pacifico", ShopSigns.title(name), 1.9, most, 0, b - 0.3, { c = look.tube or bg, m = "Neon", d = 0.16 })
+			line("pacifico", ShopSigns.title(name), 1.9, most, 0, b - 0.3, { c = look.tube or ShopSigns.tube(ink, bg), m = "Neon", d = 0.16 })
 		elseif design == "marquee" then
 			local w = math.min(math.clamp(ShopSigns.width("limelight", ShopSigns.title(name), 0.05) * 1.7 + 4, 15, 24), o.inner - 2)
 			marquee(w, y0 - 0.1, h + 0.2, b, bg)

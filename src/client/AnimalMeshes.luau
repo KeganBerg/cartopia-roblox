@@ -24,7 +24,7 @@ local InView = require(script.Parent.InView)
 
 local AnimalMeshes = {}
 
-local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass, Wood = Enum.Material.Wood }
+local MATERIALS: { [string]: Enum.Material } = { Metal = Enum.Material.Metal, Neon = Enum.Material.Neon, Glass = Enum.Material.Glass, Wood = Enum.Material.Wood, CorrodedMetal = Enum.Material.CorrodedMetal }
 -- What the land's own things are made of (shared/Nature).
 local NATURE: { [string]: Enum.Material } = { Slate = Enum.Material.Slate, Snow = Enum.Material.Snow, Grass = Enum.Material.Grass, Fabric = Enum.Material.Fabric }
 local HIDDEN = CFrame.new(0, -10000, 0)

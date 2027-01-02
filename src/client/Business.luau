@@ -104,14 +104,14 @@ function Business.mine(): any
 end
 
 -- A spot's state from its attribute (server/Business.spotInfo): nil for FOR LEASE.
-export type Info = { userId: number, color: number, open: boolean, waiting: number, order: { string }, stars: number, name: string }
+export type Info = { userId: number, color: number, open: boolean, waiting: number, order: { string }, stars: number, design: string?, symbol: string?, name: string }
 function Business.info(kind: string, i: number): Info?
 	local folder = ReplicatedStorage:FindFirstChild("BizSpots")
 	local raw = folder and folder:GetAttribute(`{kind}_{i}`)
 	if type(raw) ~= "string" then
 		return nil
 	end
-	local uid, col, open, waiting, order, stars, name = string.match(raw, "^(%d+)|(%d+)|(%d)|(%d+)|([^|]*)|(%d)|(.*)$")
+	local uid, col, open, waiting, order, stars, design, symbol, name = string.match(raw, "^(%d+)|(%d+)|(%d)|(%d+)|([^|]*)|(%d)|(%w*),(%w*)|(.*)$")
 	if not uid then
 		return nil
 	end
@@ -119,7 +119,7 @@ function Business.info(kind: string, i: number): Info?
 	for id in string.gmatch(order :: string, "[^,]+") do
 		table.insert(items, id)
 	end
-	return { userId = tonumber(uid) :: number, color = tonumber(col) :: number, open = open == "1", waiting = tonumber(waiting) :: number, order = items, stars = tonumber(stars) :: number, name = name :: string }
+	return { userId = tonumber(uid) :: number, color = tonumber(col) :: number, open = open == "1", waiting = tonumber(waiting) :: number, order = items, stars = tonumber(stars) :: number, design = if design ~= "" then design else nil, symbol = if symbol ~= "" then symbol else nil, name = name :: string }
 end
 
 -- The first FOR LEASE spot of a kind in this server (for the menu's FIND button).
@@ -690,7 +690,7 @@ end
 -- ---- Signs on shops ----------------------------------------------------------------------------
 
 -- Which cafes are someone's (by seed): their name and colour.
-local owners: { [number]: { name: string, color: number, open: boolean } } = {}
+local owners: { [number]: { name: string, color: number, open: boolean, design: string?, symbol: string? } } = {}
 
 local function paintSign(part: Instance)
 	local seed = part:GetAttribute("Biz")
@@ -756,6 +756,14 @@ local function spotOf(seed: number): any
 	return nil
 end
 
+-- The shop your business stands in (its first spot, if it has none here yet), as shared/Storefront
+-- takes one: at the origin, its front facing -z.
+function Business.shopUnit(kind: string, spot: number?): any
+	local list = BizSpots.list(kind)
+	local s = list[spot or 1] or list[1]
+	return { face = { 0, -1 }, theta = 0, front = { 0, 0 }, w = s.shop.w, seed = s.seed, kind = s.shop.kind, district = s.shop.district, nth = s.shop.nth }
+end
+
 local function shopSign(seed: number)
 	local o = owners[seed]
 	local was = ownSigns[seed]
@@ -808,7 +816,7 @@ local function shopSign(seed: number)
 	local m = Instance.new("Model")
 	m.Name = "OwnSign"
 	local at = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
-	for _, p in Storefront.ownSign({ kind = s.shop.kind, seed = seed, w = s.shop.w, district = s.shop.district, nth = s.shop.nth }, { name = o.name, tc = c.tc, bg = c.bg }) do
+	for _, p in Storefront.ownSign({ kind = s.shop.kind, seed = seed, w = s.shop.w, district = s.shop.district, nth = s.shop.nth }, { name = o.name, tc = c.tc, bg = c.bg, design = o.design, symbol = o.symbol }) do
 		p.sign = nil
 		local part = Farmland.make(p, at)
 		part.Parent = m
@@ -845,14 +853,14 @@ local function repaint()
 		for i, s in BizSpots.list(id) do
 			local info = Business.info(id, i)
 			if info then
-				fresh[s.seed] = { name = info.name, color = info.color, open = info.open }
+				fresh[s.seed] = { name = info.name, color = info.color, open = info.open, design = info.design, symbol = info.symbol }
 			end
 		end
 	end
 	local changed: { [number]: boolean } = {}
 	for seed, o in fresh do
 		local was = owners[seed]
-		if not was or was.name ~= o.name or was.color ~= o.color or was.open ~= o.open then
+		if not was or was.name ~= o.name or was.color ~= o.color or was.design ~= o.design or was.symbol ~= o.symbol or was.open ~= o.open then
 			changed[seed] = true
 		end
 	end

@@ -294,6 +294,23 @@ return function(test)
 		assert(t.store.u_1.owned.cart.name == "Doggo", "saved")
 	end)
 
+	test("business: a sign's style and symbol save with its colour, and only ones the editor has", function()
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		t.server:name(1, "cart", "Hot Diggity", { color = 3, design = "neon", symbol = "star" })
+		local cart = t.store.u_1.owned.cart
+		assert(cart.color == 3 and cart.design == "neon" and cart.symbol == "star", "saved")
+		assert(Rules.decode(t.store.u_1, 0).owned.cart.design == "neon", "and read back")
+		assert(string.find(t.server:spotInfo("cart", 1), "|neon,star|Hot Diggity$"), t.server:spotInfo("cart", 1))
+		t.now += 60
+		t.server:name(1, "cart", "Hot Diggity", { color = 4, design = "a|b", symbol = {} })
+		cart = t.store.u_1.owned.cart
+		assert(cart.color == 4 and cart.design == "neon" and cart.symbol == "star", "nonsense changes nothing")
+		t.now += 60
+		assert(t.server:name(1, "cart", "Hot Diggity", { design = "wood" }) == nil, "no colour, no sign")
+	end)
+
 	test("business: a shift serves the queue, pays tips and closes when you walk off", function()
 		local t = make()
 		t.server:buy(1, "cart")

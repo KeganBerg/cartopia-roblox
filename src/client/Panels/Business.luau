@@ -17,6 +17,9 @@ local Business = require(script.Parent.Parent.Business) :: any
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Business")) :: any
 local NameWait = require(Shared:WaitForChild("NameWait")) :: any
+local ShopSigns = require(Shared:WaitForChild("ShopSigns")) :: any
+local Storefront = require(Shared:WaitForChild("Storefront")) :: any
+local SignEditor = require(script.Parent.Parent.SignEditor) :: any
 
 local Panel = {}
 Panel.id = "business"
@@ -124,7 +127,7 @@ function Panel.open(ctx: any, arg: any): Instance
 	local busy = false
 	local render: () -> ()
 
-	local function ask(op: string, a: any?, b: any?, c: any?, done: ((data: any) -> ())?)
+	local function ask(op: string, a: any?, b: any?, c: any?, done: ((data: any) -> ())?, stay: boolean?)
 		if busy then
 			return
 		end
@@ -147,6 +150,9 @@ function Panel.open(ctx: any, arg: any): Instance
 					ctx.toast("Try again")
 				end
 				pcall(Sfx.error)
+				if stay then
+					return -- (what they've made stays on the screen, to change and try again)
+				end
 			end
 			render()
 		end)
@@ -301,7 +307,7 @@ function Panel.open(ctx: any, arg: any): Instance
 		end, { radius = 18, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00") })
 		Icons.draw("back", backFace, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		signBoard(content, own.name, own.color, { Position = UDim2.fromOffset(74, 0), Size = UDim2.fromOffset(330, 60) }, 310)
-		Ui.buy({ Name = "Rename", Position = UDim2.fromOffset(414, 2), Size = UDim2.fromOffset(120, 56), Parent = content }, "RENAME", "garage", function()
+		Ui.buy({ Name = "Rename", Position = UDim2.fromOffset(414, 2), Size = UDim2.fromOffset(120, 56), Parent = content }, if table.find(Business.SHOP_KINDS, k.id) then "SIGN" else "RENAME", "garage", function()
 			pcall(Sfx.click)
 			view = "name"
 			render()
@@ -362,6 +368,65 @@ function Panel.open(ctx: any, arg: any): Instance
 		end, 24)
 	end
 
+	-- ---- A shop's sign: client/SignEditor on the shop's own front ----
+	local function signEditor(k: any, own: any)
+		-- (A wide shop's middle 26 studs: the sign's the size it is there, and big on the screen.)
+		local unit = Business.shopUnit(k.id, own.spot)
+		unit.w = math.min(unit.w, 26)
+		local front = {}
+		Storefront.front(front, unit, 0)
+		local round = {}
+		for _, p in front do
+			if not p.sign and not p.who and p.s ~= "Car" then
+				table.insert(round, p)
+			end
+		end
+		-- The building round it, the room behind it and the sidewalk, plain: no sky through the door.
+		local H, half = Storefront.HEIGHT, unit.w / 2
+		for _, b in {
+			{ "Wall", 0, H + 15, 2, unit.w + 60, 30, 3, "#b5876b", "Brick" },
+			{ "Wall", half + 15, H / 2, 2, 30, H, 3, "#b5876b", "Brick" },
+			{ "Wall", -half - 15, H / 2, 2, 30, H, 3, "#b5876b", "Brick" },
+			{ "Room", 0, 9, 14, unit.w, 20, 1, "#6d5d4f", "SmoothPlastic" },
+			{ "Walk", 0, -0.6, -30, unit.w + 90, 1, 100, "#9a9ea4", "Concrete" },
+		} do
+			table.insert(round, { n = b[1], s = "Block", u = b[2], y = b[3], v = b[4], w = b[5], h = b[6], d = b[7], c = b[8], m = b[9], lod = "near" })
+		end
+		SignEditor.mount(content, {
+			look = { name = own.name, color = own.color, design = own.design or ShopSigns.DESIGN[Storefront.style(unit.kind, unit.seed, unit.district)] or "raised", symbol = own.symbol or (if table.find(ShopSigns.SYMBOLS, unit.kind) then unit.kind else "none") },
+			colors = Rules.COLORS,
+			nameMax = Rules.NAME_MAX,
+			front = round,
+			tab = if type(arg) == "table" then arg.tab else nil,
+			sign = function(l: any)
+				return Storefront.ownSign(unit, { name = if Rules.cleanName(l.name) then l.name else string.upper(k.short), tc = l.tc, bg = l.bg, design = l.design, symbol = l.symbol })
+			end,
+			view = { x = 0, y = 11, z = 0, w = unit.w },
+			save = if own.named then `SAVE 💰 {Business.commas(Rules.RENAME)}` else "SAVE FREE",
+			onBack = function()
+				view = "manage"
+				render()
+			end,
+			onSave = function(l: any)
+				local clean = Rules.cleanName(l.name)
+				if not clean then
+					ctx.toast(WHY.name :: string)
+					pcall(Sfx.error)
+					return
+				end
+				if clean == own.name and l.color == own.color and l.design == own.design and l.symbol == own.symbol then
+					view = "manage"
+					render()
+					return
+				end
+				ask("name", k.id, clean, { color = l.color, design = l.design, symbol = l.symbol }, function()
+					pcall(Sfx.reward)
+					view = "manage"
+				end, true)
+			end,
+		})
+	end
+
 	-- ---- The sign: name and colour ----
 	local nameText: string? = nil
 	local nameColor: number? = nil
@@ -371,6 +436,10 @@ function Panel.open(ctx: any, arg: any): Instance
 		if not k or not own then
 			view = "list"
 			listView()
+			return
+		end
+		if table.find(Business.SHOP_KINDS, kindId) then
+			signEditor(k, own)
 			return
 		end
 		nameText = nameText or own.name
