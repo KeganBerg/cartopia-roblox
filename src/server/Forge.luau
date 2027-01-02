@@ -32,7 +32,7 @@ local WARM = 2.5 -- seconds to look round before the drive's time starts
 local LATE = 0.6 -- behind the lava's front, for the network
 Server.WARM = WARM
 -- The Caldera, lent for the drive (server/IslandRentals builds it); theirs once they've splashed down.
-Server.RIDE = { id = "caldera", model = "caldera", name = "CALDERA", color = "#ff5a1f" }
+Server.RIDE = { id = "caldera", model = "caldera", name = "CALDERA", color = "#1b181d" }
 local REACH = 20 -- how near the way out, or the wheel, counts as being at it
 
 export type Opts = { sideQuests: any } -- server/SideQuests: state[uid], loaded[uid], mark(uid, key, value)
