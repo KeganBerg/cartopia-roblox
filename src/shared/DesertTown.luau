@@ -759,6 +759,9 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		local sy = 16.9
 		local iron = "#8a4b2a"
 		put("SpurShank", "Block", 0, sy - 2.6, -1.4, 7, 0.8, 0.5, iron, "Metal", { lod = "near" })
+		for _, e in { -1, 1 } do
+			put("SpurArm", "Block", e * 2.4, sy - 2.6, -0.65, 0.4, 0.4, 1.3, iron, "Metal", { lod = "near" }) -- holds it to the wall
+		end
 		put("SpurHeel", "Block", -3.8, sy - 1.6, -1.4, 0.8, 2.6, 0.5, iron, "Metal", { lod = "near", rz = 0.4 })
 		put("SpurHeel", "Block", 3.8, sy - 1.6, -1.4, 0.8, 2.6, 0.5, iron, "Metal", { lod = "near", rz = -0.4 })
 		put("SpurHub", "Cylinder", 0, sy, -1.7, 0.6, 1.6, 1.6, "#5a3018", "Metal", { lod = "near", ry = HALF_PI })
