@@ -438,7 +438,7 @@ function StreetGlow.step(dt: number)
 			local d = (p.Position - eye).Magnitude
 			-- (Soft round the one you're nearly under, whose real light is on.)
 			lay(g.flat, g.at, eye, StreetGlow.POOL_WIDE, StreetGlow.POOL_WIDE, g.color)
-			show(g.flat, StreetLight.pool(d, Reflections.showing(p)) * fade * g.level * math.clamp((d - 50) / 40, 0, 1))
+			show(g.flat, StreetLight.pool(d, Reflections.showing(p)) * fade * g.level * math.clamp((d - 30) / 40, 0, 1))
 		end
 	end
 	local S = StreetGlow.SHOP

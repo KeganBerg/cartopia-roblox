@@ -44,7 +44,8 @@ Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12, crowd = 24 }
 -- strength Studio passed), but hung higher and reaching the next lamp 84 studs on, so the road between
 -- two stays lit, about a sixth as bright as under one, as on a real street (shared/StreetLight.ground). At 32
 -- each was a small spot with a black gap after it.
-Reflections.STREET = { range = 74, lift = 15 }
+-- (Studio 2027-01-02: at the others' strength the dark road hardly showed it, so a third stronger.)
+Reflections.STREET = { range = 74, lift = 15, bright = 1.3 }
 -- (One light, not two in the same spot: its shadows cost once. Phones and Saver graphics go without them.)
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
 Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6"), shadows = true }
@@ -655,7 +656,7 @@ local function step(dt: number)
 		g.light.Range = at.range
 		g.light.Color = p.Color
 		local part = level[p] * share(bare, i, b.lights, focus, Reflections.REACH)
-		g.light.Brightness = Reflections.LAMP.brightness * fade * at.tone * part
+		g.light.Brightness = Reflections.LAMP.brightness * (if most then Reflections.STREET.bright else 1) * fade * at.tone * part
 		showing[p] = part
 	end
 	for i = nl + 1, shownLights do

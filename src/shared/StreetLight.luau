@@ -58,11 +58,13 @@ end
 -- A pool of light drawn on the ground under a lamp too far off to shine for real: how solid, `d` studs
 -- from the camera when its real light shows `real` (0..1). The two cross over, so a lamp you drive up
 -- to never changes at once; far off it sinks into the night.
-StreetLight.POOL = { reach = 480, peak = 0.42 }
+-- (Studio 2027-01-02: at 0.42, and none where the real light shone, they hardly showed on the road: now `keep`
+-- of one stays under a lamp that shines for real.)
+StreetLight.POOL = { reach = 480, peak = 0.56, keep = 0.35 }
 function StreetLight.pool(d: number, real: number): number
 	local P = StreetLight.POOL
 	local out = math.clamp((P.reach - d) / (P.reach * 0.6), 0, 1)
-	return P.peak * (1 - math.clamp(real, 0, 1)) * out * out * (3 - 2 * out)
+	return P.peak * (1 - (1 - P.keep) * math.clamp(real, 0, 1)) * out * out * (3 - 2 * out)
 end
 
 -- How strongly a street lamp shines on a car's paint, `along` studs ahead of it or behind and `across` to the
