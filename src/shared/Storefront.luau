@@ -959,12 +959,12 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	-- the arm short of the board, two hangers. All of it under the cornice, which stands out over the
 	-- pier (a strut through it showed as two broken pieces), and under the wall of the storey above.
 	-- Returns the height of the board's top.
-	local function hangBracket(a: number, b: number, wide: number, c: string): number
+	local function hangBracket(a: number, b: number, wide: number, c: string, lod: string?): number
 		local face = 0.1 - pierOut -- the pier's front
 		local arm, top = H - 1.2, H - 1.5
 		local tip = b - wide / 2 + 0.15
 		box("BracketPlate", a, arm - 1.35, face - 0.05, 0.6, 1.75, 0.2, c, "Metal", { lod = "fine" })
-		box("Bracket", a, arm, (face + tip) / 2, 0.25, 0.25, face - tip, c, "Metal")
+		box("Bracket", a, arm, (face + tip) / 2, 0.25, 0.25, face - tip, c, "Metal", { lod = lod or "near" })
 		put({ n = "BracketTip", s = "Ball", y = floor + arm + 0.125, w = 0.42, h = 0.42, d = 0.42, c = c, m = "Metal", lod = "fine" }, a, tip)
 		-- (Its foot in the plate, its head in the arm.)
 		local b0, y0, b1, y1 = face - 0.1, arm - 1.1, b + wide / 2 + 0.3, arm + 0.08
@@ -976,9 +976,18 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 		return top
 	end
 	local from = #out + 1
-	ShopSigns.dress({ look = (u :: any).look, put = put, box = box, bracket = hangBracket, seed = seed, kind = u.kind, style = style, name = if (u :: any).look then (u :: any).look.name else name, inner = inner, W = W, pierW = pierW, fasciaOut = fasciaOut, fascia = fasciaC, front = front, floor = floor, TOP = TOP, H = H, DOOR = DOOR, side = u.side, contrast = Storefront.contrast })
+	ShopSigns.dress({ look = (u :: any).look, out = out, put = put, box = box, bracket = hangBracket, seed = seed, kind = u.kind, style = style, name = if (u :: any).look then (u :: any).look.name else name, inner = inner, W = W, pierW = pierW, fasciaOut = fasciaOut, fascia = fasciaC, front = front, floor = floor, TOP = TOP, H = H, DOOR = DOOR, side = u.side, contrast = Storefront.contrast })
 	for k = from, #out do
 		out[k].sign = seed -- (client/Business puts an owner's own sign up in place of these)
+		out[k].order = seed * 0.618 % 1 -- (its moment in the dusk: one sign comes on as one)
+	end
+	local glow = if u.side then nil else ShopSigns.light(out, from)
+	for k = from, #out do
+		if glow and out[k].n ~= "SignRail" and out[k].lod ~= "fine" then
+			-- Its light on the sidewalk in front of it (client/SignLife).
+			out[k].signGlow = { c = glow, u = u.front[1] - bu * 7, y = floor, v = u.front[2] - bv * 7 }
+			break
+		end
 	end
 
 	-- Awnings and canopies.

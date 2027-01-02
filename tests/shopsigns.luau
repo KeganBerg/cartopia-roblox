@@ -43,6 +43,31 @@ return function(test)
 		return math.abs(u - p.u) < p.w / 2 and math.abs(y - p.y) < p.h / 2 and math.abs(v - p.v) < p.d / 2
 	end
 
+	test("shop signs: each city shop throws one light on its own sidewalk, and only quiet shops shut late", function()
+		for i, u in Metro.units() do
+			if i % 9 == 0 then
+				local pieces, lights = {}, 0
+				Storefront.front(pieces, { face = { 0, -1 }, theta = 0, front = { 0, 0 }, w = u.w, seed = u.seed, kind = u.kind, district = u.district, nth = u.nth }, 0)
+				for _, p in pieces do
+					if p.signGlow then
+						lights += 1
+						assert(p.signGlow.v == -7 and p.signGlow.u == 0 and p.lod ~= "fine", "in the middle of the sidewalk")
+					end
+				end
+				assert(lights == 1, `{u.name}: {lights} lights`)
+			end
+		end
+		for seed = 1, 200 do
+			for _, kind in { "tea", "burgers", "hotel", "bank", "games", "pharmacy" } do
+				assert(not ShopSigns.shuts(kind, seed), `{kind} never shuts`)
+			end
+		end
+		assert(ShopSigns.late(0.55) and not ShopSigns.late(0.3) and not ShopSigns.late(0.9), "shut in the small hours only")
+		local _, open = ShopSigns.panel({ n = "OpenSign", text = "OPEN", w = 3, h = 1.2, d = 0.1 }, 3)
+		local _, closed = ShopSigns.panel({ n = "OpenSign", text = "OPEN", w = 3, h = 1.2, d = 0.1 }, 3, true)
+		assert(#closed == #open + 2, "CLOSED has two letters more")
+	end)
+
 	test("shop signs: every style that hangs one out is looked at", function()
 		local seen = {}
 		for _, f in fronts do

@@ -136,7 +136,10 @@ function SignEditor.mount(parent: GuiObject, o: Options): () -> Look
 		local m = Instance.new("Model")
 		m.Name = "OwnSign"
 		for _, p in o.sign(look) do
-			p.sign = nil
+			p.sign, p.live, p.signGlow = nil, nil, nil
+			if p.lamp and (look.design == "neon" or look.design == "marquee") then
+				p.c, p.m, p.lamp, p.tube = p.lamp, "Neon", nil, nil
+			end
 			if p.n == "RoundBoard" then
 				hung = Vector3.new(p.u, p.y, p.v)
 			end

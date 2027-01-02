@@ -500,8 +500,9 @@ function Past.extra(out: Out, s: Shop, seed: number)
 			local u = sx * 4.6
 			box(out, "PoleArm", "Block", u, 6.1, -0.8, 0.4, 0.5, 0.9, CHROME, "Metal", { lod = "near" })
 			post(out, "PoleFoot", u, 5, -1.5, 0.7, 1.5, CHROME, "Metal", { lod = "near" })
-			for k = 0, 8 do
-				post(out, "PoleStripe", u, 5.7 + k * 0.42, -1.5, 0.44, 1, ({ "#d9303a", "#f7f4ec", "#2b55b0" })[k % 3 + 1], "SmoothPlastic", { lod = "near" })
+			-- (They climb, client/SignLife: one more waits down in the foot.)
+			for k = -1, 8 do
+				post(out, "PoleStripe", u, 5.7 + k * 0.42, -1.5, 0.44, 1, ({ "#d9303a", "#f7f4ec", "#2b55b0" })[k % 3 + 1], "SmoothPlastic", { lod = "near", live = "barber", liveK = k })
 			end
 			post(out, "PoleGlass", u, 5.7, -1.5, 3.8, 1.2, "#dff1f7", "Glass", { lod = "fine", t = 0.65 })
 			post(out, "PoleCap", u, 9.5, -1.5, 0.7, 1.5, CHROME, "Metal", { lod = "near" })

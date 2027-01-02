@@ -233,6 +233,26 @@ local function ownable(part: BasePart, seed: number)
 	end
 end
 
+-- What a shop sign does (client/SignLife): its light on the sidewalk, its moving pieces, its tubes.
+local function signLife(part: BasePart, p: any, frame: CFrame)
+	if p.order then
+		part:SetAttribute("Order", p.order)
+	end
+	if p.tube then
+		part:SetAttribute("Tube", true)
+	end
+	if p.signGlow then
+		part:SetAttribute("GlowColor", Color3.fromHex(p.signGlow.c))
+		part:SetAttribute("GlowAt", (frame * CFrame.new(p.signGlow.u, p.signGlow.y, p.signGlow.v)).Position)
+		part:AddTag("SignGlow")
+	end
+	if p.live then
+		part:SetAttribute("Live", p.live)
+		part:SetAttribute("LiveK", p.liveK)
+		part:AddTag("SignLive")
+	end
+end
+
 -- One piece as a part, at frame (the yard's level, along the road, away from it).
 local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	local part: BasePart
@@ -247,6 +267,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		if p.sign then
 			ownable(mesh, p.sign)
 		end
+		signLife(mesh, p, frame)
 		return mesh, at
 	end
 	if p.s == "Wedge" then
@@ -479,6 +500,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			gui.Parent = part
 		end
 	end
+	signLife(part, p, frame)
 	if p.sign then
 		ownable(part, p.sign)
 	elseif p.biz then

@@ -168,7 +168,7 @@ end
 -- the board's middle as you read it (x to the right, `out` its middle's way off the face). Nil for a
 -- board that stays as text: a menu's small print, or a mark the letters haven't got.
 ShopSigns.PANEL_MOST = 26
-function ShopSigns.panel(p: any, seed: number): (any?, { any }?)
+function ShopSigns.panel(p: any, seed: number, closed: boolean?): (any?, { any }?)
 	local text = string.upper(p.text)
 	local open = p.n == "OpenSign"
 	local font, look = "poppins", { c = p.tc or "#ffffff", m = "SmoothPlastic", d = 0.07, track = 0.06 }
@@ -178,6 +178,9 @@ function ShopSigns.panel(p: any, seed: number): (any?, { any }?)
 		-- Script in glass tube on a dark backing, a line of tube over it and under it.
 		text, font = "Open", "pacifico"
 		look = { c = pick({ "#ff3d7f", "#19d3f0", "#ffb01f", "#58e04a", "#ff5a36" }, seed, 81), m = "Neon", d = 0.08, track = 0 }
+		if closed then
+			text, look.c = "Closed", "#ff4a3d"
+		end
 		board.c, board.m = "#17171d", "SmoothPlastic"
 	end
 	local lines, letters = string.split(text, "\n"), 0
@@ -288,7 +291,7 @@ function ShopSigns.board(look: any, w: number, h: number, mark: boolean?): ({ an
 				add("SignLine", e * (w / 2 - 0.28), 0, face, 0.09, h - 0.65, 0.03, ink, "Metal", { lod = "fine" })
 			end
 		elseif design == "neon" then
-			ink, lamp, lm, edge = look.tube or ShopSigns.tube(look.tc, look.bg), nil, "Neon", 0.6
+			ink, lamp, lm, edge = ShopSigns.tube(look.tc, look.bg), nil, "Neon", 0.6
 			for _, e in { -1, 1 } do
 				add("Tube", 0, e * (h / 2 - 0.2), face, w - 0.6, 0.12, 0.12, ink, "Neon")
 			end
@@ -499,6 +502,38 @@ function ShopSigns.carve(out: { any }, p: any, seed: number)
 end
 
 -- o: the front's put, box and sizes (Storefront.front).
+-- Trades whose hung symbol steams: a cup, a bowl, a basket.
+local HOT: { [string]: boolean } = { tea = true, ramen = true, dimsum = true, chowder = true }
+
+-- One shop in this many of those with neon has a tube on its way out.
+ShopSigns.FAULTY = 0.16
+
+-- The colour a shop's sign throws on the sidewalk, from its pieces (from the `from`th on): its tubes',
+-- its lit box's, or its letters'. Nil for one that isn't lit.
+function ShopSigns.light(pieces: { any }, from: number): string?
+	local warm = nil
+	for k = from, #pieces do
+		local p = pieces[k]
+		if p.tube or p.n == "MarqueeFace" then
+			return p.lamp
+		elseif p.lamp and (not warm or p.n == "Letter") then
+			warm = p.lamp
+		end
+	end
+	return warm
+end
+
+-- Does this shop shut for the small hours? Half of those nobody needs at three in the morning: never one
+-- where people eat, play or sleep, and never one with a job to do in it (a bank, a jeweller). (shut: from midnight till the sky greys.)
+local SHUTS: { [string]: boolean } = { boutique = true, gallery = true, shoes = true, optics = true, florist = true, books = true, herbal = true, vinyl = true }
+function ShopSigns.shuts(kind: string, seed: number): boolean
+	return SHUTS[kind] == true and hash(seed, 92) < 0.6
+end
+-- (phase: shared/Game/clock.dayPhase, 0.5 the middle of the night.)
+function ShopSigns.late(phase: number): boolean
+	return phase >= 0.5 and phase < 0.7
+end
+
 function ShopSigns.dress(o: any)
 	local seed, style, kind = o.seed, o.style, o.kind
 	local put, box, floor, TOP, H = o.put, o.box, o.floor, o.TOP, o.H
@@ -516,7 +551,7 @@ function ShopSigns.dress(o: any)
 			if g then
 				if g[4] > 0 then
 					-- (Read from the street, left is +a.)
-					put({ n = "Letter", s = "Mesh", mesh = `letters:{font}:{string.byte(ch)}`, y = y + (g[3] + g[5] / 2) * cap, w = g[4] * cap, h = g[5] * cap, d = d, c = look.c, m = look.m or "SmoothPlastic", lamp = look.lamp or (if look.unlit then nil else WARM), lod = look.lod }, a - (x + g[2] + g[4] / 2) * cap, b - d / 2)
+					put({ n = "Letter", s = "Mesh", mesh = `letters:{font}:{string.byte(ch)}`, y = y + (g[3] + g[5] / 2) * cap, w = g[4] * cap, h = g[5] * cap, d = d, c = look.c, m = look.m or "SmoothPlastic", lamp = look.lamp or (if look.unlit then nil else WARM), tube = look.tube, lod = look.lod }, a - (x + g[2] + g[4] / 2) * cap, b - d / 2)
 				end
 				x += g[1] + track
 			end
@@ -574,8 +609,29 @@ function ShopSigns.dress(o: any)
 			put(p, a, b)
 		end
 	end
+	-- A record shop's: a real record hung out on its edge, its label turning.
+	local function record(c: string, iron: string)
+		if o.side then
+			return
+		end
+		local a = (if hash(seed, 40) < 0.5 then -1 else 1) * (o.W / 2 - o.pierW / 2)
+		local b = o.front - 2.6
+		local mid = o.bracket(a, b, 2.6, iron, "fine") - 1.6
+		local function disc(n: string, w: number, dia: number, col: string, m: string, lod: string)
+			put({ n = n, s = "Cylinder", y = floor + mid, w = w, h = dia, d = dia, c = col, m = m, lod = lod }, a, b)
+		end
+		disc("Record", 0.24, 3.2, "#121214", "SmoothPlastic", "near")
+		disc("RecordGroove", 0.28, 2.5, "#26262b", "Metal", "fine")
+		disc("RecordLabel", 0.38, 1.5, c, "SmoothPlastic", "fine")
+		put({ n = "RecordBand", s = "Block", y = floor + mid, w = 0.42, h = 0.3, d = 1.3, c = "#f6f7f8", m = "SmoothPlastic", lod = "fine", live = "spin" }, a, b)
+		disc("RecordHole", 0.46, 0.24, "#121214", "SmoothPlastic", "fine")
+	end
 	-- A round board hung out over the sidewalk with the trade's symbol on both sides.
 	local function roundel(c: string, rim: string, ink: string, iron: string)
+		if kind == "vinyl" and not o.look then
+			record(rim, iron)
+			return
+		end
 		if not Letters.icon[kind] or o.side then
 			return -- (one to a shop: not on a corner shop's second front too)
 		end
@@ -583,7 +639,7 @@ function ShopSigns.dress(o: any)
 		local b = o.front - 2.6
 		local top = o.bracket(a, b, 2.6, iron)
 		local mid = top - 1.55
-		put({ n = "RoundRim", s = "Cylinder", y = floor + mid, w = 0.28, h = 3.1, d = 3.1, c = rim, m = "Metal", lod = "fine" }, a, b)
+		put({ n = "RoundRim", s = "Cylinder", y = floor + mid, w = 0.28, h = 3.1, d = 3.1, c = rim, m = "Metal", lod = "fine", live = if HOT[kind] then "steam" else nil }, a, b)
 		put({ n = "RoundBoard", s = "Cylinder", y = floor + mid, w = 0.4, h = 2.75, d = 2.75, c = c, m = "SmoothPlastic", lod = "near" }, a, b)
 		for _, sd in { -1, 1 } do
 			symbol(a + sd * 0.24, mid, b, 1.65, 0.12, ink, if rim == ink then "Metal" else nil, { ry = sd * -math.pi / 2 })
@@ -621,6 +677,11 @@ function ShopSigns.dress(o: any)
 		end
 	end
 
+	-- Glass tube: its colour by day, neon after dark (client/SignLife has it stutter as it comes on).
+	local function tubing(c: string, l: any): any
+		l.c, l.lamp, l.tube = c, c, true
+		return l
+	end
 	local most = math.min(o.inner - 3, 26)
 	local function upper(s: string): string
 		return string.upper(s)
@@ -658,7 +719,7 @@ function ShopSigns.dress(o: any)
 			goosenecks(w, "#1b1b1b", math.min(o.front, b - 0.1))
 		elseif design == "neon" then
 			box("SignBoard", 0, y0, b, o.inner - 0.6, h, 0.35, "#17171d", "Metal")
-			line("pacifico", ShopSigns.title(name), 1.9, most, 0, b - 0.3, { c = look.tube or ShopSigns.tube(ink, bg), m = "Neon", d = 0.16 })
+			line("pacifico", ShopSigns.title(name), 1.9, most, 0, b - 0.3, tubing(ShopSigns.tube(ink, bg), { d = 0.16 }))
 		elseif design == "marquee" then
 			local w = math.min(math.clamp(ShopSigns.width("limelight", ShopSigns.title(name), 0.05) * 1.7 + 4, 15, 24), o.inner - 2)
 			marquee(w, y0 - 0.1, h + 0.2, b, bg)
@@ -740,7 +801,23 @@ function ShopSigns.dress(o: any)
 		-- One line of script in glass tube on black, and what it is in small white capitals.
 		local tube = pick({ "#19d3f0", "#ff3da8", "#58e04a", "#ffb01f" }, seed, 5)
 		local b = -o.fasciaOut
-		lockup("pacifico", "josefin", 0, (TOP + H) / 2, b - 0.2, 3.8, most, { c = tube, m = "Neon", d = 0.16, track = 0, one = 0.66, first = 0.64, second = 0.3, gap = 0.55 }, { c = "#f3f3f6", d = 0.2, lamp = "#ffe9cf" })
+		local at = #(o.out or {})
+		lockup("pacifico", "josefin", 0, (TOP + H) / 2, b - 0.2, 3.8, most, tubing(tube, { d = 0.16, track = 0, one = 0.66, first = 0.64, second = 0.3, gap = 0.55 }), { c = "#f3f3f6", d = 0.2, lamp = "#ffe9cf" })
+		if o.out and hash(seed, 90) < ShopSigns.FAULTY then
+			-- (One letter of the name, buzzing on and off.)
+			local tubes = {}
+			for k = at + 1, #o.out do
+				if o.out[k].tube then
+					table.insert(tubes, o.out[k])
+				end
+			end
+			if #tubes > 2 then
+				tubes[1 + math.floor(hash(seed, 91) * #tubes) % #tubes].live = "faulty"
+			end
+		end
+		if kind == "vinyl" then
+			record(tube, "#1b1b1b")
+		end
 	elseif style == "diner" then
 		-- A picture-house marquee: a lit white face with black letters, bulbs all round it.
 		local w, y0, h, deep = math.min(o.inner - 2, 24), TOP + 0.35, 3.3, 1.5

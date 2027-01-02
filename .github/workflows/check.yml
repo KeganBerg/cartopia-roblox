@@ -123,6 +123,10 @@ jobs:
       - name: City lights on the car and the road
         run: lune run tools/emulate/streetshine.luau build/place.rbxl
 
+      # Shop signs light the sidewalk softly in their own colour, only after dark; tubes and records move.
+      - name: Shop signs at night
+        run: lune run tools/emulate/signlife.luau build/place.rbxl
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 

@@ -25,6 +25,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local ShopSigns = require(Shared:WaitForChild("ShopSigns")) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift"))
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InView = require(script.Parent:WaitForChild("InView"))
 local Knocks = require(script.Parent:WaitForChild("Knocks"))
@@ -58,7 +61,7 @@ local ZEBRA = CityStreets.KERB + 5.5
 local WAIT = CityStreets.KERB + 2
 
 -- A shop's door, on a block's side: where along the side, and the points out front and inside.
-type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, floor: number }
+type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, floor: number, shuts: boolean }
 
 type Walker = {
 	drawnAt: Vector3?, -- where they were last drawn (nil: not by draw)
@@ -178,6 +181,7 @@ local function loadDoors()
 				inside = { lx - fx * 5, lz - fz * 5 },
 				inward = { -fx, -fz },
 				floor = u.y,
+				shuts = ShopSigns.shuts(u.kind, u.seed),
 			})
 		end
 	end
@@ -204,8 +208,9 @@ local function nextLeg(w: Walker, rng: Random)
 		local there = if side == 1 or side == 3 then tx - cx else tz - cz
 		local lo, hi = math.min(here, there) + 6, math.max(here, there) - 6
 		local choices = {}
+		local late = ShopSigns.late(clock.dayPhase(ClockShift.now()))
 		for _, door in list do
-			if door.side == side and door.along > lo and door.along < hi then
+			if door.side == side and not (late and door.shuts) and door.along > lo and door.along < hi then
 				table.insert(choices, door)
 			end
 		end
