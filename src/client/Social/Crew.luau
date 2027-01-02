@@ -27,6 +27,7 @@ local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
 local HQ = require(script.Parent.HQ)
+local Duel = require(script.Parent.Duel)
 local Banner = require(script.Parent.Banner)
 local CrewLevels = require(ReplicatedStorage.Shared.CrewLevels) :: any
 local CrewMissions = require(ReplicatedStorage.Shared.CrewMissions) :: any
@@ -892,6 +893,11 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			return order
 		end
 		local me = Players.LocalPlayer and Players.LocalPlayer.UserId or 0
+		-- The other crews here, to race live (Social/Duel).
+		local rivals = res.rivals or {}
+		local function showdown()
+			Duel.card(list, { look = Crew.look, crest = Crew.crest, rivals = rivals, kit = kit, next = nextOrder })
+		end
 		local function open(op: string, arg: any)
 			-- Opened: the reward sound and a confetti shower (the counters' own bumps show the pay).
 			call(op, arg, function()
@@ -1212,6 +1218,9 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					Ui.text({ Name = "Text", Text = it[2], TextSize = ts, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(ts + 8, 0), Size = UDim2.new(0, textW + 2, 1, 0), Parent = inner })
 				end
 			end
+			if #rivals > 0 then
+				showdown()
+			end
 			HQ.card(list, { look = Crew.look, crew = c, hq = res.hq, officer = officer, next = nextOrder, show = show })
 			-- The week's three missions (shared/CrewMissions): what each puts in the headquarters' fund
 			-- stands at the end of its line, a tick once it's paid.
@@ -1353,6 +1362,9 @@ function Crew.draw(list: Instance, kit: any, state: any)
 
 		-- ── WAR ──
 		elseif view == "war" then
+			if #rivals > 0 then
+				showdown()
+			end
 			if not x then
 				local none = card(list, nextOrder(), 150, "NoWar")
 				Ui.text({ Text = "⚔️", TextSize = 48, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 56), Parent = none })
@@ -1467,6 +1479,9 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					words(row, `VS {wr.rival.emblem} {wr.rival.tag}`, 20, { Position = UDim2.fromOffset(44, 4), Size = UDim2.new(1, -200, 0, 34) })
 					words(row, `{Ui.commas(wr.us)} - {Ui.commas(wr.them)}`, 22, { TextColor3 = if wr.result == "win" then GREEN elseif wr.result == "loss" then RED else Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(150, 34) })
 				end
+			end
+			if #rivals == 0 then
+				showdown()
 			end
 
 		-- ── CHESTS ──

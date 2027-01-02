@@ -99,6 +99,10 @@ local function answer(q)
 		mine.here = mates
 		mine.hq = hqShort
 		mine.crew.banner, mine.crew.glow = process.env.BANNER, process.env.GLOW
+		mine.rivals = {}
+		for i = 1, tonumber(process.env.RIVALS) or 0 do
+			mine.rivals[i] = { id = `x{i}`, name = ({ "Night Riders", "Maximum Overdrive Racing" })[i], tag = ({ "NITE", "MAXO" })[i], emblem = ({ "💀", "🦈" })[i], color = ({ "#43a047", "#1e88e5" })[i], n = 5 - i }
+		end
 		mine.missions = {}
 		for i, m in Missions.of("2027-01-04") do
 			local t = Missions.target(m, 9)
@@ -205,6 +209,16 @@ roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, op, ar
 			rows[i] = { id = if i == 2 and mine then mine.crew.id else `x{i}`, name = t[1], tag = t[2], emblem = t[3], color = t[4], banner = t[5], level = 5 - i, likes = 1240 // i ^ 3, visits = 3100 // i ^ 2, shut = i == 4 or nil }
 		end
 		return true, { rows = rows, champ = "x1" }
+	elseif remote.Name == "Social" and op == "sent" then
+		return true, { gifts = {}, cards = {} }
+	elseif remote.Name == "Social" and op == "invites" then
+		return true, { joined = 0, reached = 0, gems = 0 }
+	elseif remote.Name == "Social" and op == "players" then
+		local out = {}
+		for i = 2, 7 do
+			out[i - 1] = { id = i, name = NAMES[i], townName = NAMES[i] .. "'s Town", level = i * 3, trophies = i * 10, helped = 0, friend = i == 4 }
+		end
+		return true, out
 	elseif remote.Name == "Social" and op == "crewPeople" then
 		return true, { people = { { id = 2, name = "Rosa", level = 6 }, { id = 5, name = NAMES[5], level = 14 } }, taken = {}, sent = { 5 } }
 	elseif remote.Name == "Social" and op == "crewLadder" then
@@ -300,11 +314,51 @@ if not only or table.find(only:split(","), "popup") then
 		end
 	end
 end
--- The card a guest sees in another crew's headquarters (client/CrewRow.guestPill).
-if only and table.find(only:split(","), "guest") then
+-- What draws over the town, one shot each: the card a guest sees in another crew's headquarters
+-- (client/CrewRow.guestPill), squads' and showdowns' cards and pill. And the squad's page.
+if only and table.find(only:split(","), "over") then
+	local Showdown, Squads, TeamCard = emu.require(client.Showdown), emu.require(client.Squads), emu.require(client.TeamCard)
+	emu.require(client.RacewayHud).layout = function() end
 	local Row = emu.require(client.CrewRow)
+	local us = { name = "Sunset Drifters", tag = "SDX9", emblem = "🔥", color = "#e53935", n = 3 }
+	local them = { name = "Maximum Overdrive Racing", tag = "MAXO", emblem = "🦈", color = "#1e88e5", n = 2 }
+	local function scored(a, b)
+		local x, y = table.clone(us), table.clone(them)
+		x.pts, y.pts = a, b
+		return x, y
+	end
+	local u2, t2 = scored(18, 14)
+	local function card(o)
+		return function(root)
+			local c = TeamCard.draw(root, o, function() end)
+			c.AnchorPoint, c.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70)
+		end
+	end
+	local function pill(v, left)
+		return function(root)
+			Showdown.pill(root, v, left)
+		end
+	end
+	local function guest(text)
+		return function()
+			player:SetAttribute("HQGuest", text)
+			Row.guestPill()
+		end
+	end
+	local shots = {
+		guest = guest("1240|0|Sunset Drifters"),
+		guestlong = guest("3|1|Maximum Overdrive Racing"),
+		call = card(Squads.callCard({ kind = "race", name = "Maximilian the Great" })),
+		calldepths = card(Squads.callCard({ kind = "depths", name = "Rosa" })),
+		asked = card(Showdown.card({ phase = "ask", asked = true, us = us, them = them })),
+		grid = card(Showdown.card({ phase = "grid", us = us, them = them })),
+		pillask = pill({ phase = "ask", mine = true, us = us, them = them }, 21),
+		pillgrid = pill({ phase = "grid", us = us, them = them }, 32),
+		pillrace = pill({ phase = "race", on = true, us = u2, them = t2 }, 0),
+		pilldone = pill({ phase = "done", won = true, coins = 5000, us = u2, them = t2 }, 0),
+	}
 	for name, wh in SIZES do
-		for shot, text in { guest = "1240|0|Sunset Drifters", guestlong = "3|1|Maximum Overdrive Racing" } do
+		for shot, draw in shots do
 			local W, H = wh[1], wh[2]
 			local gui = Instance.new("ScreenGui")
 			gui.Name = "Cartopia"
@@ -313,8 +367,43 @@ if only and table.find(only:split(","), "guest") then
 			Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#5b6b52"), BorderSizePixel = 0, Parent = gui })
 			local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
 			Ui.new("UIScale", { Scale = sc, Parent = root })
-			player:SetAttribute("HQGuest", text)
-			Row.guestPill()
+			draw(root)
+			Emu.resumeWaits()
+			fs.writeFile(`build/crew-over{shot}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+			gui:Destroy()
+		end
+	end
+end
+if only and table.find(only:split(","), "squad") then
+	roblox.implementMethod("Player", "GetFriendsOnline", function()
+		return { { VisitorId = 90, UserName = "MiloMoves", DisplayName = "Milo", PlaceId = game.PlaceId, GameId = "other", LocationType = 4 } }
+	end)
+	roblox.implementMethod("Players", "GetFriendsAsync", function()
+		error("offline")
+	end)
+	local HttpService = game:GetService("HttpService")
+	local function squad(n)
+		local list = {}
+		for i = 1, n do
+			list[i] = { id = if i == 1 then 1 else 8 + i, name = NAMES[if i == 1 then 1 else 8 + i] }
+		end
+		return serde.encode("json", { list = if n > 0 then list else nil, asks = {}, sent = { 3 } })
+	end
+	player:SetAttribute("CrewLook", "🔥|#e53935|SDX9")
+	reset(true)
+	for name, wh in SIZES do
+		for shot, n in { squadnone = 0, squadfour = 4, squadtab = 3 } do
+			local W, H = wh[1], wh[2]
+			player:SetAttribute("Squad", squad(n))
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "Hud"
+			gui.Parent = player.PlayerGui
+			local sc = math.clamp(math.min(W / 1280, H / 800), 0.55, 1)
+			Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#5b6b52"), BorderSizePixel = 0, Parent = gui })
+			local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
+			Ui.new("UIScale", { Scale = sc, Parent = root })
+			Friends.open({ gui = root, close = function() end, toast = function() end, setVisit = function() end, open = function() end }, if shot == "squadtab" then nil else "squad")
+			Emu.resumeWaits()
 			Emu.resumeWaits()
 			fs.writeFile(`build/crew-{shot}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 			gui:Destroy()

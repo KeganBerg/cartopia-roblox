@@ -43,7 +43,7 @@ end
 
 function TeamUp.start(remotes: Instance, hooks: Hooks): any
 	local route = table.clone(Ev.RACE)
-	route.id, route.name = "showdown", "Race"
+	route.id, route.name = "showdown", "Crew Showdown"
 	local race = HubRace.new(route, hooks.pitch, Raceway.onGrid)
 	race:setHeights(function(): number
 		return Raceway.FLOOR_Y

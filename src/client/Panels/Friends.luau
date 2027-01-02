@@ -22,6 +22,7 @@ local MeetTab = require(script.Parent.Parent.Social.Meet)
 local CrewTab = require(script.Parent.Parent.Social.Crew)
 local TownsTab = require(script.Parent.Parent.Social.Towns)
 local Card = require(script.Parent.Parent.Social.Card)
+local Squad = require(script.Parent.Parent.Social.Squad)
 local Postcards = require(script.Parent.Parent.Social.Postcards)
 
 local Friends = {}
@@ -206,6 +207,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 	local first = if arg == "leaders" or arg == "meet" or arg == "clan" or arg == "towns" then arg elseif arg == "crewwar" then "clan" else "friends"
 	local pick: (string) -> ()
 	local show: (string) -> ()
+	local drawSquad: () -> ()
 	_, pick = Ui.tabs(body, {
 		{ id = "friends", label = "👫 Friends" },
 		{ id = "clan", label = "🛡️ Crew" },
@@ -313,16 +315,20 @@ function Friends.open(ctx: any, arg: any?): Instance
 				order += 1
 				return order
 			end
+			Squad.card(list, { order = nextOrder(), avatar = avatar, open = function()
+				shown = ""
+				show("squad")
+			end })
 			-- Two buttons side by side: Invite (where sharing is allowed) and Trade cars (Panels/Trade:
 			-- the same menu as the hub's Trading Post, from anywhere).
-			local top = Ui.new("Frame", { Name = "TopButtons", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Parent = list })
-			Ui.buy({ Name = "TradeCars", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Size = if canInvite then UDim2.new(0.5, -6, 0, 54) else UDim2.new(1, 0, 0, 54), Parent = top }, "🤝 Trade cars", "garage", function()
+			local top = Ui.new("Frame", { Name = "TopButtons", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 68), BackgroundTransparency = 1, Parent = list })
+			Ui.buy({ Name = "TradeCars", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = if canInvite then UDim2.new(0.5, -6, 0, 54) else UDim2.new(1, 0, 0, 54), Parent = top }, "🤝 Trade cars", "garage", function()
 				ctx.open("trade")
 			end, 22)
 			if canInvite then
 				-- Invite rewards (server/Invites, the web's lib/invite.ts): both get the gems once a
 				-- new player who joins from the invite reaches the level.
-				Ui.buy({ Name = "Invite", Position = UDim2.fromOffset(0, 2), Size = UDim2.new(0.5, -6, 0, 54), Parent = top }, `🔗 Invite  💎 {INVITE_GEMS} each`, "green", function()
+				Ui.buy({ Name = "Invite", Position = UDim2.fromOffset(0, 8), Size = UDim2.new(0.5, -6, 0, 54), Parent = top }, `🔗 Invite  💎 {INVITE_GEMS} each`, "green", function()
 					pcall(SocialService.PromptGameInvite, SocialService, me)
 				end, 22)
 				local hint = if okInvites and stats.joined > 0 then `👥 {stats.joined} joined   ⭐ {stats.reached} reached level {INVITE_LEVEL}   💎 {stats.gems} earned` else `You both get 💎{INVITE_GEMS} when a new player you invite reaches level {INVITE_LEVEL}`
@@ -418,13 +424,41 @@ function Friends.open(ctx: any, arg: any?): Instance
 		end)
 	end
 
+	-- The squad's page (Social/Squad), drawn again as anyone joins, leaves or answers.
+	drawSquad = function()
+		task.spawn(function()
+			local ok, here = Remote.social("players", nil, true)
+			if not overlay.Parent or shown ~= "squad" then
+				return
+			end
+			clear()
+			Squad.page(list, { avatar = avatar, here = if ok then here else {}, toast = ctx.toast, ctx = ctx, back = function()
+				shown = ""
+				show("friends")
+			end })
+		end)
+	end
+	local squadHeard = me:GetAttributeChangedSignal("Squad"):Connect(function()
+		if shown == "squad" then
+			drawSquad()
+		elseif shown == "friends" then
+			shown = ""
+			show("friends")
+		end
+	end)
+	overlay.Destroying:Connect(function()
+		squadHeard:Disconnect()
+	end)
+
 	show = function(id: string)
 		if shown == id then
 			return
 		end
 		shown = id
 		clear()
-		if id == "leaders" then
+		if id == "squad" then
+			drawSquad()
+		elseif id == "leaders" then
 			Leaders.draw(list, { row = row, heading = heading, note = note, visit = visit, card = card, tab = function(to: string)
 				pick(to)
 			end }, leaderState)
@@ -438,7 +472,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 			drawFriends()
 		end
 	end
-	show(first)
+	show(if arg == "squad" then "squad" else first)
 	return overlay
 end
 

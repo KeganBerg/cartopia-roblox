@@ -137,6 +137,7 @@ end
 local function opening(self: any, c: Cur)
 	local now = self.deps.clock()
 	c.phase, c.ends = "grid", now + Rules.GRID
+	self.deps.race.info.name = if c.kind == "squad" then "Squad Race" else "Crew Showdown"
 	self.deps.race:open({ start = now, goAt = c.ends, stop = c.ends + self.deps.race.run })
 end
 
