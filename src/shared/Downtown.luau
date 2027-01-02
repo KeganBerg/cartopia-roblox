@@ -92,6 +92,52 @@ local function masses(l: any): { { any } }
 	return list
 end
 
+local ROOFS = { "#5c5f61", "#716d66", "#4d5154", "#7b7670" }
+
+-- Sides of a building's masses that its others stand right against, as high or higher, all the way
+-- across (a row's party walls, a bay's back in its tower): nobody ever sees them, so they get no windows (each side's are a picture by day and another lit
+-- one after dark).
+local SIDES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+local function hide(out: { Piece })
+	local list = {}
+	for _, p in out do
+		if p.win then
+			table.insert(list, p)
+		end
+	end
+	for _, p in list do
+		local blind: { { number } } = table.clone(p.blind or {})
+		for _, f in SIDES do
+			local wide = if f[1] ~= 0 then p.d else p.w
+			local covered = true
+			for k = 0, 12 do
+				local a = (k / 12 - 0.5) * (wide - 0.6)
+				local u = p.u + f[1] * (p.w / 2 + 0.3) + (if f[1] ~= 0 then 0 else a)
+				local v = p.v + f[2] * (p.d / 2 + 0.3) + (if f[1] ~= 0 then a else 0)
+				local behind = false
+				for _, o in list do
+					if o ~= p and o.y + o.h / 2 >= p.y + p.h / 2 - 0.1 and math.abs(u - o.u) <= o.w / 2 and math.abs(v - o.v) <= o.d / 2 then
+						behind = true
+						break
+					end
+				end
+				if not behind then
+					covered = false
+					break
+				end
+			end
+			local there = false
+			for _, b in blind do
+				there = there or (b[1] == f[1] and b[2] == f[2])
+			end
+			if covered and not there then
+				table.insert(blind, f)
+			end
+		end
+		p.blind = if #blind > 0 then blind else nil
+	end
+end
+
 -- One building, in its own frame (street level y = 0.6): its walk-in shops, then what's over them.
 local function building(l: any, winter: boolean): { Piece }
 	local out: { Piece } = {}
@@ -147,12 +193,20 @@ local function building(l: any, winter: boolean): { Piece }
 		table.insert(out, p)
 	end
 	if l.row then
+		-- Felt roofs inside their coping (snow in winter), not the walls' own colour over the top.
+		for _, p in made do
+			if p.n == "Upper" and p.w > 6 and p.d > 6 then
+				local top_ = p.y + p.h / 2
+				table.insert(out, { n = "RowRoof", s = "Block", u = p.u, y = top_ + 0.16, v = p.v, w = p.w - 1.8, h = 0.92, d = p.d - 1.8, c = if winter then "#e8eef2" else ROOFS[1 + math.floor(hash(l.seed + math.floor(p.u), 77) * #ROOFS)], m = if winter then "Snow" else "Concrete", lod = "both" })
+			end
+		end
 		-- The back of the block, behind the shops' own buildings.
 		local m = list[1]
 		if not m[7] then
 			add("Tower", m, Metro.BASE, m[2], 0, l.hex, "SmoothPlastic", "both", { solid = true, win = true, shadow = true, seed = l.seed })
 			add("RoofDeck", m, m[2], m[2] + 0.3, -0.05, if winter then "#e8eef2" else "#6a6d6e", if winter then "Snow" else "Concrete", "both")
 		end
+		hide(out)
 		return out
 	end
 	local style = Facades.style(l.seed, l.hex)
@@ -192,6 +246,7 @@ local function building(l: any, winter: boolean): { Piece }
 		end
 		table.insert(out, { n = "Light", s = "Ball", u = top[5], y = y + 39.6, v = top[6], w = 1.8, h = 1.8, d = 1.8, c = "#ff3030", m = "Neon", lod = "both" })
 	end
+	hide(out)
 	return out
 end
 
@@ -285,16 +340,57 @@ local function townSign(out: { Piece }, sc: number, turn: number, winter: boolea
 		end
 	end
 	if not winter then
+		-- (Two rows, leaves under each flower.)
 		local blooms = { "#e0455e", "#f2b632", "#f4f1ea" }
-		for k = -7, 7 do
-			add("BedBloom", "Ball", k * 2.1, 2.05, 5.9 + 0.3 * (k % 2), 1.1, 1.1, 1.1, blooms[1 + k % 3], "SmoothPlastic", "fine")
-			add("BedLeaf", "Ball", k * 2.1 + 0.9, 1.8, 6.1, 0.9, 0.7, 0.9, "#4d7a3f", "Grass", "fine")
+		for k = -11, 11 do
+			local q = if k % 2 == 0 then 5.3 else 6.2
+			add("BedLeaf", "Ball", k * 1.42, 1.85, q, 1.2, 1.2, 1.2, "#4d7a3f", "Grass", "fine")
+			add("BedBloom", "Ball", k * 1.42, 2.45, q, 0.72, 0.72, 0.72, blooms[1 + k % 3], "SmoothPlastic", "fine")
 		end
 	end
 	for _, a in { -11, 0, 11 } do
 		-- Spotlights in the bed, tipped up at the letters.
 		add("SignSpot", "Block", a, 2.1, 5, 1.3, 0.8, 0.9, "#25282c", "Metal", "fine", { rx = 0.6 })
 		add("SignSpotGlass", "Block", a, 2.6, 4.75, 1, 0.12, 0.6, "#fff1cf", "Glass", "fine", { lamp = "#ffe2b0", light = { range = 20, brightness = 1.2, colour = "#ffe2b0" } })
+	end
+end
+
+-- The square's other three corners: a brick-edged bed along each side, a clipped hedge behind rows of
+-- flowers in the season's colours.
+local BLOOMS = {
+	spring = { "#e85d8f", "#f6d04a", "#f4f1ea" },
+	summer = { "#e0455e", "#f2b632", "#8b5fc7" },
+	fall = { "#d9762b", "#b5432f", "#e3b341" },
+}
+local function cornerBeds(out: { Piece }, inner: number, winter: boolean, season: string?)
+	local LONG, DEEP = 20, 3.8
+	local blooms = BLOOMS[season or "summer"] or BLOOMS.summer
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 } } do
+		for _, alongU in { true, false } do
+			-- (a: along the side from the corner inward, q: in from the lawn's edge.)
+			local function add(n: string, s: string, a: number, y: number, q: number, w: number, h: number, d: number, col: string, m: string, lod: string)
+				local i, j = inner - 2 - a, inner - 2 - q
+				table.insert(out, { n = n, s = s, u = c[1] * (if alongU then i else j), y = y, v = c[2] * (if alongU then j else i), w = if alongU then w else d, h = h, d = if alongU then d else w, c = col, m = m, lod = lod })
+			end
+			-- (The second arm starts where the first one's depth ends.)
+			local from = if alongU then 0 else DEEP
+			local mid, long = (from + LONG) / 2, LONG - from
+			local brick = "#93503d"
+			add("BedEdge", "Block", mid, 1.1, DEEP - 0.25, long, 1, 0.5, brick, "Brick", "near")
+			add("BedEdge", "Block", LONG - 0.25, 1.1, (DEEP - 0.5) / 2, 0.5, 1, DEEP - 0.5, brick, "Brick", "near")
+			add("BedEarth", "Block", mid - 0.25, 1, (DEEP - 0.5) / 2, long - 0.5, 0.9, DEEP - 0.5, if winter then "#e8eef2" else "#4b3a2c", if winter then "Snow" else "Ground", "near")
+			add("BedHedge", "Block", mid - 0.4, 2.1, 0.85, long - 0.9, 1.6, 1.4, "#4a7439", "Grass", "near")
+			if winter then
+				add("BedSnow", "Block", mid - 0.4, 3, 0.85, long - 1, 0.22, 1.2, "#eef2f5", "Snow", "near")
+			else
+				local n = 0
+				for a = from + 1.2, LONG - 1.4, 1.5 do
+					n += 1
+					add("BedLeaf", "Ball", a, 1.55, 2.4, 1.2, 1.2, 1.2, "#4d7a3f", "Grass", "fine")
+					add("BedBloom", "Ball", a, 2.15, 2.4 + 0.3 * (n % 2), 0.72, 0.72, 0.72, blooms[1 + n % 3], "SmoothPlastic", "fine")
+				end
+			end
+		end
 	end
 end
 
@@ -381,6 +477,12 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 			elseif not park and hash(seed * 4 + side, k + 90) < 0.65 then
 				-- A steel grate round its foot (a white snow square in winter looked stuck on).
 				table.insert(out, { n = "TreeGrate", s = "Block", u = u, y = WALK + 0.02, v = v, w = 4.4, h = 0.12, d = 4.4, c = if winter then "#8d9399" else "#3d4044", m = "DiamondPlate", lod = "near" })
+				-- (Its iron rim and the open earth in the middle.)
+				for _, e in { -1, 1 } do
+					table.insert(out, { n = "TreeGrateRim", s = "Block", u = u, y = WALK + 0.04, v = v + e * 2.3, w = 4.8, h = 0.16, d = 0.2, c = "#24272a", m = "Metal", lod = "fine" })
+					table.insert(out, { n = "TreeGrateRim", s = "Block", u = u + e * 2.3, y = WALK + 0.04, v = v, w = 0.2, h = 0.16, d = 4.4, c = "#24272a", m = "Metal", lod = "fine" })
+				end
+				table.insert(out, { n = "TreeEarth", s = "Cylinder", u = u, y = WALK + 0.06, v = v, w = 0.12, h = 2.6, d = 2.6, rz = HALF_PI, c = if winter then "#dfe6ea" else "#4b3a2c", m = if winter then "Snow" else "Ground", lod = "fine" })
 				prop(if hash(seed, k * 7 + side) < 0.25 then "pine@1" else "tree@1", u, v, hash(seed + side, k) * math.pi * 2, { scale = 0.9 + 0.35 * hash(seed + k, side), reach = 700 })
 			elseif not park then
 				local r = hash(seed * 4 + side, k + 130)
@@ -441,8 +543,9 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 				Seasonal.harvest(out, c[1], c[2], 1, face, seed + q)
 			end
 		end
-		for k = 0, 9 do
-			local a = k / 10 * math.pi * 2
+		-- (Between the paths and clear of the weather vane and the pigeon, out on two diagonals.)
+		for k = 0, 7 do
+			local a = (k + 0.5) / 8 * math.pi * 2
 			local r = inner * 0.72
 			prop(if k % 3 == 0 then "pine@1" else "tree@1", math.cos(a) * r, math.sin(a) * r, a, { scale = 1.3 + 0.4 * hash(seed, 240 + k), reach = 900 })
 		end
@@ -451,10 +554,12 @@ local function furniture(half: number, seed: number, winter: boolean, park: bool
 		end
 		for _, a in { -1, 1 } do
 			for _, r in { -1, 1 } do
-				prop("prop:lamp", a * 8, r * 28, a * HALF_PI)
-				prop("prop:lamp", r * 28, a * 8, if a > 0 then 0 else math.pi)
+				-- The streets' own cast-iron lanterns, either side of each path.
+				StreetKit.lamp(out, StreetKit.LOOKS.highvale, a * 8, r * 28, 0.8, if r > 0 then math.pi else 0, winter, seed * 16 + a + r * 2, false)
+				StreetKit.lamp(out, StreetKit.LOOKS.highvale, r * 28, a * 8, 0.8, if r > 0 then -HALF_PI else HALF_PI, winter, seed * 16 + 8 + a + r * 2, false)
 			end
 		end
+		cornerBeds(out, inner, winter, season)
 		-- The sign faces the avenues' corner (+x, +z), at the square's corner by them.
 		local sc = inner - 16
 		-- (A part's front is its -Z side: turned -135 degrees, that looks along +x, +z.)
@@ -491,6 +596,28 @@ local function crossing(lines: { number }, i: number, j: number, winter: boolean
 				table.insert(out, { n = "Zebra", s = "Block", u = dir[1] * along, y = lift, v = across, w = 6, h = 0.2, d = 3.4, c = paint, lod = "near", proud = 0.25 })
 			else
 				table.insert(out, { n = "Zebra", s = "Block", u = across, y = lift, v = dir[2] * along, w = 3.4, h = 0.2, d = 6, c = paint, lod = "near", proud = 0.25 })
+			end
+		end
+	end
+	-- A stop line before each zebra, on the side traffic comes in on, and a studded plate at each end of
+	-- the zebra where the walk meets the kerb.
+	for _, dir in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		local next = if dir[1] ~= 0 then i - dir[1] else j - dir[2]
+		if next >= 1 and next <= #lines then
+			local a, q = KERB + 8.7, 6.9
+			if dir[1] ~= 0 then
+				table.insert(out, { n = "StopLine", s = "Block", u = dir[1] * a, y = lift, v = -dir[1] * q, w = 1, h = 0.2, d = 11.4, c = paint, lod = "near", proud = 0.25 })
+			else
+				table.insert(out, { n = "StopLine", s = "Block", u = dir[2] * q, y = lift, v = dir[2] * a, w = 11.4, h = 0.2, d = 1, c = paint, lod = "near", proud = 0.25 })
+			end
+		end
+	end
+	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		-- (Only where there's a block at that corner.)
+		if (if c[1] > 0 then i > 1 else i < #lines) and (if c[2] > 0 then j > 1 else j < #lines) then
+			for _, alongU in { true, false } do
+				local a, q = KERB + 6, KERB + KERB_W + 1.1
+				table.insert(out, { n = "KerbPlate", s = "Block", u = c[1] * (if alongU then a else q), y = WALK + 0.01, v = c[2] * (if alongU then q else a), w = if alongU then 3.6 else 2.2, h = 0.12, d = if alongU then 2.2 else 3.6, c = "#5a5e62", m = "DiamondPlate", lod = "fine" })
 			end
 		end
 	end

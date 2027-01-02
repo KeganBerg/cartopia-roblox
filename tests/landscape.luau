@@ -470,9 +470,9 @@ return function(test)
 		-- any one crossing is far fewer: tests/metro's budget is the one per view.)
 		-- (5,400 since its 60 corners became shops of their own, 2027-01-01: the street's whole part count
 		-- rose 6% on a PC and 2% on a phone, tools/perf/citycensus.)
-		-- (6,300 since the low blocks are rows of separate buildings on paved, kerbed walks, 2027-01-02: the
-		-- street's whole part count rose 2% on a PC and 5% on a phone, with fewer SurfaceGuis on both.)
-		assert(parts < 6300, `{parts} pieces downtown`)
+		-- (6,500 since the low blocks are rows of separate buildings on paved, kerbed walks, 2027-01-02: the
+		-- street's whole part count rose 3% on a PC and 7% on a phone.)
+		assert(parts < 6500, `{parts} pieces downtown`)
 	end)
 
 	test("landscape: Highvale's street floors are walk-in shops, its streets dressed with real models", function()
@@ -508,7 +508,8 @@ return function(test)
 				end
 			end
 		end
-		assert(lanterns >= 40 and frames == lanterns * 4 and banners == lanterns, `{lanterns} lanterns, {frames} frames, {banners} banners`)
+		assert(lanterns >= 40 and frames == lanterns * 4 and banners == lanterns - 8, -- (the eight round the square's fountain hang none)
+			 `{lanterns} lanterns, {frames} frames, {banners} banners`)
 		local cars, trees = 0, 0
 		for _, q in Downtown.props(Landscape) do
 			if q.name == "car" then
@@ -518,6 +519,20 @@ return function(test)
 			end
 		end
 		assert(cars >= 10 and trees >= 30, `{cars} cars, {trees} trees`)
+	end)
+
+	test("landscape: nothing stands on the paths of Highvale Square", function()
+		local Downtown = require("../src/shared/Downtown")
+		local mid = (Landscape.CITY_LINES[1] + Landscape.CITY_LINES[2]) / 2
+		local trees = 0
+		for _, q in Downtown.props(Landscape) do
+			local u, v = math.abs(q.x - mid), math.abs(q.z - mid)
+			if u < 78 and v < 78 then
+				trees += 1
+				assert(math.min(u, v) > 8, `{q.name} on a path at {q.x}, {q.z}`)
+			end
+		end
+		assert(trees == 8, `{trees} trees in the square`)
 	end)
 
 	test("landscape: Highvale's low blocks are rows of buildings, nothing hangs over the lanterns or stands twice", function()
