@@ -38,7 +38,7 @@ local CHUNK = 20 -- road points per spot
 -- Which sides of the road at point k fall away (want a barrier): -1 inland/uphill, 1 downhill.
 local function dropSides(k: number): (boolean, boolean)
 	local p = Island.EMBER_ROAD[k]
-	local half = Island.EMBER.half
+	local half = Island.emberHalf(k)
 	local function low(side: number): boolean
 		local x, z = p.x + p.nx * side * (half + 3.5), p.z + p.nz * side * (half + 3.5)
 		return Island.sample(x, z).h < p.y - 1.2
@@ -145,6 +145,11 @@ local function roadChunk(k0: number, k1: number): Out
 		-- (The spur starts at the Coast Road's edge, a hair under its top.)
 		return { x + lx * o, if k == 1 and t == 0 then y - 0.03 else y, z + lz * o }
 	end
+	-- (Its edge on one side, pulled in by `by`, as wide as it is there.)
+	local function rim(k: number, t: number, side: number, by: number): { number }
+		local h = Island.emberHalf(k)
+		return edge(k, t, side * (h + (Island.emberHalf(math.min(k + 1, n)) - h) * t - by))
+	end
 	local function quad(a: { number }, b: { number }, c: { number }, d: { number }, lod: string)
 		slab3(out, a, b, c, lod)
 		slab3(out, a, c, d, lod)
@@ -167,17 +172,16 @@ local function roadChunk(k0: number, k1: number): Out
 				quad(edge(k, t0, -half), edge(k, t0, half), edge(k, t1, half), edge(k, t1, -half), "mid")
 			end
 			k += 1
-		elseif k > 1 and k < last and c and not onBend(k + 2) and a.tx * c.tx + a.tz * c.tz > 0.998 and math.abs(a.y + c.y - 2 * b.y) < 0.02 then
+		elseif k > 1 and k < last and c and not onBend(k + 2) and a.tx * c.tx + a.tz * c.tz > 0.998 and math.abs(a.y + c.y - 2 * b.y) < 0.02 and Island.emberHalf(k + 2) == half then
 			-- (Near enough straight: two at a time.)
-			quad(edge(k, 0, -half), edge(k, 0, half), edge(k + 1, 1, half), edge(k + 1, 1, -half), "both")
+			quad(rim(k, 0, -1, 0), rim(k, 0, 1, 0), rim(k + 1, 1, 1, 0), rim(k + 1, 1, -1, 0), "both")
 			k += 2
 		else
-			quad(edge(k, 0, -half), edge(k, 0, half), edge(k, 1, half), edge(k, 1, -half), "both")
+			quad(rim(k, 0, -1, 0), rim(k, 0, 1, 0), rim(k, 1, 1, 0), rim(k, 1, -1, 0), "both")
 			k += 1
 		end
 	end
-	local function line(name: string, k: number, t0: number, t1: number, o: number, w: number, c: string)
-		local p, q = edge(k, t0, o), edge(k, t1, o)
+	local function line(name: string, p: { number }, q: { number }, w: number, c: string)
 		local dx, dy, dz = q[1] - p[1], q[2] - p[2], q[3] - p[3]
 		local flat = math.sqrt(dx * dx + dz * dz)
 		table.insert(out, { n = name, s = "Block", u = (p[1] + q[1]) / 2, y = (p[2] + q[2]) / 2 + 0.035, v = (p[3] + q[3]) / 2, w = w, h = 0.06, d = math.sqrt(flat * flat + dy * dy) + 0.05, ry = math.atan2(dx, dz), rx = -math.atan2(dy, flat), c = c, m = "SmoothPlastic", lod = "both" })
@@ -187,19 +191,18 @@ local function roadChunk(k0: number, k1: number): Out
 		local parts = if bend then BENDS else 1
 		for i = 0, parts - 1 do
 			for _, side in { -1, 1 } do
-				line("EdgeLine", k, i / parts, (i + 1) / parts, side * (half - 1.2), 0.45, "#f2f2ee")
+				line("EdgeLine", rim(k, i / parts, side, if Island.emberHalf(k) > half then 0.4 else 1.2), rim(k, (i + 1) / parts, side, if Island.emberHalf(k + 1) > half then 0.4 else 1.2), 0.45, "#f2f2ee")
 			end
 			-- The middle line: solid yellow round the bends (no overtaking), dashed on the legs, none through
 			-- the run's start boxes.
 			if bend then
-				line("MiddleLine", k, i / parts, (i + 1) / parts, 0, 0.4, "#f2c230")
+				line("MiddleLine", edge(k, i / parts, 0), edge(k, (i + 1) / parts, 0), 0.4, "#f2c230")
 			elseif k % 2 == 0 and not Eruption.onGrid(pts[#pts].s - pts[k].s - Eruption.LINE) then
-				line("MiddleLine", k, 0.2, 0.8, 0, 0.4, "#f2c230")
+				line("MiddleLine", edge(k, 0.2, 0), edge(k, 0.8, 0), 0.4, "#f2c230")
 			end
 		end
 	end
 	-- Crash barriers where the ground falls away: a post every other point, two-rail steel beam.
-	local o = half + 1.4
 	for k = math.max(3, k0), math.min(k1, n - 2) do
 		local lo, hi = dropSides(k)
 		local p, q = pts[k], pts[k + 1]
@@ -217,8 +220,9 @@ local function roadChunk(k0: number, k1: number): Out
 			end
 			if wants then
 				local pnx, pnz, qnx, qnz = plx, plz, qlx, qlz
+				local o, o2 = Island.emberHalf(k) + 1.4, Island.emberHalf(k + 1) + 1.4
 				local ax, az = p.x + pnx * side * o, p.z + pnz * side * o
-				local bx, bz = q.x + qnx * side * o, q.z + qnz * side * o
+				local bx, bz = q.x + qnx * side * o2, q.z + qnz * side * o2
 				-- (None across an old lava flow: a way down past the bend, shared/Eruption.)
 				if Eruption.inWay((ax + bx) / 2, (az + bz) / 2, 1.5) then
 					continue
@@ -230,7 +234,7 @@ local function roadChunk(k0: number, k1: number): Out
 				-- (Round a bend it follows the curve, as the road does.)
 				local parts = if bend then BENDS else 1
 				for i = 0, parts - 1 do
-					local a, b = edge(k, i / parts, side * (o - 0.55)), edge(k, (i + 1) / parts, side * (o - 0.55))
+					local a, b = rim(k, i / parts, side, -0.85), rim(k, (i + 1) / parts, side, -0.85)
 					local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
 					local flat = math.sqrt(dx * dx + dz * dz)
 					local ry, rx, len = math.atan2(dx, dz), -math.atan2(dy, flat), math.sqrt(flat * flat + dy * dy) + 0.1

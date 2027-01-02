@@ -190,7 +190,7 @@ end
 -- The Ember road from its top down: { x, y, z, dx, dz }, d of each point; the first LIP studs behind the line.
 export type Point = { x: number, y: number, z: number, dx: number, dz: number, d: number, leg: number }
 Eruption.HALF = Island.EMBER.half
-Eruption.LINE = 80 -- studs from the road's top (the car park) to the line
+Eruption.LINE = Island.EMBER_LINE -- studs from the road's top (the car park) to the line
 Eruption.LIP = -58 -- where the lava comes over the crater's rim onto the road
 local PATH: { Point } = {}
 do
@@ -259,10 +259,12 @@ Eruption.RADIUS = 17 -- how near a gate's middle counts
 
 -- Where the cars wait: two abreast behind the line, a box each (shared/EruptionKit paints them). Measured
 -- against every car in the game (shared/CarShape, tests/eruption): most are 9 studs wide and 15 long, the
--- widest 11.2, the longest 21.7, on a road 22 across. d and u of a usual car's middle; one that's longer or
--- shorter still has its nose at the front of its box (client/Eruption).
+-- widest 11.2, the longest 21.7. The road's wider here (Island.emberHalf), so the widest sits inside the
+-- paint; the longest wait at the back (server/Eruption.called). d and u of a usual car's middle; one that's
+-- longer or shorter still has its nose at the front of its box (client/Eruption).
 Eruption.SLOTS = 6
-Eruption.BOX = { wide = 9, nose = 7.7, apart = 18.5, side = 5 }
+Eruption.BOX = { wide = 12.3, paint = 0.3, nose = 7.7, apart = 18.5, side = 6.4 }
+Eruption.GRID_HALF = Island.EMBER.half + 2.4
 function Eruption.slot(i: number): (number, number)
 	local n = (i - 1) % Eruption.SLOTS
 	return -9 - Eruption.BOX.apart * (n // 2), if n % 2 == 0 then -Eruption.BOX.side else Eruption.BOX.side

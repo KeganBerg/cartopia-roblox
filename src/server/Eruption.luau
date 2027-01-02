@@ -45,6 +45,7 @@ function Server.new(opts: any): any
 			return tostring(Eruption.week(clock()))
 		end, Server.MOST, "LavaRun"),
 		down = {} :: { [number]: number }, -- by when their wave goes
+		long = {} :: { [number]: number }, -- how long their car is
 		runs = {} :: { [number]: Run },
 	}, Server)
 end
@@ -86,8 +87,11 @@ function Server.called(self: any, now: number): { { number } }
 			end
 		end
 	end
+	-- (The longest at the back: nobody's waiting behind them.)
+	local long = self.long
 	table.sort(out, function(a, b)
-		return a[1] < b[1]
+		local p, q = long[a[1]] or 15, long[b[1]] or 15
+		return if p ~= q then p < q else a[1] < b[1]
 	end)
 	return out
 end
@@ -100,6 +104,7 @@ function Server.leave(self: any, userId: number)
 end
 function Server.forget(self: any, userId: number)
 	self:leave(userId)
+	self.long[userId] = nil
 	self.stunts.bests[userId] = nil
 	self.stunts.lastRun[userId] = nil
 end
@@ -291,6 +296,8 @@ function Server.start(remotes: Instance, opts: any): any
 			elseif Eruption.nextWave(now) - now > 1500 then
 				event:FireClient(player, { op = "no", why = "calm" })
 			else
+				-- (a: how long their car is, as their screen measured it: only for who waits where.)
+				self.long[uid] = if type(a) == "number" and a > 4 and a < 30 then a else nil
 				event:FireClient(player, { op = "down", go = self:join(uid, now) })
 			end
 		elseif op == "quit" then

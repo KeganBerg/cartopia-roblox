@@ -150,6 +150,26 @@ local function carRoot(): BasePart?
 	local _, root = SandKit.body()
 	return if root and player:GetAttribute("Driving") == true then root else nil
 end
+-- How far the driven car's nose is ahead of its middle, and how long it is.
+local function carNose(): (number, number?)
+	local root = carRoot()
+	local car = workspace:FindFirstChild("DrivenCar")
+	local nose, tail = 0, 0
+	if root and car then
+		for _, p in car:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				local cf, h = root.CFrame:ToObjectSpace(p.CFrame), p.Size / 2
+				local reach = math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z
+				nose, tail = math.max(nose, reach - cf.Position.Z), math.max(tail, reach + cf.Position.Z)
+			end
+		end
+	end
+	if nose > 2 and nose < 14 then
+		return nose, nose + tail
+	end
+	return Eruption.BOX.nose, nil
+end
+Client._nose = carNose
 
 -- While they count down the view's round in front of the car, looking back over it at the lake coming up
 -- over the rim behind them; then it swings round to the chase view before "GO!".
@@ -190,7 +210,7 @@ local function finish()
 	Client.pill(nil)
 end
 local function join()
-	send("join")
+	send("join", (select(2, carNose())))
 end
 Client.join = join
 local function openCard()
@@ -207,23 +227,6 @@ local WHY_NO = {
 	car = "🌋 Can't start the run here",
 }
 local WHY_OVER = { car = "🌋 Run over: you left your car", off = "🌋 Run over: stay on the mountain road", warp = "🌋 Run over" }
-
--- How far the driven car's nose is ahead of its middle.
-local function carNose(): number
-	local root = carRoot()
-	local car = workspace:FindFirstChild("DrivenCar")
-	local nose = 0
-	if root and car then
-		for _, p in car:GetDescendants() do
-			if p:IsA("BasePart") and p.Transparency < 1 then
-				local cf, h = root.CFrame:ToObjectSpace(p.CFrame), p.Size / 2
-				nose = math.max(nose, math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z - cf.Position.Z)
-			end
-		end
-	end
-	return if nose > 2 and nose < 14 then nose else Eruption.BOX.nose
-end
-Client._nose = carNose
 
 local function onEvent(e: any)
 	if type(e) ~= "table" then

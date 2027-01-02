@@ -57,7 +57,7 @@ EK.BEAM = 15.4
 
 local function gate(f: Frame, words: string): Out
 	local out: Out = {}
-	local w = HALF + 2.6
+	local w = Eruption.GRID_HALF + 2.6
 	for _, side in { -1, 1 } do
 		local u = side * w
 		local g = math.min(ground(f, u, 0), f.y) - 1
@@ -117,11 +117,11 @@ local function start(): Out
 		Kit.box(out, "GridPaint", "Block", co * dx - s * dz, q.y + 0.05, s * dx + co * dz, w, 0.07, long, c, "SmoothPlastic", { lod = "near", ry = q.yaw - f.yaw, rx = -math.atan2(yb - ya, 4) })
 	end
 	for row = 0, 1 do
-		for i = 0, 9 do
+		for i = 0, 12 do
 			if (i + row) % 2 == 0 then
-				paint(0.75 + row * 1.5, -HALF + 1.7 + (i + 0.5) * 1.96, 1.96, 1.5, "#f4f4f0")
+				paint(0.75 + row * 1.5, (i - 6) * 1.96, 1.96, 1.5, "#f4f4f0")
 			else
-				paint(0.75 + row * 1.5, -HALF + 1.7 + (i + 0.5) * 1.96, 1.96, 1.5, "#1a1a1a")
+				paint(0.75 + row * 1.5, (i - 6) * 1.96, 1.96, 1.5, "#1a1a1a")
 			end
 		end
 	end
@@ -140,10 +140,10 @@ local function start(): Out
 	local B = Eruption.BOX
 	for i = 1, Eruption.SLOTS do
 		local d, u = Eruption.slot(i)
-		mark(d, u, 0, B.nose + 0.4, B.wide, 0.4)
+		mark(d, u, 0, B.nose + 0.4, B.wide, B.paint)
 		for _, e in { -1, 1 } do
-			for n = 0, 1 do
-				mark(d, u, e * (B.wide / 2 - 0.2), B.nose - 1.2 - n * 2.8, 0.4, 2.84)
+			for n = 0, 3 do
+				mark(d, u, e * (B.wide - B.paint) / 2, B.nose - 1.2 - n * 2.8, B.paint, 2.84)
 			end
 		end
 	end
@@ -286,7 +286,7 @@ do
 	table.insert(EK.boards, { x = x, y = Island.sample(x, z).h, z = z, yaw = math.atan2(p.tx, p.tz) })
 	-- At the top, beside the grid.
 	local f = EK.road(-19)
-	local bx, bz = EK.world(f, -HALF - 6.5, 0)
+	local bx, bz = EK.world(f, -Eruption.GRID_HALF - 6.5, 0)
 	table.insert(EK.boards, { x = bx, y = Island.sample(bx, bz).h, z = bz, yaw = f.yaw - 1 })
 end
 

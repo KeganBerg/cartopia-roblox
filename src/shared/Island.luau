@@ -696,15 +696,25 @@ do
 	}
 end
 
+-- How wide Mount Ember's road is at its point k, from its middle to its edge: wider at the top, where
+-- the Lava Run's cars wait two abreast (shared/Eruption.BOX), easing in again past the start gate.
+Island.EMBER_LINE = 80 -- studs from the road's top to that line
+function Island.emberHalf(k: number): number
+	local pts = Island.EMBER_ROAD
+	local d = pts[#pts].s - pts[k].s - Island.EMBER_LINE
+	local t = math.clamp((30 - d) / 18, 0, 1)
+	return Island.EMBER.half + 2.4 * t * t * (3 - 2 * t)
+end
+
 -- A ground column's top h at (x, z) kept under Mount Ember's road: flat under it, then a bank no
 -- steeper than 1 in 1 from just past its edge. server/Island fills the ground in between samples
 -- 8 studs apart, which would otherwise lift columns through the road where the slope beside it
 -- climbs fast (its hairpins); tests/island checks the surface Roblox draws from them stays under.
 function Island.underEmber(x: number, z: number, h: number): number
-	local reach = Island.EMBER.half + 4
-	local em = Island.ember(x, z, reach)
-	if #em > 0 and em[1].d < reach then
-		return math.min(h, em[1].y - Island.SLAB + 0.3 + math.max(0, em[1].d - Island.EMBER.half - 1))
+	local em = Island.ember(x, z, Island.EMBER.half + 6.4)
+	local half = if #em > 0 then Island.emberHalf(em[1].k) else 0
+	if #em > 0 and em[1].d < half + 4 then
+		return math.min(h, em[1].y - Island.SLAB + 0.3 + math.max(0, em[1].d - half - 1))
 	end
 	return h
 end
@@ -1231,8 +1241,8 @@ function Island.sample(x: number, z: number): Sample
 	-- the next (each stretch close by pulls the ground toward its own level).
 	local em = Island.ember(x, z, 40)
 	if #em > 0 and not (rd and rd < Island.ROAD_HALF + 3) then
-		local half = Island.EMBER.half
 		local function flatOf(o: { d: number, y: number, k: number }): number
+			local half = Island.emberHalf(o.k)
 			if o.d < half - 1.5 then
 				return o.y - Island.SLAB - 0.4
 			elseif o.d < half + 1 then
@@ -1242,6 +1252,7 @@ function Island.sample(x: number, z: number): Sample
 			end
 			return o.y - 0.15
 		end
+		local half = Island.emberHalf(em[1].k)
 		if em[1].d < half + 3 then
 			h = flatOf(em[1])
 			mat = if em[1].d < half + 1 then "Asphalt" else "Rock"
