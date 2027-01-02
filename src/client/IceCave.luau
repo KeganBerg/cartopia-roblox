@@ -74,7 +74,7 @@ end
 
 -- What stands in for a modelled piece (shared/CaveShapes) until its mesh has reached this player.
 -- (Nothing for the rock faces: the plain slab is right behind them.)
-local STAND_INS = { crystal = "Block", icicle = "Wedge", icefall = "Block", fish = "Ball", star = "Block", chest = "Block", rock = "Ball", drift = "Ball" }
+local STAND_INS = { crystal = "Block", icicle = "Wedge", icefall = "Block", fish = "Ball", star = "Block", chest = "Block", rock = "Ball", drift = "Ball", floe = "Block", crag = "Block" }
 
 local function make(p: any): BasePart?
 	if p.s == "Mesh" then

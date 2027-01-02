@@ -150,7 +150,8 @@ function cliff(seed, nx = 8, ny = 10) {
 }
 // A length of frozen waterfall: flutes of ice run together, swelling where the water slowed, spread
 // at the foot and rolled over at the top.
-function icefall(seed) {
+// (tongue: a run frozen over the others: toward its top it sinks back into them, no edge to see.)
+function icefall(seed, tongue = false) {
   const o = new Shape(), rnd = random(seed), n = noise(seed), W = 8, H = 20, nx = 22, ny = 13
   const flutes = []
   for (let x = -W / 2; x < W / 2;) { const w = 0.9 + rnd() * 1.1; flutes.push([x, w, 0.5 + rnd() * 0.7, rnd() * 9]); x += w }
@@ -164,6 +165,11 @@ function icefall(seed) {
       z += 1.5 * Math.max(0, 1 - v * 5) ** 2
       if (v > 0.86) z *= Math.sqrt(Math.max(0, 1 - ((v - 0.86) / 0.14) ** 2))
       z *= Math.min(1, Math.min(u, 1 - u) * 9)
+      if (tongue) {
+        const up = Math.max(0, (v - 0.3) / 0.7) ** 1.3, wide = (1 - 0.3 * up) * (1 + 0.1 * n(v * 6, seed))
+        row.push([x * wide + 0.3 * Math.sin(v * 5 + seed), v * H, -Math.max(0, z) * (1 - up)])
+        continue
+      }
       row.push([x * (1 + 0.1 * Math.max(0, 1 - v * 5)), v * H, -z])
     }
     rows.push(row)
@@ -224,6 +230,88 @@ function ribbon(seed) {
   const row = (y) => Array.from({ length: N + 1 }, (_, i) => at(i, y))
   o.skin([row(0), row(8)], false)
   o.skin([row(8), row(0)], false)
+  return o
+}
+
+// A floe to jump on: a flat top (y 0), its rim chipped, its sides broken back in steps to a ragged
+// keel. 10 across; square (corners knocked off) or round. band: the glowing line round it instead,
+// standing just proud of the same floe's side.
+function floe(seed, round, band) {
+  const o = new Shape(), rnd = random(seed), n = round ? 18 : 24, edge = []
+  for (let k = 0; k < n; k++) {
+    const a = -((k + (round ? 0 : 0.5)) / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = round ? 2 : 9
+    const r = 5 * (Math.abs(c) ** q + Math.abs(s) ** q) ** (-1 / q) * (1 - (rnd() ** 2) * 0.05)
+    edge.push([c * r, s * r])
+  }
+  const hoop = (k, y, rough = 0, wild = 0) => edge.map(([x, z]) => { const f = k * (1 - rnd() * rough); return [x * f, y + (rnd() - 0.5) * wild, z * f] })
+  const wrap = (a, b) => { for (let k = 0; k < n; k++) { const m = (k + 1) % n; if (k % 2) { o.flat(a[k], a[m], b[m]); o.flat(a[k], b[m], b[k]) } else { o.flat(a[k], a[m], b[k]); o.flat(a[m], b[m], b[k]) } } }
+  if (band) {
+    const out = [[1.0, -1.42], [1.035, -1.36], [1.035, -1.2], [1.0, -1.14]].map(([k, y]) => edge.map(([x, z]) => [x * k, y, z * k]))
+    for (let j = 0; j < 3; j++) wrap(out[j], out[j + 1])
+    return o
+  }
+  const rows = [hoop(0.3, -4.1, 0.5, 0.9), hoop(0.62, -3.2, 0.25, 0.8), hoop(0.86, -2.3, 0.14, 0.5), hoop(0.99, -1.75, 0.03, 0.25), hoop(1, -0.3, 0.01, 0.12), hoop(0.97, 0, 0.015)]
+  for (let j = 0; j + 1 < rows.length; j++) wrap(rows[j], rows[j + 1])
+  const top = rows.at(-1), low = rows[0]
+  for (let k = 0; k < n; k++) { const m = (k + 1) % n; o.flat([0, 0, 0], top[k], top[m]); o.flat([0, -4.3, 0], low[m], low[k]) }
+  return o
+}
+// A stack of rock standing under one: broken in uneven layers, 2 across, 16 high, its top at y 0.
+function crag(seed) {
+  const o = new Shape(), rnd = random(seed), n = 9, R = 9, rows = []
+  for (let j = 0; j <= R; j++) {
+    const y = -16 + (16 * j) / R, step = j % 2 ? 1 : 0.86
+    rows.push(Array.from({ length: n }, (_, k) => { const a = -((k + 0.5 * (j % 2) * 0.4) / n) * Math.PI * 2, r = step * (0.86 + rnd() * 0.16); return [Math.cos(a) * r, j === 0 || j === R ? y : y + (rnd() - 0.5) * 1.1, Math.sin(a) * r] }))
+  }
+  for (let j = 0; j < R; j++) for (let k = 0; k < n; k++) { const m = (k + 1) % n, [a, b, c, d] = [rows[j][k], rows[j][m], rows[j + 1][m], rows[j + 1][k]]; if ((j + k) % 2) { o.flat(a, b, c); o.flat(a, c, d) } else { o.flat(a, b, d); o.flat(b, c, d) } }
+  for (let k = 0; k < n; k++) o.flat([0, 0, 0], rows[R][k], rows[R][(k + 1) % n])
+  return o
+}
+
+// ---- Gold and stone in the vault ---------------------------------------------------------------
+
+// One coin into `o`: a raised rim round a sunk face with a diamond struck on it, both sides.
+// plain: for heaps, a simpler one with a flat back and no diamond.
+function coin(o, r, t, place, plain = false) {
+  const n = plain ? 10 : 14, h = (k, y) => Array.from({ length: n }, (_, i) => { const a = -(i / n) * Math.PI * 2; return place([Math.cos(a) * r * k, y, Math.sin(a) * r * k]) })
+  for (const s of plain ? [1] : [1, -1]) {
+    const a = h(1, plain ? -t / 2 : 0), b = h(1, s * t / 2), c = h(0.84, s * t / 2), d = h(0.8, s * t * 0.28), mid = place([0, s * t * 0.28, 0])
+    const f = (...p) => o.flat(...(s > 0 ? p : p.reverse()))
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; f(a[i], a[j], b[j], b[i]); f(b[i], b[j], c[j], c[i]); f(c[i], c[j], d[j], d[i]); f(mid, d[i], d[j]); if (plain) o.flat(place([0, -t / 2, 0]), a[j], a[i]) }
+    if (plain) continue
+    const tip = place([0, s * t * 0.55, 0]), q = [0, 1, 2, 3].map((i) => place([Math.cos(-i * Math.PI / 2) * r * 0.42, s * t * 0.28, Math.sin(-i * Math.PI / 2) * r * 0.42]))
+    for (let i = 0; i < 4; i++) f(tip, q[i], q[(i + 1) % 4])
+  }
+}
+const lay = (x, y, z, rx, ry, rz) => (p) => add(turn(p, rx, ry, rz), [x, y, z])
+const single = () => { const o = new Shape(); coin(o, 0.7, 0.2, (p) => p); return o }
+// A heap of coins, sliding out at its foot.
+function hoard(seed, count) {
+  const o = new Shape(), rnd = random(seed)
+  for (let k = 0; k < count; k++) {
+    const u = (k + 0.5) / count, r = 2.3 * Math.sqrt(u), a = k * 2.4 + rnd() * 0.5, y = 1.5 * (1 - u) ** 0.8 + 0.1, lean = u > 0.85 ? 0.08 : 0.25 + rnd() * 0.45
+    // (Leaning out the way the heap falls.)
+    coin(o, 0.62 + rnd() * 0.1, 0.2, (p) => { const q = turn(turn(p, lean, 0, 0), 0, Math.PI / 2 - a, 0); return [q[0] + Math.cos(a) * r, q[1] + y, q[2] + Math.sin(a) * r] }, true)
+  }
+  return o
+}
+// Coins stacked up, each a little out of line.
+function stack(seed, count) {
+  const o = new Shape(), rnd = random(seed)
+  for (let k = 0; k < count; k++) coin(o, 0.7, 0.21, lay((rnd() - 0.5) * 0.16, 0.1 + k * 0.2, (rnd() - 0.5) * 0.16, 0, rnd() * 6, 0), true)
+  return o
+}
+// The round stone stand under the old car, 14 out and 2 high: a stepped foot, a band of carved
+// diamonds between mouldings, a rolled lip, and a ring of low studs and rays cut round its top.
+function dais() {
+  const o = new Shape(), n = 64
+  lathe(o, [[14, 0, 1], [14, 0.34, 1], [13.72, 0.46, 1], [13.45, 0.5, 1], [13.45, 1.5, 1], [13.72, 1.56, 1], [13.95, 1.66], [14, 1.8], [13.92, 1.95], [13.75, 2, 1], [0.001, 2]], n)
+  const gem = (c, e, u, v, out) => { const p = [add(c, u, e[0]), add(c, v, e[1]), add(c, u, -e[0]), add(c, v, -e[1])], t = add(c, out, e[2]); for (let i = 0; i < 4; i++) o.flat(p[i], p[(i + 1) % 4], t) }
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * Math.PI * 2, out = [Math.cos(a), 0, Math.sin(a)], side = [Math.sin(a), 0, -Math.cos(a)]
+    gem([out[0] * 13.43, 1, out[2] * 13.43], k % 2 ? [0.62, 0.2, 0.2] : [1.15, 0.44, 0.34], side, [0, 1, 0], out)
+    gem([out[0] * 12.9, 1.995, out[2] * 12.9], k % 2 ? [0.2, 0.2, 0.05] : [0.34, 0.62, 0.07], [Math.sin(a), 0, -Math.cos(a)], out, [0, 1, 0])
+  }
   return o
 }
 
@@ -341,6 +429,36 @@ function flange() {
   return o
 }
 
+// The sewer's flood gate, 14.6 across with its foot at y 0, seen from both sides: round bars with
+// pointed feet (iron false), or the three riveted straps that hold them, a collar on every bar.
+const GATE = { bars: 13, step: 1.1, h: 12.8, straps: [3.7, 7.7, 11.6] }
+function gate(iron) {
+  const o = new Shape()
+  for (let k = 0; k < GATE.bars; k++) {
+    const x = (k - 6) * GATE.step
+    if (!iron) { const s = new Shape(); lathe(s, [[0.02, 0], [0.24, 0.7, 1], [0.24, GATE.h, 1], [0.001, GATE.h]], 8); const at = o.pos.length / 3; for (let i = 0; i < s.pos.length; i += 3) o.pos.push(s.pos[i] + x, s.pos[i + 1], s.pos[i + 2]); o.nrm.push(...s.nrm); o.idx.push(...s.idx.map((i) => i + at)); continue }
+    for (const y of GATE.straps) {
+      o.box([x, y, 0], [0.5, 0.95, 0.74])
+      for (const s of [-1, 1]) for (const v of [-1, 1]) {
+        const c = [x + v * 0.0, y + v * 0.24, s * 0.37], r = 0.13, p = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2]] }), t = [c[0], c[1], c[2] + s * 0.1]
+        for (let i = 0; i < 6; i++) { const m = (i + 1) % 6; if (s > 0) o.flat(p[i], p[m], t); else o.flat(p[m], p[i], t) }
+      }
+    }
+  }
+  if (iron) for (const y of GATE.straps) for (const s of [-1, 1]) o.box([0, y, s * 0.27], [14.6, 0.62, 0.12])
+  return o
+}
+// One of the two iron channels it slides in, 12 high, open toward -x: bolted plates up its face.
+function track() {
+  const o = new Shape()
+  o.box([0.3, 6, 0], [0.16, 12, 1.5])
+  for (const s of [-1, 1]) {
+    o.box([0, 6, s * 0.67], [0.6, 12, 0.16])
+    for (let k = 0; k < 5; k++) { const y = 1.2 + k * 2.4; o.box([0.02, y, s * 0.79], [0.66, 0.7, 0.1]); for (const v of [-0.18, 0.18]) o.box([v, y, s * 0.87], [0.16, 0.16, 0.1], [0, 0, 0.5]) }
+  }
+  return o
+}
+
 // The vault's old chest, 7 wide, 5.9 high, 4.5 deep, front to -z: its boards (a barrel lid of
 // staves), and its iron (bands, corner straps, hasp, hinges, rivets and carrying rings).
 function chest(iron) {
@@ -367,7 +485,10 @@ function chest(iron) {
 export const SHAPES = {
   crystalA: () => one(3), crystalB: () => one(8), clusterA: () => cluster(5, 6), clusterB: () => cluster(12, 7),
   icicleA: () => spike(2), icicleB: () => spike(9), fringeA: () => fringe(4), fringeB: () => fringe(15),
-  cliffA: () => cliff(6), cliffB: () => cliff(17), cliffC: () => cliff(29), icefallA: () => icefall(3), icefallB: () => icefall(22), fish,
+  cliffA: () => cliff(6), cliffB: () => cliff(17), cliffC: () => cliff(29), icefallA: () => icefall(3), icefallB: () => icefall(22), tongueA: () => icefall(8, true), tongueB: () => icefall(31, true), fish,
+  floeA: () => floe(5, false), floeB: () => floe(12, false), floeR: () => floe(9, true), bandA: () => floe(5, false, true), bandB: () => floe(12, false, true), bandR: () => floe(9, true, true),
+  cragA: () => crag(4), cragB: () => crag(15), coin: single, hoardA: () => hoard(3, 34), hoardB: () => hoard(16, 24), stackA: () => stack(2, 7), stackB: () => stack(9, 4), dais,
+  gatebars: () => gate(false), gateiron: () => gate(true), gatetrack: track,
   cracksA: () => cracks(3), cracksB: () => cracks(11), star, halo, ribbonA: () => ribbon(1), ribbonB: () => ribbon(4),
   archring, looseA: () => loose(7), looseB: () => loose(18), rubbleA: () => rubble(5, 13), rubbleB: () => rubble(21, 9),
   chestwood: () => chest(false), chestiron: () => chest(true),

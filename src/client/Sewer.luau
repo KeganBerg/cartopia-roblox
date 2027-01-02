@@ -875,14 +875,20 @@ local function heart(parent: Instance)
 	local function disc(name: string, wide: number, top: number, colour: string, material: string)
 		part(parent, name, Vector3.new(0.3, wide * 2, wide * 2), base * CFrame.new(0, top - 0.15, 0) * flat, colour, material, Enum.PartType.Cylinder)
 	end
-	disc("DrainKerb", R * 0.66, 0.06, "#6a6c66", "Concrete")
-	disc("DrainWater", R * 0.66 - 0.7, 0.1, "#10201b", "SmoothPlastic")
-	disc("Paving", R * 0.66 - 2.6, 0.15, "#565a54", "Cobblestone")
+	disc("Paving", R * 0.66 - 0.7, 0.12, "#565a54", "Cobblestone")
+	-- (The drain in straight lengths of kerb and grate: as big discs its edges came out in a few
+	-- flat sides, a rough black band. Every other length a hair lower, so their ends don't flicker.)
+	local lengths = 24
+	local chord = 2 * math.pi * (R * 0.66 - 1.3) / lengths
+	for k = 0, lengths - 1 do
+		local at = base * CFrame.Angles(0, k / lengths * math.pi * 2, 0) * CFrame.new(0, -(k % 2) * 0.015, R * 0.66 - 1.3)
+		part(parent, "DrainKerb", Vector3.new(chord + 0.3, 0.3, 2.6), at * CFrame.new(0, 0.05, 0), "#6a6c66", "Concrete")
+		part(parent, "DrainGrate", Vector3.new(chord - 0.25, 0.06, 1.4), at * CFrame.new(0, 0.21, 0), "#3d4447", "DiamondPlate")
+	end
 	for k = 0, 11 do
 		local turn = base * CFrame.Angles(0, (k + 0.5) / 12 * math.pi * 2, 0)
-		local from, to = 7.4, R * 0.66 - 2.7
-		part(parent, "Joint", Vector3.new(0.34, 0.08, to - from), turn * CFrame.new(0, 0.16, (from + to) / 2), "#3a3e3a", "Slate")
-		part(parent, "DrainGrate", Vector3.new(3.4, 0.1, 2.3), turn * CFrame.new(0, 0.14, R * 0.66 - 1.65), "#2f3436", "DiamondPlate")
+		local from, to = 7.4, R * 0.66 - 2.65
+		part(parent, "Joint", Vector3.new(0.3, 0.06, to - from), turn * CFrame.new(0, 0.12, (from + to) / 2), "#454944", "Slate")
 	end
 	for k, a in { 0.4, 1.7, 3.1, 4.5, 5.6 } do
 		local wide = 4 + (k * 1.7) % 3
@@ -948,8 +954,8 @@ local function heart(parent: Instance)
 	end
 	local ll = Instance.new("PointLight")
 	ll.Color = Color3.fromHex("#ffcf8a")
-	ll.Range = 34
-	ll.Brightness = 2.1
+	ll.Range = 28
+	ll.Brightness = 1.7
 	ll.Shadows = false
 	ll.Parent = liftBulb
 	local post = part(parent, "Post", Vector3.new(1.4, 4.2, 1.4), lift * CFrame.new(4.2, 2.4, 4.6), "#2f3436", "Metal", nil, true)
@@ -985,6 +991,33 @@ local function heart(parent: Instance)
 		table.insert(bars, part(parent, "GateRail", Vector3.new(14.6, 0.6, 0.6), cf, "#3b4246", "Metal", nil, true))
 		table.insert(home, cf)
 	end
+	-- What you see of it once its meshes are here: round bars with pointed feet, in three riveted
+	-- straps gone to rust. It rides down with the plain bars (then unseen, still what stops you).
+	local foot = -2.2
+	local iron: { BasePart } = {}
+	for mesh, look in { gatebars = { "#4d5458", "Metal" }, gateiron = { "#6b4032", "CorrodedMetal" } } do
+		local sh = CaveShapes.SHAPES[mesh]
+		local cf = gcf * CFrame.new(sh.centre.x, foot + sh.centre.y, sh.centre.z)
+		local m = sculpted(parent, "GateIron", mesh, Vector3.new(sh.size.x, sh.size.y, sh.size.z), CFrame.identity, look[1], look[2])
+		if m then
+			m.CFrame = cf
+			table.insert(iron, m)
+		end
+	end
+	if #iron == 2 then
+		for _, b in bars do
+			b.Transparency = 1
+		end
+	end
+	for _, m in iron do
+		table.insert(bars, m)
+		table.insert(home, m.CFrame)
+	end
+	-- The bolted channels it slides in, up each side wall.
+	for _, side in { -1, 1 } do
+		local sh = CaveShapes.SHAPES.gatetrack
+		sculpted(parent, "GateTrack", "gatetrack", Vector3.new(sh.size.x, 4.2, sh.size.z), gcf * CFrame.new(side * 6.72, 2.05, 0.06) * CFrame.Angles(0, if side > 0 then 0 else math.pi, 0), "#3b4246", "Metal")
+	end
 	-- (Dark and murky, and a face of it standing at the bars: it was a pale green sheet with air under it.)
 	local level = part(parent, "Flood", Vector3.new(0.4, R * 2, R * 2), base * CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, HALF_PI), "#274d40", "SmoothPlastic", Enum.PartType.Cylinder)
 	level.Transparency = 0.06
@@ -1004,7 +1037,7 @@ local function heart(parent: Instance)
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromHex("#ffcf96")
 	glow.Range = 17
-	glow.Brightness = 0.6
+	glow.Brightness = 0.35
 	glow.Shadows = false
 	glow.Parent = tube
 	-- Under it a lamp for each valve, red till it's turned: how far you've got, and what's missing.
@@ -1036,7 +1069,7 @@ local function showGate(open: boolean, now: boolean?)
 	for k, b in g.bars do
 		local cf = g.home[k] * (if open then CFrame.new(0, -(Layout.CROWN + 3), 0) else CFrame.identity)
 		TweenService:Create(b, info, { CFrame = cf }):Play()
-		b.CanCollide = not open
+		b.CanCollide = not open and b.Name ~= "GateIron"
 	end
 	for k, w in g.water do
 		TweenService:Create(w, info, { CFrame = g.wet[k] - Vector3.new(0, if open then 7 else 0, 0) }):Play()

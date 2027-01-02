@@ -736,7 +736,7 @@ local function lamp(put: any, look: Look, a: number, y: number, l: number, flick
 	local iron = "#2b3033"
 	-- The globe: frosted, faintly the lamp's colour; the bulb inside does the glowing.
 	put({ n = "Globe", s = "Ball", w = 0.8, h = 0.8, d = 0.8, c = shade(look.lamp, 0.85), m = "Glass", t = 0.45 }, a, y, l)
-	put({ n = "Bulb", s = "Ball", w = 0.36, h = 0.36, d = 0.36, c = look.lamp, m = "Neon", lamp = { colour = look.lamp, range = 27, brightness = 2.2, flicker = flicker } }, a, y + 0.05, l)
+	put({ n = "Bulb", s = "Ball", w = 0.36, h = 0.36, d = 0.36, c = look.lamp, m = "Neon", lamp = { colour = look.lamp, range = 22, brightness = 2.2, flicker = flicker } }, a, y + 0.05, l)
 	-- The hood (a squat dome over the globe) and its collar.
 	put({ n = "Hood", s = "Cylinder", w = 0.22, h = 1.5, d = 1.5, rz = HALF_PI, c = iron, m = "Metal" }, a, y + 0.66, l)
 	put({ n = "Collar", s = "Cylinder", w = 0.5, h = 0.45, d = 0.45, rz = HALF_PI, c = "#3a4044", m = "Metal" }, a, y + 0.97, l)
