@@ -412,7 +412,7 @@ for (const p of parts) {
     scene.add(o)
   }
   mesh.castShadow = p.transparency < 0.5 && Math.max(...p.size) < 500
-  mesh.receiveShadow = true
+  mesh.receiveShadow = !p.noShadow
   // A fully see-through part only carries words on its SurfaceGui (drawn below).
   if (p.transparency < 1) scene.add(mesh)
   // Decals: the picture laid flat over the side of the part facing that way (on a rounded head,
@@ -431,7 +431,7 @@ for (const p of parts) {
       for (const q of tri) {
         keep.push(...q)
         const [x, y, z] = q
-        const map = { Front: [0.5 - x, 0.5 + y], Back: [0.5 + x, 0.5 + y], Right: [0.5 - z, 0.5 + y], Left: [0.5 + z, 0.5 + y], Top: [0.5 + x, 0.5 + z], Bottom: [0.5 + x, 0.5 - z] }[dcl.face]
+        const map = { Front: [0.5 - x, 0.5 + y], Back: [0.5 + x, 0.5 + y], Right: [0.5 - z, 0.5 + y], Left: [0.5 + z, 0.5 + y], Top: [0.5 - x, 0.5 + z], Bottom: [0.5 + x, 0.5 - z] }[dcl.face]
         uv.push(...map)
       }
     }
@@ -439,7 +439,7 @@ for (const p of parts) {
     g2.setAttribute('position', new T.Float32BufferAttribute(keep, 3))
     g2.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g2.computeVertexNormals()
-    const dm = new T.MeshStandardMaterial({ map: tex, color: '#' + (dcl.color || 'ffffff'), transparent: true, opacity: 1 - (dcl.transparency || 0), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })
+    const dm = new T.MeshStandardMaterial({ map: tex, color: '#' + (dcl.color || 'ffffff'), transparent: true, opacity: 1 - (dcl.transparency || 0), roughness: 0.7, polygonOffset: (p.transparency || 0) < 1, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })
     const dmesh = new T.Mesh(g2, dm)
     dmesh.matrixAutoUpdate = false
     dmesh.matrix.copy(mesh.matrix)
