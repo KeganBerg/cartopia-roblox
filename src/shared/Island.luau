@@ -823,6 +823,11 @@ function Island.parkLocal(x: number, z: number): (number, number)
 	return dx * c - dz * sn, dx * sn + dz * c
 end
 
+-- The gap in the crater's far rim the jump lands through (shared/CraterJump): from (x0, z0) to (x1, z1) out
+-- from the crater's middle, its floor under the track from y0 down to y1. Here so the ground can be cut.
+Island.JUMP_TOP = 221
+Island.JUMP_GAP = { x0 = -40, z0 = 36, x1 = -74, z1 = 82, y0 = 221, y1 = 197, half = 10.5 }
+
 -- The Temple of the Sun's door (shared/IslandTemple): a shrine in the crater's slope 50 studs out
 -- from its middle, toward the Sun Altar on the rim (the car park's u 31, v -27), steps climbing
 -- from it to the terrace. Its way: (dx, dz) out from the crater's middle. (Here so the ground can
@@ -1330,6 +1335,19 @@ function Island.sample(x: number, z: number): Sample
 			end
 			local rest = math.max(0, 1 - sw)
 			h = (sh + rest * h) / (sw + rest)
+		end
+	end
+	-- The gap the crater jump lands through: a floor under its track, its sides climbing back to the rim.
+	do
+		local V = Island.VOLCANO
+		local G = Island.JUMP_GAP
+		local gx, gz = G.x1 - G.x0, G.z1 - G.z0
+		local m = math.sqrt(gx * gx + gz * gz)
+		local px, pz = x - V.x - G.x0, z - V.z - G.z0
+		local t, off = (px * gx + pz * gz) / m, math.abs(px * gz - pz * gx) / m
+		if t > -14 and t < m and off < 40 then
+			local floor = lerp(G.y0, G.y1, math.clamp(t / m, 0, 1)) - 2.5
+			h = math.min(h, floor + math.max(0, off - G.half) * 1.1)
 		end
 	end
 	-- The car park's pad, and the slope eased round it.

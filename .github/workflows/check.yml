@@ -100,6 +100,9 @@ jobs:
       - name: Coast to Coast's rain and snow never come through the lens
         run: lune run tools/emulate/coastfall.luau build/place.rbxl
 
+      - name: Mount Ember's crater jump, over it and into the lava
+        run: lune run tools/emulate/craterjump.luau build/place.rbxl
+
       # Leaves and dust behind a fast car: only at speed, never in the wet, a tunnel or with Reduce motion.
       - name: What a fast car stirs up
         run: lune run tools/emulate/speedwake.luau build/place.rbxl

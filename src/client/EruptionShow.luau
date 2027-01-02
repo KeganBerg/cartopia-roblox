@@ -89,6 +89,7 @@ local function emitter(parent: BasePart, name: string, o: Look): ParticleEmitter
 	e.Parent = parent
 	return e
 end
+Show.emitter = emitter
 local function on(e: ParticleEmitter, yes: boolean, rate: number?)
 	if e.Enabled ~= yes then
 		e.Enabled = yes
@@ -279,6 +280,7 @@ local function stepCrater(c: Crater, unix: number, st: any, level: number, near:
 	local y = Show.lake(level, st)
 	local r = reach(y)
 	local breathe = math.sin(unix * 0.9) * 0.15
+	Show.lakeY, Show.lakeR = y + breathe + 0.3, r -- (what a car comes down in: client/CraterJump)
 	grown(c.lake, r * 2)
 	grown(c.crust, r * 2)
 	local wide = math.floor(r * (0.35 + 0.65 * level))

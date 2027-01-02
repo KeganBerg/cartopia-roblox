@@ -17,6 +17,7 @@ end
 local Island = shared("Island")
 local Kit = shared("IslandKit")
 local Eruption = shared("Eruption")
+local Jump = shared("CraterJump")
 
 local Ember = {}
 
@@ -103,7 +104,7 @@ end
 -- A three-cornered piece of road with its top on a, b and c exactly: two wedges on their sides, back to
 -- back along the longest edge.
 local GROW = 0.01 -- studs it's let out all round, so no light shows between two
-local function slab3(out: Out, a: { number }, b: { number }, c: { number }, lod: string)
+local function slab3(out: Out, a: { number }, b: { number }, c: { number }, lod: string, name: string?, colour: string?, material: string?)
 	local function sub(p: { number }, q: { number }): { number }
 		return { p[1] - q[1], p[2] - q[2], p[3] - q[3] }
 	end
@@ -140,10 +141,11 @@ local function slab3(out: Out, a: { number }, b: { number }, c: { number }, lod:
 		local function mid(i: number): number
 			return corner[i] + z[i] * (w / 2 + oz) + Y[i] * (tall / 2 + oy) + x[i] * down * Island.SLAB / 2
 		end
-		local p = Kit.box(out, "Asphalt", "Wedge", mid(1), mid(2), mid(3), Island.SLAB, tall * k, w * k, ASPHALT, "Asphalt", { solid = lod ~= "mid", road = true, lod = lod })
+		local p = Kit.box(out, name or "Asphalt", "Wedge", mid(1), mid(2), mid(3), Island.SLAB, tall * k, w * k, colour or ASPHALT, material or "Asphalt", { solid = lod ~= "mid", road = true, lod = lod })
 		Kit.orient(p, x, Y, z)
 	end
 end
+Ember.slab3 = slab3
 
 local BENDS = 3 -- pieces of painted line and rail from one point to the next round a bend
 local ACROSS = { 11, 8.7, 5.6, 1.5, -4, -11 } -- a bend's strips: their edges, from its inside
@@ -245,6 +247,11 @@ local function roadChunk(k0: number, k1: number): Out
 				local o, o2 = Island.emberHalf(k) + 1.4, Island.emberHalf(k + 1) + 1.4
 				local ax, az = p.x + pnx * side * o, p.z + pnz * side * o
 				local bx, bz = q.x + qnx * side * o2, q.z + qnz * side * o2
+				-- (Nor where the crater jump's far track comes down onto the road.)
+				local foot = Jump.DOWN[#Jump.DOWN - 2]
+				if math.abs(p.y - foot.y) < 8 and ((ax + bx) / 2 - foot.x) ^ 2 + ((az + bz) / 2 - foot.z) ^ 2 < 144 then
+					continue
+				end
 				-- (None across an old lava flow: a way down past the bend, shared/Eruption.)
 				if Eruption.inWay((ax + bx) / 2, (az + bz) / 2, 1.5) then
 					continue
@@ -364,7 +371,10 @@ local function parkPieces(): Out
 	-- Kerbs round three sides (the road comes in at v = -L/2), stone.
 	Kit.box(out, "ParkKerb", "Block", -Wd / 2 - 0.5, y + 0.2, 0, 1, 1.4, L + 2, "#9e9a94", "Concrete", { lod = "near", solid = true })
 	Kit.box(out, "ParkKerb", "Block", Wd / 2 + 0.5, y + 0.2, 0, 1, 1.4, L + 2, "#9e9a94", "Concrete", { lod = "near", solid = true })
-	Kit.box(out, "ParkKerb", "Block", 0, y + 0.2, L / 2 + 0.5, Wd, 1.4, 1, "#9e9a94", "Concrete", { lod = "near", solid = true })
+	-- (Open at its far end where the crater jump's track goes out: shared/IslandJump, u 5 and 9 each side.)
+	for _, e in { { -Wd / 2, -4.6 }, { 14.6, Wd / 2 } } do
+		Kit.box(out, "ParkKerb", "Block", (e[1] + e[2]) / 2, y + 0.2, L / 2 + 0.5, e[2] - e[1], 1.4, 1, "#9e9a94", "Concrete", { lod = "near", solid = true })
+	end
 	-- Parking bays along the downhill side (nose in), white lines.
 	for i = 0, 6 do
 		local v = -L / 2 + 14 + i * 7
@@ -379,11 +389,11 @@ local function parkPieces(): Out
 	for _, v in { -L / 2 + 10, L / 2 - 10 } do
 		Kit.lamp(out, -Wd / 2 - 0.5, y + 0.9, v, HALF_PI)
 	end
-	Kit.bench(out, 6, y, L / 2 - 2.6, math.pi)
-	Kit.bench(out, -2, y, L / 2 - 2.6, math.pi)
-	Kit.post(out, "BinPost", 11, y, L / 2 - 2.2, 2.6, 0.25, "#3a3a3a", "Metal", { lod = "fine" })
-	Kit.box(out, "Bin", "Cylinder", 11, y + 2.2, L / 2 - 2.2, 2.4, 1.5, 1.5, "#2e7d32", "Metal", { lod = "near", rz = HALF_PI })
-	Kit.box(out, "BinLid", "Cylinder", 11, y + 3.5, L / 2 - 2.2, 0.25, 1.7, 1.7, "#1b5e20", "Metal", { lod = "fine", rz = HALF_PI })
+	Kit.bench(out, -14, y, L / 2 - 2.6, math.pi)
+	Kit.bench(out, -7.6, y, L / 2 - 2.6, math.pi)
+	Kit.post(out, "BinPost", 16.4, y, L / 2 - 2.2, 2.6, 0.25, "#3a3a3a", "Metal", { lod = "fine" })
+	Kit.box(out, "Bin", "Cylinder", 16.4, y + 2.2, L / 2 - 2.2, 2.4, 1.5, 1.5, "#2e7d32", "Metal", { lod = "near", rz = HALF_PI })
+	Kit.box(out, "BinLid", "Cylinder", 16.4, y + 3.5, L / 2 - 2.2, 0.25, 1.7, 1.7, "#1b5e20", "Metal", { lod = "fine", rz = HALF_PI })
 	-- Picnic tables on the crater side of the pad, lava-rock bollards along its uphill kerb.
 	for i, v in { -18, -6 } do
 		local tu = Wd / 2 - 7

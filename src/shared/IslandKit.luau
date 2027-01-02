@@ -76,6 +76,11 @@ local rod = Kit.rod
 -- right angles): the rest frame is Angles(0, ry, 0) * Angles(0, 0, rz) * Angles(rx, 0, 0).
 function Kit.orient(p: Piece, X: { number }, Y: { number }, Z: { number })
 	p.rz = math.asin(math.clamp(X[2], -1, 1))
+	if math.abs(X[2]) > 1 - 1e-9 then
+		-- (Its x straight up or down: turned by rx alone.)
+		p.ry, p.rx = 0, math.atan2(Y[3], if X[2] > 0 then -Y[1] else Y[1])
+		return
+	end
 	p.ry = math.atan2(-X[3], X[1])
 	p.rx = math.atan2(-Z[2], Y[2])
 end
