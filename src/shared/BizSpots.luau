@@ -13,7 +13,7 @@
 --   BizSpots.get(kind, i) one of them
 --   Spot = { kind, i, key, x, y, z, yaw (the front's frame: -z out to the street for a shop; for
 --          a cart, its length along x and customers on +z), ring = { x, z, yaw } (the FOR LEASE
---          hoop), seed (a shop's: shared/Interiors' seed), shop (a shop's unit: kind, w, sign) }
+--          hoop), seed (a shop's: shared/Interiors' seed), shop (a shop's unit: kind, w, name, district, nth) }
 
 local roblox: any = (getfenv(1) :: any).game
 local function shared(name: string): any
@@ -135,7 +135,7 @@ local function shops(kindId: string): { Spot }
 			yaw = u.yaw,
 			ring = { x = px, z = pz, yaw = u.yaw },
 			seed = u.seed,
-			shop = { kind = u.kind, w = u.w, sign = u.sign, name = u.name },
+			shop = { kind = u.kind, w = u.w, name = u.name, district = u.district, nth = u.nth },
 		})
 	end
 	return out
@@ -219,6 +219,23 @@ function BizSpots.driveMarks(kind: string, i: number): any
 	-- The street line from AutoRow put the flag on the far side's lawn. Studio play-test 2026-12-25.)
 	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, -Business.DRIVE_FAR, 37)
 	return { start = { x = sx, z = sz, yaw = s.yaw }, far = { x = fx, z = fz }, back = { x = sx, z = sz } }
+end
+
+-- Whether a shop (by its seed) is one players can own.
+local SHOPS: { [number]: boolean }? = nil
+function BizSpots.isShop(seed: number): boolean
+	local own = SHOPS
+	if not own then
+		local all: { [number]: boolean } = {}
+		for _, kind in { "cafe", "diner" } do
+			for _, s in BizSpots.list(kind) do
+				all[s.seed] = true
+			end
+		end
+		SHOPS = all
+		own = all
+	end
+	return (own :: any)[seed] == true
 end
 
 function BizSpots.list(kind: string): { Spot }

@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local StreetLight = require(Shared:WaitForChild("StreetLight"))
 local DayNight = require(script.Parent.DayNight)
 local ClockShift = require(script.Parent.ClockShift)
 local TownWeather = require(script.Parent.TownWeather) :: any
@@ -27,8 +28,8 @@ local Reflections = {}
 
 -- How many of each, near the camera (laptop / phone / low settings).
 Reflections.BUDGET = {
-	high = { lights = 6, streaks = 12, heads = 1 },
-	phone = { lights = 2, streaks = 5, heads = 1 },
+	high = { lights = 10, streaks = 12, heads = 1 },
+	phone = { lights = 3, streaks = 5, heads = 1 },
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 -- Each effect can be switched off on its own.
@@ -39,6 +40,11 @@ Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Studio 2026-12-26: 2.4 washed pale paving out to white.)
 -- (Of lamps closer together than CROWD studs only one lights the ground.)
 Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12, crowd = 24 }
+-- A street lamp in a city or its suburbs: no brighter on the ground right under it than the others (the
+-- strength Studio passed), but hung higher and reaching the next lamp 84 studs on, so the road between
+-- two stays lit, about a sixth as bright as under one, as on a real street (shared/StreetLight.ground). At 32
+-- each was a small spot with a black gap after it.
+Reflections.STREET = { range = 74, lift = 15 }
 -- (One light, not two in the same spot: its shadows cost once. Phones and Saver graphics go without them.)
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
 Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6"), shadows = true }
@@ -112,6 +118,18 @@ local function isLamp(d: Instance): boolean
 	return false
 end
 
+-- A street lamp of the cities (the lamp post model or an old town lantern), not a lamp by a door.
+local street: { [BasePart]: boolean } = {}
+local function isStreet(p: BasePart): boolean
+	local s = street[p]
+	if s == nil then
+		local owner = p.Parent
+		s = p.Name == "LanternGlass" or (owner ~= nil and owner.Name == "prop:lamp")
+		street[p] = s
+	end
+	return s
+end
+
 local function key(cx: number, cz: number): number
 	return (cx + 4096) * 8192 + (cz + 4096)
 end
@@ -122,9 +140,12 @@ end
 -- (When each lamp was added, for picking the same piece of a lamp every time.)
 local order: { [BasePart]: number } = {}
 local added = 0
+local function off(p: BasePart, at: Vector3): number
+	return StreetLight.far((p.Position - at).Magnitude, Reflections.REACH, isStreet(p))
+end
 local function nearest(list: { BasePart }, at: Vector3)
 	table.sort(list, function(a, b)
-		return (a.Position - at).Magnitude < (b.Position - at).Magnitude
+		return off(a, at) < off(b, at)
 	end)
 end
 
@@ -295,8 +316,8 @@ end
 -- faded out by the time another takes its place, and none pops on or off.
 local function share(list: { BasePart }, i: number, count: number, at: Vector3, reach: number): number
 	local first = list[count + 1]
-	local cut = if first then math.min((first.Position - at).Magnitude, reach) else reach
-	local k = math.clamp((cut - (list[i].Position - at).Magnitude) / math.max(cut * 0.6, 1), 0, 1)
+	local cut = if first then math.min(off(first, at), reach) else reach
+	local k = math.clamp((cut - off(list[i], at)) / math.max(cut * 0.6, 1), 0, 1)
 	return k * k * (3 - 2 * k)
 end
 
@@ -422,7 +443,8 @@ end
 Reflections.AROUND = AROUND
 export type Pool = { tone: number, range: number, off: Vector3 }
 -- up: the light's height over the ground; pale and snow: the ground at each of AROUND (nil: none).
-function Reflections.pool(up: number, pale: { [number]: number }, snow: { [number]: boolean }): Pool
+-- most: how far the light reaches on bare ground (Reflections.LAMP.range, or STREET's), no brighter under it.
+function Reflections.pool(up: number, pale: { [number]: number }, snow: { [number]: boolean }, most: number?): Pool
 	local L, P = Reflections.LAMP, Reflections.PALE
 	local sum, n, near, bareSum, bareN = 0, 0, false, Vector3.zero, 0
 	for i, o in AROUND do
@@ -445,6 +467,7 @@ function Reflections.pool(up: number, pale: { [number]: number }, snow: { [numbe
 			clear = math.min(clear, math.max((o - off).Magnitude - 3, 0))
 		end
 	end
+	local high = math.clamp(up, 0, Reflections.STREET.lift)
 	up = math.clamp(up, 0, L.lift)
 	local t = if n > 0 then math.clamp((sum / n - P.from) / (P.to - P.from), 0, 1) elseif near then 1 else 0
 	local bare = 1 - (1 - P.least) * t
@@ -454,6 +477,10 @@ function Reflections.pool(up: number, pale: { [number]: number }, snow: { [numbe
 	local low = full / (1 - up / L.range)
 	local reach = math.min((1 - up / L.range) / (1 - up / range), 1.3)
 	local s = 1 - math.clamp(clear / 6, 0, 1)
+	if most and clear == math.huge then
+		local k = full / (1 - high / most)
+		return { tone = k * k * bare, range = most, off = off }
+	end
 	return { tone = low * low * (bare * reach + (P.snow - bare * reach) * s), range = range, off = off }
 end
 local paleAt: { [BasePart]: { [number]: number } } = {}
@@ -552,6 +579,8 @@ local function headsFor(char: Model?, on: number, count: number)
 end
 
 local shownLights, shownStreaks = 0, 0
+-- How much of each lamp's real light shows now, 0..1 (client/StreetGlow draws the rest).
+local showing: { [BasePart]: number } = {}
 local fade = 0
 -- The lamps in reach, looked up ten times a second; where they stand to the camera is worked out
 -- every frame, so light and streaks glide.
@@ -604,12 +633,15 @@ local function step(dt: number)
 		end
 	end
 	local nl = if Reflections.ON.lamps then math.min(#bare, b.lights) else 0
+	table.clear(showing)
 	for i = 1, nl do
 		local p = bare[i]
 		local g = glint(i)
 		local gy = Reflections.ground(p)
-		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
-		local to = Reflections.pool(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or NOTHING, snowAt[p] or NOTHING)
+		local most = if isStreet(p) then Reflections.STREET.range else nil
+		local lift = if most then Reflections.STREET.lift else Reflections.LAMP.lift
+		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + lift) else p.Position.Y - p.Size.Y / 2 - 0.6
+		local to = Reflections.pool(if gy then y - gy else lift, paleAt[p] or NOTHING, snowAt[p] or NOTHING, most)
 		local at = poolNow[p]
 		if at then
 			at.tone += (to.tone - at.tone) * k
@@ -622,7 +654,9 @@ local function step(dt: number)
 		g.part.CFrame = CFrame.new(p.Position.X + at.off.X, y, p.Position.Z + at.off.Z)
 		g.light.Range = at.range
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * at.tone * share(bare, i, b.lights, focus, Reflections.REACH)
+		local part = level[p] * share(bare, i, b.lights, focus, Reflections.REACH)
+		g.light.Brightness = Reflections.LAMP.brightness * fade * at.tone * part
+		showing[p] = part
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -716,6 +750,7 @@ function Reflections.start()
 			poolNow[d :: any] = nil
 			indoors[d :: any] = nil
 			askedAt[d :: any] = nil
+			street[d :: any] = nil
 		end
 	end)
 	RunService.Heartbeat:Connect(step)
@@ -727,8 +762,33 @@ function Reflections.lamps(): ({ BasePart }, number)
 	return lamps, fade
 end
 
+-- The cities' street lamps lit within `reach` studs along the ground of `at`, in no order, and how much of a
+-- lamp's real light shows: client/StreetGlow carries the street's light on past the few real ones.
+function Reflections.street(at: Vector3, reach: number): { BasePart }
+	local out = {}
+	local cx, cz = math.floor(at.X / CELL), math.floor(at.Z / CELL)
+	local r = math.ceil(reach / CELL)
+	for dx = -r, r do
+		for dz = -r, r do
+			local list = cells[key(cx + dx, cz + dz)]
+			if list then
+				for _, p in list do
+					if p.Parent and p.Material == Enum.Material.Neon and isStreet(p) and ((p.Position - at) * FLAT).Magnitude < reach then
+						table.insert(out, p)
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+function Reflections.showing(p: BasePart): number
+	return showing[p] or 0
+end
+
 Reflections.isLamp = isLamp
 Reflections.add = add
+Reflections.remove = remove
 Reflections.step = step
 
 return Reflections

@@ -33,6 +33,7 @@ local FlatPaint = require(Shared:WaitForChild("FlatPaint")) :: any
 local SunCloth = require(Shared:WaitForChild("SunCloth")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local BizSpots = require(Shared:WaitForChild("BizSpots")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
 local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
@@ -81,6 +82,8 @@ local Storms = require(Shared:WaitForChild("Storms")) :: any
 local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local RealCar = require(Shared:WaitForChild("RealCar")) :: any
 local Facades = require(script.Parent.Facades)
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local WallArt = require(Shared:WaitForChild("WallArt")) :: any
 local SignPhoto = require(script.Parent.SignPhoto)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -221,13 +224,30 @@ local function rest(p: any): CFrame
 	return cf
 end
 
+-- A piece of a shop's sign: on a shop players can own, client/Business finds it by this tag and puts
+-- the owner's own sign up in its place.
+local function ownable(part: BasePart, seed: number)
+	if BizSpots.isShop(seed) then
+		part:SetAttribute("Biz", seed)
+		part:AddTag("BizSign")
+	end
+end
+
 -- One piece as a part, at frame (the yard's level, along the road, away from it).
 local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	local part: BasePart
 	if p.s == "Mesh" then
-		-- One of the animals' (shared/Animals).
+		-- One of the animals' (shared/Animals), or a shop sign's letter (shared/ShopSigns).
 		local at = frame * rest(p)
-		return AnimalMeshes.make(p, at), at
+		local mesh = AnimalMeshes.make(p, at)
+		if p.lamp then
+			mesh:SetAttribute("Night", p.lamp)
+			mesh:AddTag("Lantern")
+		end
+		if p.sign then
+			ownable(mesh, p.sign)
+		end
+		return mesh, at
 	end
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
@@ -366,7 +386,15 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	end
 	if p.win then
 		-- The window picture fitted to whole windows, and real ones up close (client/Facades).
-		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0)
+		Facades.dress(part, (Catalog.TEXTURES or {}).tower, part.Color, p.seed or 0, nil, p.blind)
+	end
+	if p.art and WallArt[p.art] and WallArt[p.art].image ~= 0 then
+		-- An old ad or a mural painted on a blank side wall: the brick shows through where it's worn.
+		local d = Instance.new("Decal")
+		d.Face = Enum.NormalId.Front
+		Pictures.set(d, "Texture", WallArt[p.art].image)
+		d:SetAttribute("Image", WallArt[p.art].name)
+		d.Parent = part
 	end
 	if p.ramp then
 		-- A slope to drive over (client/Crashes takes it for no wall).
@@ -451,7 +479,9 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			gui.Parent = part
 		end
 	end
-	if p.biz then
+	if p.sign then
+		ownable(part, p.sign)
+	elseif p.biz then
 		-- A shop's name (shared/Storefront): a player's own business shows their name instead
 		-- (client/Business finds it by this tag).
 		part:SetAttribute("Biz", p.biz)

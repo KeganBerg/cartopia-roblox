@@ -423,6 +423,8 @@ local LATE = {
 	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
 	"AwayLife", -- other players' towns' cars, driving round their roads
 	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"StreetGlow", -- the city streets' lamplight, lit shops and traffic lights on past the nearest few
+	"StreetShine", -- traffic lights' colour on the road, and street lamps' shine sliding over your car
 	"FogLight", -- the warm fog lying under the street lamps at night
 	"CarLamps", -- head and tail lamps lit on every car that's driving at night
 	"HubTrees", -- the Hub square's and Motor Row's trees

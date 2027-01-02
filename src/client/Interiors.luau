@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+local ShopSigns = require(Shared:WaitForChild("ShopSigns")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
@@ -24,6 +25,7 @@ local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
 local SnowSlopes = require(Shared:WaitForChild("SnowSlopes")) :: any
 local Past = require(Shared:WaitForChild("Past")) :: any
 local PastTown = require(Shared:WaitForChild("PastTown")) :: any
+local AnimalMeshes = require(script.Parent:WaitForChild("AnimalMeshes")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
@@ -53,7 +55,34 @@ local function material(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
-local function make(p: any, frame: CFrame): BasePart
+-- The signs inside a city shop, in raised letters like the ones outside (shared/ShopSigns.panel);
+-- false for a board that stays as text.
+local make: (p: any, frame: CFrame, small: boolean?) -> BasePart
+local function lettered(p: any, frame: CFrame, seed: number, into: Instance): boolean
+	local board, marks = ShopSigns.panel(p, seed)
+	if not (board and marks) then
+		return false
+	end
+	local part = make(board, frame)
+	part.Parent = into
+	for _, back in (if p.both then { 0, math.pi } else { 0 }) do
+		local face = part.CFrame * CFrame.Angles(0, back, 0) * CFrame.new(0, 0, -p.d / 2)
+		for _, q in marks do
+			local at = face * CFrame.new(-q.x, q.y, -q.out)
+			local mark: BasePart
+			if q.mesh then
+				mark = AnimalMeshes.make(q, at)
+			else
+				mark = make({ n = q.n, u = 0, y = 0, v = 0, w = q.w, h = q.h, d = q.d, c = q.c, m = q.m }, at)
+			end
+			mark.Parent = into
+		end
+	end
+	return true
+end
+
+-- small: a city shop's small print (its menus), sharp enough to read up close.
+function make(p: any, frame: CFrame, small: boolean?): BasePart
 	local part: BasePart
 	local q = Instance.new("Part")
 	if p.s == "Cylinder" then
@@ -88,7 +117,10 @@ local function make(p: any, frame: CFrame): BasePart
 	if p.text then
 		-- (A shop's name board takes its sign's font, shared/Storefront.sign, and shows on both faces.)
 		local font = Font.fromEnum(Enum.Font.LuckiestGuy)
-		if p.font then
+		if small then
+			font = Font.fromEnum(Enum.Font.JosefinSans)
+			font.Bold = true
+		elseif p.font then
 			local ok, f = pcall(function()
 				return Font.fromEnum((Enum.Font :: any)[p.font])
 			end)
@@ -100,7 +132,7 @@ local function make(p: any, frame: CFrame): BasePart
 			local gui = Instance.new("SurfaceGui")
 			gui.Face = face
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			gui.PixelsPerStud = 24
+			gui.PixelsPerStud = if small then 60 else 24
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1
 			label.Size = UDim2.fromScale(1, 1)
@@ -116,7 +148,7 @@ local function make(p: any, frame: CFrame): BasePart
 				pad.PaddingLeft, pad.PaddingRight = UDim.new(side, 0), UDim.new(side, 0)
 				pad.Parent = label
 			end
-			if not p.tc then
+			if not p.tc and not small then
 				local stroke = Instance.new("UIStroke")
 				stroke.Thickness = 3
 				stroke.Color = Color3.fromHex("#0d1b2a")
@@ -199,6 +231,13 @@ local function litWindows(u: any, frame: CFrame): Model
 	return m
 end
 
+-- The shops furnished now, by where they stand (client/StreetGlow.key): the others down the street only
+-- look lit.
+InteriorsClient.open = {} :: { [string]: boolean }
+local function shopKey(s: Shop): string
+	return `{math.round(s.unit.x)},{math.round(s.unit.z)}`
+end
+
 InteriorsClient._litWindows = litWindows -- (for tools/emulate)
 
 -- The shop you're standing in, if any (its unit), and the door's ring as you step in.
@@ -225,6 +264,12 @@ function InteriorsClient.start()
 		local all = Metro.units()
 		for _, u in Downtown.units(Landscape) do
 			table.insert(all, u)
+		end
+		-- (And both cities' corner shops.)
+		for _, list in { Metro.corners(), Downtown.corners(Landscape) } do
+			for _, u in list do
+				table.insert(all, u)
+			end
 		end
 		-- (Port Sol's on Mango Key, shared/IslandTown.)
 		for _, u in IslandTown.units() do
@@ -292,6 +337,7 @@ function InteriorsClient.start()
 					if s.model then
 						FadeIn.out(s.model)
 						s.model = nil
+						InteriorsClient.open[shopKey(s)] = nil
 					end
 					table.remove(open, i)
 				end
@@ -367,6 +413,7 @@ function InteriorsClient.start()
 					if s.model then
 						FadeIn.out(s.model)
 						s.model = nil
+						InteriorsClient.open[shopKey(s)] = nil
 					end
 					table.remove(open, fi)
 				end
@@ -376,8 +423,11 @@ function InteriorsClient.start()
 				-- (Which shop: a lobby's lifts find their tower by it, client/Lifts.)
 				m:SetAttribute("Seed", s.unit.seed)
 				local pieces, spots = Interiors.unit(s.unit.kind, s.unit.w, s.unit.seed, s.unit.sign)
+				local city = s.unit.city == true
 				for _, piece in pieces do
-					make(piece, s.frame).Parent = m
+					if not (city and piece.text and lettered(piece, s.frame, s.unit.seed, m)) then
+						make(piece, s.frame, city).Parent = m
+					end
 				end
 				m.Parent = folder
 				-- Who's in: staff, shoppers, diners (client/InsidePeople).
@@ -385,6 +435,7 @@ function InteriorsClient.start()
 				-- (In with a short dissolve, its light coming up from dark.)
 				FadeIn.show(m)
 				s.model = m
+				InteriorsClient.open[shopKey(s)] = true
 				table.insert(open, s)
 				made += 1
 			end

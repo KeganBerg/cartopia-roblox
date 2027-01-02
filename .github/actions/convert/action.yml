@@ -162,6 +162,8 @@ runs:
         node tools/icons/build.mjs
         # The auras' particle pictures (leaves, petals, snowflakes, bubbles...).
         node tools/auratex/build.mjs
+        # The city buildings' window pictures, drawn from the pieces the game builds up close.
+        node tools/citytex/build.mjs
         # The townspeople's faces and tee prints.
         node tools/avatarfaces/build.mjs
         # The event trophies' animated pictures (baked in tools/trophies/art).
