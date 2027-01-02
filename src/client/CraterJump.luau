@@ -193,7 +193,7 @@ local function leap(speed: number)
 		if side then
 			-- From beside it and above, the lava under it, and behind again as it comes down.
 			local k = t / f.time
-			local eye = p + ACROSS * (25 - 4 * k) + AHEAD * (22 - 32 * k) + Vector3.new(0, 15 - 2 * k, 0)
+			local eye = p + ACROSS * (25 - 4 * k) + AHEAD * (22 - 32 * k) + Vector3.new(0, 15 - 2 * k + 20 * math.sin(math.pi * k), 0)
 			if clears then
 				eye = eye:Lerp(p + HIGH, Melt.smooth(0.55, 1, k))
 			end
