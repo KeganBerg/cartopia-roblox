@@ -759,7 +759,7 @@ local function build(season: string?): { Group }
 		local sx, sz = s1.x + 8, s1.z + 8
 		local yaw = facing(sx, sz, mid, mid)
 		local sg = group("signScratch", q.id, sx, s1.y, sz, yaw, 0, DONE)
-		add(sg.pieces, "Scratch", "Block", 0, 4.6, 1.08, 7, 2.4, 0.12, "#56677a", { m = "Metal", text = "the key sleeps where the city ends", tc = "#d9e2ec", ts = "none", font = "PermanentMarker", pad = 0.06, both = true })
+		add(sg.pieces, "Scratch", "Block", 0, 5.45, 1.08, 7, 2.4, 0.12, "#56677a", { m = "Metal", text = "the key sleeps where the city ends", tc = "#d9e2ec", ts = "none", font = "PermanentMarker", pad = 0.06, both = true })
 		table.insert(out, sg)
 		-- The chalk arrow, on the last street's sidewalk, pointing along it back toward the square.
 		local yaw2 = facing(s2.x, s2.z, s2.x, mid)

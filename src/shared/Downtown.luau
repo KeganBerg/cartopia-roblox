@@ -376,13 +376,13 @@ local function townSign(out: { Piece }, sc: number, turn: number, winter: boolea
 		local u, v = at(k * 2.5, 3.9)
 		hedgeBush(out, u, 1.45, v, k, winter)
 	end
-	-- Its back, seen from the square: the gilt line again, the square's name over the old brass plate
+	-- Its back, seen from the square: the gilt line again, the square's name filling the board over the old brass plate
 	-- (shared/QuestProps), and a low planted bed along the foot.
 	for _, e in { -1, 1 } do
 		add("SignLine", "Block", 0, 8.6 + e * 4.55, -1.04, 35, 0.16, 0.12, gilt, "Metal", "fine")
 		add("SignLine", "Block", e * 17.42, 8.6, -1.04, 0.16, 9, 0.12, gilt, "Metal", "fine")
 	end
-	add("SignBack", "Block", 0, 11, -1.06, 26, 2.9, 0.12, "#1e3a5f", "SmoothPlastic", "near", { ry = turn + math.pi, text = "HIGHVALE SQUARE", tc = "#f3e6c8", ts = "#0b1a2e", pad = 0.04 })
+	add("SignBack", "Block", 0, 9.85, -1.06, 33.8, 6, 0.12, "#1e3a5f", "SmoothPlastic", "near", { ry = turn + math.pi, text = "HIGHVALE SQUARE", tc = "#f3e6c8", ts = "#0b1a2e", pad = 0.04 })
 	add("BedEdge", "Block", 0, 1.1, -5.4, 34, 1, 0.5, brick, "Brick", "near")
 	for _, e in { -1, 1 } do
 		add("BedEdge", "Block", e * 16.75, 1.1, -3.85, 0.5, 1, 2.6, brick, "Brick", "near")
