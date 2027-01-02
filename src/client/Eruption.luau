@@ -727,6 +727,7 @@ function Client.step(dt: number)
 	local near = player:GetAttribute("OnIsland") == true
 	if not near then
 		-- (From the mainland: only the mountain's smoke and glow, now and then.)
+		Ash.step(unix, false)
 		lazy += dt
 		if lazy < 0.5 then
 			return
@@ -738,7 +739,6 @@ function Client.step(dt: number)
 			Client.pill(nil)
 		end
 		Show.step(unix, eye, false)
-		Ash.step(unix, false)
 		tell(unix, Eruption.state(unix), eye)
 		return
 	end

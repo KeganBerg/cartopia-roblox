@@ -19,6 +19,7 @@ local Places = {}
 local box, hash = Kit.box, Kit.hash
 local IRON, IRON_L, RUST, BRASS = "#3c4046", "#5a6068", "#7a3a22", "#c79a45"
 
+local TUBE_Y = 0 -- the tube's floor over the door's sill
 -- Where the road's bank is split under that tube: x, y, z on the sill, level with the road, and the way it
 -- faces (out over the road).
 do
@@ -27,6 +28,7 @@ do
 	local x, z = t.x + fx * 3.6, t.z + fz * 3.6
 	local y = Island.ember(x, z, 40)[1].y
 	Places.DOOR = { x = x, y = y, z = z, face = t.face }
+	TUBE_Y = t.y - y
 	-- (Outside it, their back to it: a character faces -z.)
 	Places.DOOR_OUT = { x = x + fx * 8, y = y + 0.2, z = z + fz * 8, yaw = t.face + math.pi }
 end
@@ -44,6 +46,11 @@ local function bank(out: { any })
 	for k = 0, 6 do
 		local z, r = hash(k, 640), hash(k, 641)
 		box(out, "SplitRock", "Block", -6 + k * 2, 11 + z, -0.6 + r, 3.2 + z, 2.6 + r, 5, ROCK[k % 3 + 1], "Basalt", { lod = "near", ry = (z - 0.5) * 0.9, rz = (r - 0.5) * 0.5 })
+	end
+	-- The tube's own mouth over the door, choked with fallen rock (left open it was a black hole).
+	for k = 0, 11 do
+		local z, r = hash(k, 660), hash(k, 661)
+		box(out, "ChokeRock", "Block", (k % 4 - 1.5) * 2.9 + (z - 0.5), TUBE_Y + 1.2 + (k // 4) * 2.7 + (r - 0.5), -2.1 - (k // 4) * 0.5 + r * 0.7, 3.4 + z * 0.9, 3.1 + r * 0.8, 3, ROCK[(k + k // 4) % 3 + 1], "Basalt", { lod = "near", ry = (z - 0.5) * 0.9, rz = (r - 0.5) * 0.7 })
 	end
 end
 -- Before: warm rock with light in its cracks.
