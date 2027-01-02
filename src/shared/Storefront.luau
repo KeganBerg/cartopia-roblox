@@ -284,7 +284,7 @@ function Storefront.corners(l: Lot): { any }
 	return out
 end
 
-local SMALL = { Cornice = true, Entablature = true, Valance = true, Bracket = true, Chrome = true, Neon = true, ShutterBox = true, TickerBack = true, BladeSign = true, SignBox = true, Stand = true, Column = true, Partition = true }
+local SMALL = { Cornice = true, Entablature = true, Valance = true, Bracket = true, Chrome = true, Neon = true, ShutterBox = true, TickerBack = true, RoundBoard = true, Stand = true, Column = true, Partition = true }
 
 -- One corner shop's pieces (Storefront.floor). Structure (backdrop, ceiling, glass, post) is
 -- "near"; what's on show is "fine".
@@ -294,12 +294,13 @@ function Storefront.corner(out: { Piece }, l: Lot, u: any, floor: number)
 	local c = u.corner
 	local from = #out + 1
 	local style = Storefront.front(out, u, floor)
+	local second = #out + 1
 	Storefront.front(out, u.other, floor)
 	for k = from, #out do
 		local p = out[k]
-		p.biz = nil -- (not one of the businesses players own)
+		p.sign = nil -- (not one of the businesses players own)
 		-- (Two fronts to a shop: the small parts of both only close up.)
-		if p.lod == "near" and SMALL[p.n] then
+		if p.lod == "near" and (SMALL[p.n] or (p.n == "Letter" and k >= second)) then
 			p.lod = "fine"
 		end
 	end
@@ -422,19 +423,20 @@ function Storefront.corner(out: { Piece }, l: Lot, u: any, floor: number)
 	local g1 = put("Glass", W / 2 + gw / 2, 0.15, y0, gw, gh, 0.3, GLASS, "Glass", "near")
 	local g2 = put("Glass", W / 2 + POST - 0.15, 0.9 + gw / 2, y0, 0.3, gh, gw, GLASS, "Glass", "near")
 	g1.t, g2.t, g1.solid, g2.solid = 0.55, 0.55, true, true
-	-- (Its word: lettered as its signs are.)
-	local sign = style.sign
+	-- (Over the post, the trade's symbol on both streets.)
+	local ink = if Storefront.contrast("#f4f4f2", style.fascia) >= 3 then "#f4f4f2" else "#1b1b1d"
 	for _, f in { u.face, side } do
-		local wide, high, out_ = POST - 0.5, H - TOP - 1.3, 0.9 + 0.12
+		local high, off = H - TOP - 1.3, 0.9 + 0.12
 		local cu, cv = c[1] * (l.w / 2 - POST / 2), c[2] * (l.d / 2 - POST / 2)
-		table.insert(out, {
-			n = "ShopSign", s = "Block",
-			u = if f[1] ~= 0 then c[1] * (l.w / 2 + out_) else cu + c[1] * 0.45,
-			v = if f[2] ~= 0 then c[2] * (l.d / 2 + out_) else cv + c[2] * 0.45,
-			y = floor + TOP + 0.35 + high / 2, w = wide, h = high, d = 0.24, ry = math.atan2(-f[1], -f[2]),
-			c = sign.plate or style.fascia, m = if sign.plate then sign.plateM else style.fasciaM, lod = "fine",
-			text = if kind == "optics" then "OPTICS" else SHORT[kind] or sign.name, font = sign.font, tc = sign.tc, ts = sign.ts, glow = sign.glow, pad = 0.14,
-		})
+		local pu = if f[1] ~= 0 then c[1] * (l.w / 2 + off) else cu + c[1] * 0.45
+		local pv = if f[2] ~= 0 then c[2] * (l.d / 2 + off) else cv + c[2] * 0.45
+		local y, ry = floor + TOP + 0.35 + high / 2, math.atan2(-f[1], -f[2])
+		table.insert(out, { n = "CornerBoard", s = "Block", u = pu, v = pv, y = y, w = POST - 0.5, h = high, d = 0.24, ry = ry, c = style.fascia, m = style.fasciaM, lod = "fine" })
+		local mark = ShopSigns.symbol(kind, high * 0.8, 0.2, ink)
+		if mark then
+			mark.u, mark.v, mark.y, mark.ry, mark.lod = pu + f[1] * 0.2, pv + f[2] * 0.2, y, ry, "fine"
+			table.insert(out, mark)
+		end
 	end
 	-- The centrepiece in it, on a two-tier plinth under its own spotlight.
 	local top = floor + base + 0.06
@@ -658,8 +660,6 @@ local CREAM = "#e8e0d2"
 local LACQUER = { "#a8231d", "#8e1b17", "#9e2a22", "#b52a20" }
 -- The Seaport's clapboard: harbour colours, white trim, rope.
 local HARBOUR = { "#2f5d7c", "#b3261e", "#e0b23c", "#3f7f6e", "#1d3346", "#6fa3b8", "#e07b24" }
--- (Of them, the ones too pale to read as letters on a white board: lettered in navy instead.)
-local PALE: { [string]: boolean } = { ["#e0b23c"] = true, ["#6fa3b8"] = true, ["#e07b24"] = true }
 local TRIM, ROPE = "#f4f1ea", "#c8a870"
 -- The Financial District's granite fronts: bronze, and the market's prices on their tickers.
 local BRONZE = "#9c7a42"
@@ -673,9 +673,6 @@ Storefront.TICKER = table.concat({
 	quote("FARM", -0.3), quote("TIRE", 1.4),
 }, "     ") .. "     "
 local TILES = { { "#2f7d57", "#1f5e40" }, { "#2a6f6a", "#1d514e" }, { "#c9871f", "#9a6414" }, { "#3d7a3a", "#2a5a28" } }
--- Bold sign colours (lightboxes): every business picks its own.
-local BRANDS = { "#e53935", "#1e88e5", "#43a047", "#8e24aa", "#fb8c00", "#00897b", "#d81b60", "#3949ab", "#f4511e", "#6d4c41", "#00acc1", "#c0ca33" }
-
 -- Every business's name, invented, by kind (a shop picks one by its seed). Each says what it is.
 local NAMES: { [string]: { string } } = {
 	deli = { "Mario's Deli", "Sal & Rosa Deli", "Corner Deli", "Brickyard Deli", "Lucky Pickle Deli", "Stacks Deli" },
@@ -721,61 +718,18 @@ function Storefront.name(kind: string, seed: number, nth: number?): string
 	return list[1 + math.floor(hash(seed, 51) * #list)]
 end
 
--- A shop's signs: its name and how it's lettered, by its front's style. Each field is optional:
---   font, tc (letters), ts (outline colour, "none" for none), glow (lit), pad (margin, of height)
---   plate / plateM   a board behind the letters (none: letters straight on the fascia)
---   blade            words on a board hung out on a bracket (bladeC, bladeTc, bladeFont)
---   box              words on a lit lightbox on a bracket (boxTc)
---   glass            words on the glass by the door (glassFont, glassTc)
---   tag              a line for the awning's valance
-export type Sign = { [string]: any }
+-- What a shop's signs say (shared/ShopSigns letters them): its name; tag, a line for a cafe's awning;
+-- tall, the trade's word for a pagoda's tall sign; ticker, prices along the canopy.
+export type Sign = { name: string, tag: string?, tall: string?, ticker: boolean? }
 local FOOD = { deli = true, ramen = true, bagels = true, sushi = true, juice = true, bistro = true, tea = true, burgers = true, dimsum = true, fish = true, chowder = true }
 function Storefront.sign(kind: string, seed: number, style: string, nth: number?): Sign
 	local name = Storefront.name(kind, seed, nth)
-	local short = SHORT[kind] or name
-	local r = hash(seed, 52)
-	if style == "brick" then
-		-- Painted lettering on the timber fascia: gold or cream serif, a blade sign half the time.
-		return { name = name, font = if r < 0.5 then "Merriweather" else "Garamond", tc = if r < 0.7 then "#e8c66a" else "#f3ead7", ts = "#2b1d10", pad = 0.12, blade = if hash(seed, 53) < 0.5 then short else nil, bladeTc = "#7b1f1f" }
-	elseif style == "timber" then
-		return { name = name, font = if r < 0.5 then "Garamond" else "Merriweather", tc = "#f3ead7", ts = "#1b1b1b", pad = 0.12, glass = if hash(seed, 54) < 0.6 then short else nil }
-	elseif style == "modern" then
-		-- A lit lightbox in the business's own colour, big bold letters with a dark outline.
-		local plate = pick(BRANDS, seed, 59)
-		return { name = string.upper(name), font = if r < 0.4 then "GothamBlack" elseif r < 0.7 then "LuckiestGuy" else "DenkOne", plate = plate, plateM = "SmoothPlastic", tc = "#ffffff", ts = "#14171a", glow = true, pad = 0.1 }
-	elseif style == "market" then
-		-- A painted board in big friendly letters; the name again on the awning.
-		return { name = string.upper(name), font = if r < 0.4 then "DenkOne" elseif r < 0.7 then "Bangers" else "SpecialElite", plate = "#f3ead7", plateM = "Wood", tc = "#2e2a24", ts = "none", pad = 0.12 }
-	elseif style == "diner" then
-		-- Neon script over chrome, and a lit lightbox out on a bracket.
-		local tube = pick({ "#ff4f8b", "#4ff0ff", "#ffd34f" }, seed, 56)
-		return { name = name, font = if r < 0.6 then "Kalam" else "PermanentMarker", plate = pick({ "#12343b", "#1b2447", "#4a1420" }, seed, 62), plateM = "SmoothPlastic", tc = tube, ts = "#16181c", glow = true, pad = 0.05, box = short, boxTc = "#c62828" }
-	elseif style == "stone" then
-		-- Gilded letters on a deep-coloured panel framed in the stone, lit at night.
-		local plate = pick({ "#0d2a4a", "#1f4d3a", "#3b1420", "#1b1b1f", "#2c1f4a" }, seed, 59)
-		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "Fondamento", plate = plate, plateM = "SmoothPlastic", tc = "#f2c84b", ts = "#3a2a08", glow = true, pad = 0.12 }
-	elseif style == "cafe" then
-		return { name = string.lower(name), font = "FredokaOne", tc = "#f5f5f5", ts = "none", pad = 0.16, tag = pick(if FOOD[kind] then { "fresh every morning", "open late", "made by hand", "eat in or take away" } else { "come on in", "open late", "chosen by hand", "ask us anything" }, seed, 57), blade = if hash(seed, 58) < 0.35 then short else nil, bladeC = "#1d1d1d", bladeTc = "#f5f5f5", bladeFont = "FredokaOne" }
-	elseif style == "boutique" then
-		-- Gold script on the fascia and the glass, a brass hanging sign.
-		return { name = name, font = if r < 0.5 then "Kalam" else "Fondamento", tc = "#e9c25a", ts = "#2a1d05", pad = 0.08, glass = short, glassFont = "Garamond", blade = string.sub(name, 1, 1), bladeC = "#1d1d1d", bladeTc = "#d9b65a", bladeFont = "Garamond" }
-	elseif style == "granite" then
-		-- Gilded letters on black glass, lit; the canopy's ticker runs the market's prices.
-		return { name = string.upper(name), font = if r < 0.5 then "Bodoni" else "GothamBlack", plate = "#0e0f12", plateM = "Glass", tc = "#ecc96a", ts = "#2a1d05", glow = true, pad = 0.14, ticker = true }
-	elseif style == "dock" then
-		-- Big friendly painted letters on a white plank board, the trade's word on a board hung out.
-		local paint = pick(HARBOUR, seed, 1)
-		return { name = string.upper(name), font = if r < 0.5 then "LuckiestGuy" else "DenkOne", plate = TRIM, plateM = "WoodPlanks", tc = if PALE[paint] then "#1d3346" else paint, ts = "none", pad = 0.12, blade = short, bladeC = "#1d3346", bladeTc = TRIM, bladeFont = "LuckiestGuy" }
-	elseif style == "pagoda" then
-		-- Gold letters on a red lacquer board (or red on gold), lit after dark, and the trade's word
-		-- down a tall red sign hung out over the sidewalk.
-		local gold = hash(seed, 60) < 0.75
-		return { name = string.upper(name), font = if r < 0.5 then "LuckiestGuy" else "Bangers", plate = if gold then pick({ "#a8231d", "#8e1b17", "#b8291f" }, seed, 61) else "#d9a93a", plateM = "SmoothPlastic", tc = if gold then "#f6cf5a" else "#8e1b17", ts = if gold then "#3a1205" else "#f8e3a0", glow = true, pad = 0.1, tall = short }
-	elseif style == "neon" then
-		local tube = pick({ "#4ff0ff", "#ff4fd8", "#7dff6a", "#ffd34f" }, seed, 5)
-		return { name = string.upper(name), font = if r < 0.5 then "Bangers" else "Arcade", tc = tube, ts = "#ffffff", glow = true, pad = 0.08 }
-	end
-	return { name = name }
+	return {
+		name = name,
+		tag = if style == "cafe" then pick(if FOOD[kind] then { "fresh every morning", "open late", "made by hand", "eat in or take away" } else { "come on in", "open late", "chosen by hand", "ask us anything" }, seed, 57) else nil,
+		tall = if style == "pagoda" then SHORT[kind] or name else nil,
+		ticker = style == "granite",
+	}
 end
 
 -- One shop's front, in its own frame (a along the front, b in from the glass), added to out.
@@ -997,13 +951,6 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	end
 	local sign = Storefront.sign(u.kind, seed, style, u.nth)
 	local name = sign.name
-	if not sign.plate then
-		-- (Gilt letters on a mustard front read as nothing at all.)
-		local tc, same = readable(sign.tc, fasciaC)
-		if not same then
-			sign.tc, sign.ts = tc, "none"
-		end
-	end
 	local signW = math.min(inner - 3, 26)
 	-- (Stone carries its letters on the entablature, which stands further out.)
 	local front = if style == "stone" then -3 else -fasciaOut - 0.2
@@ -1028,7 +975,11 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 		end
 		return top
 	end
-	ShopSigns.dress({ put = put, box = box, bracket = hangBracket, seed = seed, kind = u.kind, style = style, name = Storefront.name(u.kind, seed, u.nth), inner = inner, W = W, pierW = pierW, fasciaOut = fasciaOut, fascia = fasciaC, front = front, floor = floor, TOP = TOP, H = H, DOOR = DOOR, side = u.side, contrast = Storefront.contrast })
+	local from = #out + 1
+	ShopSigns.dress({ look = (u :: any).look, put = put, box = box, bracket = hangBracket, seed = seed, kind = u.kind, style = style, name = if (u :: any).look then (u :: any).look.name else name, inner = inner, W = W, pierW = pierW, fasciaOut = fasciaOut, fascia = fasciaC, front = front, floor = floor, TOP = TOP, H = H, DOOR = DOOR, side = u.side, contrast = Storefront.contrast })
+	for k = from, #out do
+		out[k].sign = seed -- (client/Business puts an owner's own sign up in place of these)
+	end
 
 	-- Awnings and canopies.
 	local canvas = CANVAS[1 + math.floor(hash(seed, 6) * #CANVAS)]
@@ -1095,7 +1046,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	elseif style == "modern" then
 		box("Canopy", 0, TOP + 0.1, -2.2, inner, 0.35, 4, "#1d2125", "Metal")
 	elseif style == "cafe" then
-		slope("Awning", inner - 0.6, 5.4, "#1d1d1d", nil, 1, { text = sign.tag, font = "FredokaOne", tc = "#e0e0e0", ts = "none", pad = 0.12 })
+		slope("Awning", inner - 0.6, 5.4, "#1d1d1d", nil, 1, { text = sign.tag, font = "FredokaOne", tc = "#e0e0e0", ts = "none", pad = 0.12, px = 48 })
 		-- A table and two chairs out front, by the door.
 		local sd = if hash(seed, 9) < 0.5 then -1 else 1
 		local a = sd * (DOOR / 2 + 3.4)
@@ -1187,11 +1138,8 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 			-- along the street, framed in gold, on two iron brackets.
 			local sd = if hash(seed, 43) < 0.5 then -1 else 1
 			local a = sd * (W / 2 - 3.2)
-			local letters = {}
-			for ch in string.gmatch(string.gsub(sign.tall, " ", ""), ".") do
-				table.insert(letters, ch)
-			end
-			local tallH = math.clamp(#letters * 1.5 + 1, 5, 10)
+			local word = string.upper((string.gsub(sign.tall, " ", "")))
+			local tallH = math.clamp(#word * 1.5 + 1, 5, 10)
 			local y0 = H + 2.2
 			-- (Clear of the windows built up close over the shops and their sills, which stand
 			-- PROUD + 0.7 out from the wall: hung nearer, the sign was half inside them.)
@@ -1200,8 +1148,9 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 			for _, by in { y0 + 0.6, y0 + tallH - 0.6 } do
 				box("TallBracket", a, by, ((u.set or 0) - out0 - 0.2) / 2, 0.25, 0.25, out0 + 0.2 + (u.set or 0), "#1b1b1b", "Metal", { lod = "fine" })
 			end
-			put({ n = "TallSignRim", s = "Block", y = floor + y0 + tallH / 2, w = 2.9, h = tallH + 0.4, d = 0.3, ry = math.pi / 2, c = GOLD, m = "Metal", lod = "fine" }, a, tb)
-			put({ n = "TallSign", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = sign.plate, m = "SmoothPlastic", text = table.concat(letters, "\n"), font = sign.font, tc = sign.tc, ts = sign.ts, both = true, glow = true, pad = 0.06, biz = seed, bizTall = true }, a, tb)
+			put({ n = "TallRim", s = "Block", y = floor + y0 + tallH / 2, w = 2.9, h = tallH + 0.4, d = 0.3, ry = math.pi / 2, c = GOLD, m = "Metal", lod = "fine" }, a, tb)
+put({ n = "TallBoard", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = pick({ "#a8231d", "#8e1b17", "#b8291f" }, seed, 61), m = "SmoothPlastic" }, a, tb)
+			ShopSigns.down(put, word, a, tb, floor + y0 + tallH / 2, tallH, 2.5, 0.5, "#f6cf5a")
 		end
 	elseif style == "boutique" then
 		slope("Awning", math.min(inner - 0.6, 14), 3.6, pick({ "#f8bbd0", "#d1c4e9", "#b2dfdb", "#fff9c4" }, seed, 10), "#ffffff", 0.7)
@@ -1209,7 +1158,21 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number): { [string]: a
 	if not u.side then
 		box("Mat", 0, 0, 1.4, DOOR - 1, 0.1, 2.4, "#4e342e", "Fabric", { lod = "fine" })
 	end
-	return { wall = wall, wallM = wallM, frame = frame, frameM = frameM, riser = riser, fascia = fasciaC, fasciaM = fasciaM, sign = sign }
+	return { wall = wall, wallM = wallM, frame = frame, frameM = frameM, riser = riser, fascia = fasciaC, fasciaM = fasciaM }
+end
+
+-- An owner's own sign for a shop (client/Business): the pieces of the front that are its sign, in the
+-- front's own frame (its middle at 0, its floor at y 0, the street towards -v). look: ShopSigns.dress.
+function Storefront.ownSign(u: { kind: string, seed: number, w: number, district: string?, nth: number? }, look: { [string]: any }): { Piece }
+	local all: { Piece } = {}
+	Storefront.front(all, { face = { 0, -1 }, theta = 0, front = { 0, 0 }, w = u.w, seed = u.seed, kind = u.kind, district = u.district, nth = u.nth, look = look } :: any, 0)
+	local out = {}
+	for _, p in all do
+		if p.sign then
+			table.insert(out, p)
+		end
+	end
+	return out
 end
 
 -- A lot's shops in world space, for client/Interiors: the lot's middle (x, z), its frame's turn
@@ -1220,9 +1183,7 @@ function Storefront.world(l: Lot, x: number, z: number, yaw: number, y: number, 
 	local c, s = math.cos(yaw), math.sin(yaw)
 	for _, u in list or Storefront.units(l) do
 		local fu, fv = u.front[1], u.front[2]
-		-- (Its sign's name and lettering, for the name board inside: shared/Interiors.unit.)
-		local sign = Storefront.sign(u.kind, u.seed, Storefront.style(u.kind, u.seed, u.district), u.nth)
-		table.insert(out, { x = x + fu * c + fv * s, y = y, z = z - fu * s + fv * c, yaw = yaw + u.theta, w = u.w, kind = u.kind, seed = u.seed, nth = u.nth, district = u.district, name = sign.name, sign = { name = sign.name, font = sign.font, tc = sign.tc } })
+		table.insert(out, { x = x + fu * c + fv * s, y = y, z = z - fu * s + fv * c, yaw = yaw + u.theta, w = u.w, kind = u.kind, seed = u.seed, nth = u.nth, district = u.district, name = Storefront.name(u.kind, u.seed, u.nth) })
 	end
 	return out
 end

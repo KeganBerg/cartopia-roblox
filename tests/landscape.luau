@@ -436,7 +436,7 @@ return function(test)
 			for _, p in s.pieces do
 				-- (Close-up trims, "fine", are drawn within 170 studs only.)
 				if p.lod ~= "fine" then
-					parts += 1
+					parts += if p.n == "Letter" then 0 else 1 -- (the shop signs' letters: tests/metro's budget)
 				end
 				if p.n == "Tower" or p.n == "Base" then
 					-- Every corner of its footprint is off the street and its pavement.

@@ -6,8 +6,8 @@
 --     its board, with a doormat and a sandwich board in front (E or step on: the BUSINESSES menu on that business).
 --     A player's cart carries their business's name in their sign's colours.
 --   • Every Corner Cafe on the list nobody has leased has them on the sidewalk by its door. A
---     player's cafe shows their name on its sign outside (client/Farmland tags those parts
---     "BizSign") and on the board inside.
+--     player's cafe has their own sign up outside in place of the shop's (client/Farmland tags the
+--     shop's own "BizSign"; shared/ShopSigns draws theirs).
 --   • A business that's open has its queue: up to four customers, the front one with a bubble
 --     over their head showing their order. Everyone sees them (the "BizSpots" folder).
 --   • Your own: OPEN SHIFT (E) at the counter. On shift the panel at the screen's foot shows the
@@ -28,6 +28,7 @@ local BizSpots = require(Shared:WaitForChild("BizSpots")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Vendors = require(Shared:WaitForChild("Vendors")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+local Storefront = require(Shared:WaitForChild("Storefront")) :: any
 
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons) :: any
@@ -734,20 +735,107 @@ local function paintSign(part: Instance)
 	end
 end
 
--- A shop's insides (client/Interiors, "ShopInsides"): its board's name, and its staff stepping out
--- while its owner serves.
+-- A city shop's sign is solid pieces (shared/ShopSigns, tagged "BizSign" as they're built). While
+-- someone owns the shop those are put by, out of sight, and a sign in the owner's name stands in
+-- the same model, so it comes and goes with the shop's front.
+local PUT_BY = Instance.new("Folder")
+PUT_BY.Name = "ShopSignsPutBy"
+PUT_BY.Parent = ReplicatedStorage
+local putBy: { [BasePart]: Instance } = {} -- a piece put by: the model it belongs in
+local clearing: { [Instance]: boolean } = {}
+local ownSigns: { [number]: Model } = {}
+
+local function spotOf(seed: number): any
+	for _, id in Business.SHOP_KINDS do
+		for _, s in BizSpots.list(id) do
+			if s.seed == seed then
+				return s
+			end
+		end
+	end
+	return nil
+end
+
+local function shopSign(seed: number)
+	local o = owners[seed]
+	local was = ownSigns[seed]
+	if was then
+		was:Destroy()
+		ownSigns[seed] = nil
+	end
+	if not o then
+		for part, home in putBy do
+			if part:GetAttribute("Biz") == seed then
+				putBy[part] = nil
+				part.Parent = home
+			end
+		end
+		return
+	end
+	local host: Instance? = nil
+	for _, part in CollectionService:GetTagged("BizSign") do
+		if part:GetAttribute("Biz") == seed and not part:FindFirstChildOfClass("SurfaceGui") then
+			local home = putBy[part] or part.Parent
+			if not putBy[part] and home then
+				putBy[part] = home
+				part.Parent = PUT_BY
+				if not clearing[home] then
+					-- (The front goes when you leave: what was put by for it goes too.)
+					clearing[home] = true
+					home.Destroying:Once(function()
+						clearing[home] = nil
+						for p, h in putBy do
+							if h == home then
+								putBy[p] = nil
+								p:Destroy()
+							end
+						end
+					end)
+				end
+			end
+			-- (In the model with the name's letters, not the one of fine detail, which comes and goes sooner.)
+			if home and (not host or part.Name == "Letter" and home.Name == "Near") then
+				host = home
+			end
+		end
+	end
+	local s = spotOf(seed)
+	if not (host and s and s.shop) then
+		return
+	end
+	local Farmland = require(script.Parent.Farmland) :: any
+	local c = Rules.COLORS[o.color] or Rules.COLORS[1]
+	local m = Instance.new("Model")
+	m.Name = "OwnSign"
+	local at = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
+	for _, p in Storefront.ownSign({ kind = s.shop.kind, seed = seed, w = s.shop.w, district = s.shop.district, nth = s.shop.nth }, { name = o.name, tc = c.tc, bg = c.bg }) do
+		p.sign = nil
+		local part = Farmland.make(p, at)
+		part.Parent = m
+	end
+	m.Parent = host
+	ownSigns[seed] = m
+end
+
+-- (A front's pieces come one by one: its sign is changed once they're in.)
+local due: { [number]: boolean } = {}
+local function shopSignSoon(seed: number)
+	if not due[seed] then
+		due[seed] = true
+		task.delay(0.2, function()
+			due[seed] = nil
+			shopSign(seed)
+		end)
+	end
+end
+
+-- A shop's insides (client/Interiors, "ShopInsides"): its staff stepping out while its owner serves.
 local function paintInside(m: Instance)
 	local seed = m:GetAttribute("Seed")
 	if type(seed) ~= "number" then
 		return
 	end
 	local o = owners[seed]
-	for _, p in m:GetChildren() do
-		if p.Name == "NameSign" then
-			p:SetAttribute("Biz", seed)
-			paintSign(p)
-		end
-	end
 	InsidePeople.away[m] = if o and o.open then true else nil
 end
 
@@ -781,6 +869,9 @@ local function repaint()
 		if changed[part:GetAttribute("Biz") :: any] then
 			paintSign(part)
 		end
+	end
+	for seed in changed do
+		shopSign(seed)
 	end
 	local insides = workspace:FindFirstChild("ShopInsides")
 	if insides then
@@ -2356,8 +2447,10 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 	player:GetAttributeChangedSignal("Biz"):Connect(paintShift)
 	-- Shop signs and insides as they're built.
 	CollectionService:GetInstanceAddedSignal("BizSign"):Connect(function(part: Instance)
-		if owners[part:GetAttribute("Biz") :: any] then
+		local seed = part:GetAttribute("Biz") :: any
+		if owners[seed] then
 			paintSign(part)
+			shopSignSoon(seed)
 		end
 	end)
 	task.spawn(function()

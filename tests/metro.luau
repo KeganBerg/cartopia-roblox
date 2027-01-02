@@ -99,18 +99,6 @@ return function(test)
 		assert(top > webTop * 0.8 and top < webTop * 1.35, `tallest {top} vs the web's {webTop}`)
 	end)
 
-	test("metro: every shop's name reads on its front", function()
-		local Storefront = require("../src/shared/Storefront") :: any
-		for _, s in Metro.spots() do
-			for _, p in s.pieces do
-				-- (A dark outline carries pale letters on a bright board.)
-				if p.n == "ShopSign" and p.t ~= 1 and p.ts == "none" then
-					assert(Storefront.contrast(p.tc, p.c) >= 3, `{p.text}: {p.tc} on {p.c}`)
-				end
-			end
-		end
-	end)
-
 	test("metro: every corner has a shop of its own, apart from the ones players can own", function()
 		local Interiors = require("../src/shared/Interiors")
 		local names, owned = {}, {}
@@ -184,24 +172,32 @@ return function(test)
 	test("metro: detail stays near the player and within a part budget", function()
 		local spots = Metro.spots("summer")
 		-- The most near pieces within 450 studs of any street crossing.
-		local worst = 0
+		local worst, words = 0, 0
 		for i = 1, #Metro.U_LINES, 3 do
 			for j = 1, #Metro.V_LINES, 2 do
 				local x, z = Metro.toWorld(Metro.U_LINES[i], Metro.V_LINES[j])
-				local n = 0
+				local n, l = 0, 0
 				for _, s in spots do
 					if math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2) < 450 then
 						for _, p in s.pieces do
 							-- (A person's spot, shared/Vendors and Roadworks, is no part.)
 							if (p.lod == "near" or p.lod == "both") and not p.who then
-								n += 1
+								if p.n == "Letter" then
+									l += 1
+								else
+									n += 1
+								end
 							end
 						end
 					end
 				end
-				worst = math.max(worst, n)
+				worst, words = math.max(worst, n), math.max(words, l)
 			end
 		end
+		-- (The shop signs' letters apart: a few hundred shared shapes without shadows, in place of a
+		-- lettered SurfaceGui per shop. tools/perf/citycensus, Highvale on a phone, 2027-01-02: 8% more
+		-- parts, 39% fewer SurfaceGuis.)
+		assert(words < 1500, `{words} sign letters round one crossing`)
 		-- (2,800 since every low-street shop got its own building, 2026-12-15: those replaced the
 		-- skyline's low blocks, so a street spot holds ~500 fewer parts in all on a phone.)
 		-- (2,900 since fronts step in and out, 2027-01-01: each terrace over the shops is one flat part.)

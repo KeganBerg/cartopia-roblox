@@ -302,7 +302,7 @@ return function(test)
 			local out = {}
 			Storefront.front(out, { face = { 0, -1 }, theta = 0, front = { 0, 0 }, w = 40, seed = seed, kind = "dimsum", district = "chinatown", upper = true }, 0)
 			for _, p in out do
-				if p.n == "TallSignRim" or p.n == "TallSign" then
+				if p.n == "TallRim" or p.n == "TallBoard" then
 					n += 1
 					-- (Out from the wall is -v here; the sign's width runs that way.)
 					assert(-(p.v + p.w / 2) >= Facades.PROUD + 0.7, `{p.n} stands in the windows`)

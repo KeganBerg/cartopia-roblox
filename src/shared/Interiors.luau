@@ -5624,7 +5624,7 @@ function Interiors.look(kind: string, seed: number): { [string]: any }
 end
 
 -- sign: the shop's name and its shopfront sign's lettering ({ name, font, tc }), for the board
--- over its back wall.
+-- over its back wall (none for the cities' shops: their signs outside are shared/ShopSigns').
 local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true, summitcafe = true, halfway = true }
 function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]: any }?): { Piece }
 	local info = Interiors.KINDS[kind]
