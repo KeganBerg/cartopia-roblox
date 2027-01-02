@@ -6969,7 +6969,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- (Velora Arena opens with Velora. The After Dark meet's GO always takes you: its card
 			-- is how a new player finds it, and nothing else on the card says where Velora is;
 			-- play-test 2026-12-24.)
-			local gate = if arg == "afterdark" or arg == "storm" or arg == "eruption" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			local gate = if arg == "afterdark" or arg == "storm" or arg == "eruption" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" or arg == "crewrow" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

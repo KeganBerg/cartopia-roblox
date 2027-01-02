@@ -909,6 +909,64 @@ function CrewRow.inside(u: Unit, look: Look): { Piece }
 	return out
 end
 
+-- A notice hung on a shutter that stays down: one line, or two (the second smaller).
+function CrewRow.notice(u: Unit, line: string, under: string?, board: string?): { Piece }
+	local out: { Piece } = {}
+	local k = kitFor(out, u)
+	local c = board or "#ffc42e"
+	k:box("NoticeBack", 0, G + 4.6, 0.55, 18.6, if under then 5.4 else 3.9, 0.2, DARK, "Metal")
+	words(k, "Notice", 0, if under then G + 9.6 else G + 8.1, 0.4, 17.8, if under then 2.7 else 3.1, c, line, { tc = INK, pad = 0.1 })
+	if under then
+		words(k, "NoticeUnder", 0, G + 6.9, 0.4, 17.8, 1.9, c, under, { tc = INK, pad = 0.08 })
+	end
+	return out
+end
+
+-- Where people can sit down at each level: { x, y (the top of the seat), z, turn } (facing -z at 0, as
+-- the furniture does).
+function CrewRow.seats(level: number): { { x: number, y: number, z: number, turn: number } }
+	local out = {}
+	local function at(x: number, y: number, z: number, turn: number)
+		table.insert(out, { x = x, y = y, z = z, turn = turn })
+	end
+	-- A sofa's two cushions; a stool.
+	local function sofa(x: number, y: number, z: number, turn: number)
+		local c, s = math.cos(turn), math.sin(turn)
+		for _, e in { -1.8, 1.8 } do
+			at(x + e * c - 0.4 * s, y + 2.1, z - e * s - 0.4 * c, turn)
+		end
+	end
+	if level >= 2 then
+		local P = CrewRow.TABLE
+		for _, e in { { -3.6, -4.8 }, { 3.6, -4.8 }, { -3.6, 4.8 }, { 3.6, 4.8 } } do
+			at(P.x + e[1], G + 2.9, P.z + e[2], if e[2] > 0 then 0 else math.pi)
+		end
+	end
+	if level >= 3 then
+		local y, z0 = LOFT.y, LOFT.z
+		for i = -1, 1 do
+			at(6 + i * 3, y + 3.85, BACK - 7.4, math.pi)
+		end
+		sofa(-9, y, z0 + 13.6, 0)
+		sofa(-9, y, z0 + 3.9, math.pi)
+	end
+	if level >= 4 then
+		local f = EAVE + 1
+		for i = -1, 1 do
+			at(-25, f + 3.85, 48 + i * 3, HALF_PI)
+		end
+		sofa(-18, f, 33, 0)
+		sofa(-18, f, 15, math.pi)
+		sofa(-27, f, 24, -HALF_PI)
+		-- The hot tub's benches, facing in.
+		for i = 0, 3 do
+			local t = i * HALF_PI
+			at(26 + math.sin(t) * 3.1, f + 2.3, 20 + math.cos(t) * 3.1, t)
+		end
+	end
+	return out
+end
+
 -- An empty warehouse: the hatch on its roof and its shutter down.
 function CrewRow.empty(u: Unit): { Piece }
 	local out = CrewRow.shutter(u, 0)

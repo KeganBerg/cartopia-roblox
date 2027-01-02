@@ -104,7 +104,7 @@ end
 -- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
 	-- (Velora Arena, Sal's Cabs Velora Parcel Co. and The Hideout open with Velora.)
-	if id == "arena" or id == "taxi" or id == "parcel" or id == "hideout" then
+	if id == "arena" or id == "taxi" or id == "parcel" or id == "hideout" or id == "crewrow" then
 		id = "meridian"
 	elseif id == "seaportfish" then
 		id = "seaport"
