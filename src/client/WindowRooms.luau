@@ -438,6 +438,9 @@ local function build(body: BasePart, panes: { BasePart })
 	local dark = if owner and owner:GetAttribute("Neon") then Color3.fromHex("#2c2548") else nil
 	local pieces = Shape.carve(body.Size, list, kind, Detail.low(), if spans[1] then spans[1].f.id else nil)
 	if #pieces == 0 then
+		for _, sp in spans do
+			WindowLights.noRoom(sp.pane, true)
+		end
 		return
 	end
 	-- The wall: the block with the room openings cut out by CSG, so its brick or wood pattern
@@ -446,6 +449,10 @@ local function build(body: BasePart, panes: { BasePart })
 	-- (Studio only: workspace attribute RoomsCut = "pieces" forces pieces, for comparing.)
 	local cut = not SMOOTH[body.Material.Name] and not (studio and workspace:GetAttribute("RoomsCut") == "pieces")
 	local use = Shape.usable(body.Size, list)
+	-- (A door's small pane in front of a shop's wide window: the room is the window's.)
+	for i, sp in spans do
+		WindowLights.noRoom(sp.pane, not use[i])
+	end
 	local model = Instance.new("Model")
 	model.Name = "Rooms"
 	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, reflect = {}, lights = {}, conns = {}, shown = false, spots = {}, faces = {} }

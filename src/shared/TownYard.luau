@@ -140,6 +140,15 @@ function TownYard.grow(c: any)
 						wide = math.min(wide, 2.1 * math.min(x - o.x0, o.x1 - x, z - o.z0, o.z1 - z))
 					end
 				end
+				-- (At a bush's edge: in among its leaves, or they'd hang in the air beside it.)
+				for _, o in c.boxes do
+					if not o.block and LEAFY[o.c] and o.x0 - 0.2 < x and o.x1 + 0.2 > x and o.z0 - 0.2 < z and o.z1 + 0.2 > z and o.y1 > b.y0 - 0.3 and o.y0 < b.y0 and o.x1 - o.x0 > w * 1.5 then
+						x, z = x + ((o.x0 + o.x1) / 2 - x) * 0.4, z + ((o.z0 + o.z1) / 2 - z) * 0.4
+						y -= h * 0.3
+						wide = w
+						break
+					end
+				end
 				Nature.flowers(out, "Yard", x, y, z, math.max(wide, w * 0.6), salt, "#" .. b.c, one.petal)
 			else
 				Nature.bush(out, "Yard", x, b.y0, z, w * 1.1, h * 1.06, salt, c.winter)
