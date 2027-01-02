@@ -23,6 +23,12 @@ ask.OnServerInvoke = function(player, op, arg)
 		local x, y, z, dx, dz = E.at(-9)
 		local at = Vector3.new(x, y + 1, z)
 		return _G.LvPlace(player, CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)))
+	elseif op == "cars" then
+		local Builder = require(RS.Shared:WaitForChild("Models"):WaitForChild("Builder"))
+		for _, id in arg do
+			Builder.loadCar(id, 15)
+		end
+		return true
 	elseif op == "kept" then
 		local s = _G.LvServer
 		return s and s:kept(player.UserId)

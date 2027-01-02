@@ -38,7 +38,7 @@ local CHUNK = 20 -- road points per spot
 -- Which sides of the road at point k fall away (want a barrier): -1 inland/uphill, 1 downhill.
 local function dropSides(k: number): (boolean, boolean)
 	local p = Island.EMBER_ROAD[k]
-	local half = Island.EMBER.half
+	local half = Island.emberHalf(k)
 	local function low(side: number): boolean
 		local x, z = p.x + p.nx * side * (half + 3.5), p.z + p.nz * side * (half + 3.5)
 		return Island.sample(x, z).h < p.y - 1.2
@@ -50,6 +50,20 @@ end
 local function onBend(k: number): boolean
 	local leg = Island.EMBER_ROAD[k].leg
 	return leg % 1 ~= 0
+end
+
+-- Does it turn enough at point k to be laid and painted like a bend? (Where the top leg eases in and out of
+-- the run's straight, too.)
+local function curving(k: number): boolean
+	local pts = Island.EMBER_ROAD
+	if onBend(k) then
+		return true
+	end
+	if k < 2 or Island.emberHalf(k) == Island.EMBER.half and pts[k].leg < Island.EMBER.legs then
+		return false
+	end
+	local a, b = pts[k - 1], pts[math.min(k + 1, #pts)]
+	return a.tx * b.tx + a.tz * b.tz < 0.992
 end
 
 -- Point k's left: square to the road, the same side all the way along (its nx, nz point downhill,
@@ -68,73 +82,149 @@ local function outsideOf(k: number): number
 	return if dot > 0 then -1 else 1
 end
 
+-- The road's middle, t of the way from point k to the next, along its curve (not the straight line
+-- between them), and its left there.
+local function along(k: number, t: number): (number, number, number, number, number)
+	local a, b = Island.EMBER_ROAD[k], Island.EMBER_ROAD[k + 1]
+	if t <= 0 or t >= 1 then
+		local p = if t <= 0 then a else b
+		return p.x, p.y, p.z, leftOf(if t <= 0 then k else k + 1)
+	end
+	local m = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+	local t2, t3 = t * t, t * t * t
+	local h1, h2, h3, h4 = 2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, 3 * t2 - 2 * t3, t3 - t2
+	local d1, d2, d3, d4 = 6 * t2 - 6 * t, 3 * t2 - 4 * t + 1, 6 * t - 6 * t2, 3 * t2 - 2 * t
+	local tx = d1 * a.x + d2 * m * a.tx + d3 * b.x + d4 * m * b.tx
+	local tz = d1 * a.z + d2 * m * a.tz + d3 * b.z + d4 * m * b.tz
+	local tm = math.sqrt(tx * tx + tz * tz)
+	return h1 * a.x + h2 * m * a.tx + h3 * b.x + h4 * m * b.tx, a.y + (b.y - a.y) * t, h1 * a.z + h2 * m * a.tz + h3 * b.z + h4 * m * b.tz, tz / tm, -tx / tm
+end
+
+-- A three-cornered piece of road with its top on a, b and c exactly: two wedges on their sides, back to
+-- back along the longest edge.
+local GROW = 0.01 -- studs it's let out all round, so no light shows between two
+local function slab3(out: Out, a: { number }, b: { number }, c: { number }, lod: string)
+	local function sub(p: { number }, q: { number }): { number }
+		return { p[1] - q[1], p[2] - q[2], p[3] - q[3] }
+	end
+	local function dot(p: { number }, q: { number }): number
+		return p[1] * q[1] + p[2] * q[2] + p[3] * q[3]
+	end
+	-- (b to c the longest.)
+	local ab, bc, ca = dot(sub(a, b), sub(a, b)), dot(sub(b, c), sub(b, c)), dot(sub(c, a), sub(c, a))
+	if ab > bc and ab >= ca then
+		a, b, c = c, a, b
+	elseif ca > bc and ca > ab then
+		a, b, c = b, c, a
+	end
+	local long = sub(c, b)
+	local size = math.sqrt(dot(long, long))
+	local Z = { long[1] / size, long[2] / size, long[3] / size }
+	local foot = dot(sub(a, b), Z)
+	local up = { a[1] - b[1] - Z[1] * foot, a[2] - b[2] - Z[2] * foot, a[3] - b[3] - Z[3] * foot }
+	local tall = math.sqrt(dot(up, up))
+	local Y = { up[1] / tall, up[2] / tall, up[3] / tall }
+	for side = 1, 2 do
+		-- Each half: its upright edge on the line from a square to b-c, sloping away to b or to c.
+		local w = if side == 1 then foot else size - foot
+		local e = if side == 1 then 1 else -1
+		local z = { Z[1] * e, Z[2] * e, Z[3] * e }
+		local x = { Y[2] * z[3] - Y[3] * z[2], Y[3] * z[1] - Y[1] * z[3], Y[1] * z[2] - Y[2] * z[1] }
+		local down = if x[2] > 0 then -1 else 1
+		local corner = if side == 1 then b else c
+		-- (Let out by GROW along all three edges, so grown about the middle of the circle inside it.)
+		local r = (w + tall - math.sqrt(w * w + tall * tall)) / 2
+		-- (A thin one's sharp end no more than a hair further: it would stick out past the road's edge.)
+		local k = 1 + math.min(GROW / r, 0.12 / math.max(w, tall))
+		local oy, oz = (k - 1) * (tall / 2 - r), (k - 1) * (r - w / 2)
+		local function mid(i: number): number
+			return corner[i] + z[i] * (w / 2 + oz) + Y[i] * (tall / 2 + oy) + x[i] * down * Island.SLAB / 2
+		end
+		local p = Kit.box(out, "Asphalt", "Wedge", mid(1), mid(2), mid(3), Island.SLAB, tall * k, w * k, ASPHALT, "Asphalt", { solid = lod ~= "mid", road = true, lod = lod })
+		Kit.orient(p, x, Y, z)
+	end
+end
+
+local BENDS = 3 -- pieces of painted line and rail from one point to the next round a bend
+local ACROSS = { 11, 8.7, 5.6, 1.5, -4, -11 } -- a bend's strips: their edges, from its inside
+-- The surface: every piece has its corners on the next one's, so it's one skin with no cracks and no steps.
+-- (Flat slabs laid end to end opened dark wedges round every bend, whatever they lapped. Kegan, 2027-01-02.)
 local function roadChunk(k0: number, k1: number): Out
 	local out: Out = {}
 	local pts = Island.EMBER_ROAD
 	local n = #pts
 	local half = Island.EMBER.half
-	-- How far the road turns at point j. (A slab has to be longer by that much for its corners to meet the
-	-- next one's, which lies turned to it: short of that, thin dark wedges opened across the road. Studio,
-	-- 2027-01-02.)
-	local function turn(j: number): number
-		if j < 2 or j > n - 1 then
-			return 0
-		end
-		local p, q, r = pts[j - 1], pts[j], pts[j + 1]
-		local t = math.atan2(r.x - q.x, r.z - q.z) - math.atan2(q.x - p.x, q.z - p.z)
-		return math.abs((t + math.pi) % (2 * math.pi) - math.pi)
+	local function edge(k: number, t: number, o: number): { number }
+		local x, y, z, lx, lz = along(k, t)
+		-- (The spur starts at the Coast Road's edge, a hair under its top.)
+		return { x + lx * o, if k == 1 and t == 0 then y - 0.03 else y, z + lz * o }
 	end
-	for k = k0, math.min(k1, n - 1) do
+	-- (Its edge on one side, pulled in by `by`, as wide as it is there.)
+	local function rim(k: number, t: number, side: number, by: number): { number }
+		local h = Island.emberHalf(k)
+		return edge(k, t, side * (h + (Island.emberHalf(math.min(k + 1, n)) - h) * t - by))
+	end
+	local function quad(a: { number }, b: { number }, c: { number }, d: { number }, lod: string)
+		slab3(out, a, b, c, lod)
+		slab3(out, a, c, d, lod)
+	end
+	local last = math.min(k1, n - 1)
+	local k = k0
+	while k <= last do
 		local a, b = pts[k], pts[k + 1]
-		local cx, cz, cy = (a.x + b.x) / 2, (a.z + b.z) / 2, (a.y + b.y) / 2
-		local ex, ey, ez = b.x - a.x, b.y - a.y, b.z - a.z
-		local flat = math.sqrt(ex * ex + ez * ez)
-		local ry = math.atan2(ex, ez)
-		local rx = -math.atan2(ey, flat)
-		local len = math.sqrt(flat * flat + ey * ey)
-		-- (The spur's first piece starts at the Coast Road's edge, a hair under its top.)
-		local drop = if k == 1 then 0.03 else 0
-		local alx, alz = leftOf(k)
-		local blx, blz = leftOf(k + 1)
-		local bent = math.tan(math.max(turn(k), turn(k + 1)) / 2)
-		if onBend(k) or onBend(k + 1) then
-			-- Round a bend: the slab in strips across, each as long as the road is at its offset, so
-			-- the outside closes up and nothing pokes out past the edge.
-			local STRIPS = 4
-			local sw = half * 2 / STRIPS
-			local over = math.max(0.3, sw * bent + 0.15)
-			for i = 0, STRIPS - 1 do
-				local o = -half + sw * (i + 0.5)
-				local ax, az = a.x + alx * o, a.z + alz * o
-				local bx, bz = b.x + blx * o, b.z + blz * o
-				local sflat = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-				local slen = math.sqrt(sflat * sflat + ey * ey)
-				-- (No two that lap at quite the same height, or they'd flicker.)
-				table.insert(out, { n = "Asphalt", s = "Block", u = (ax + bx) / 2, y = cy - Island.SLAB / 2 - drop - 0.01 * (k % 2 * 2 + i % 2), v = (az + bz) / 2, w = sw + 0.05, h = Island.SLAB, d = slen + over, ry = math.atan2(bx - ax, bz - az), rx = -math.atan2(ey, sflat), c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+		local c = pts[k + 2]
+		if curving(k) or curving(k + 1) then
+			-- (A climbing bend is steeper the nearer its inside: in strips, narrow there and wider outside, no two
+			-- pieces side by side lie more than three degrees apart. From far off one strip does.)
+			local inside = -outsideOf(if curving(k) then k else k + 1)
+			-- (As wide as it is there.)
+			local w0, w1 = Island.emberHalf(k) / half, Island.emberHalf(k + 1) / half
+			for i = 0, 1 do
+				local t0, t1 = i / 2, (i + 1) / 2
+				local m0, m1 = w0 + (w1 - w0) * t0, w0 + (w1 - w0) * t1
+				for n = 2, #ACROSS do
+					local o0, o1 = ACROSS[n - 1] * inside, ACROSS[n] * inside
+					quad(edge(k, t0, o0 * m0), edge(k, t0, o1 * m0), edge(k, t1, o1 * m1), edge(k, t1, o0 * m1), "near")
+				end
+				quad(edge(k, t0, -half * m0), edge(k, t0, half * m0), edge(k, t1, half * m1), edge(k, t1, -half * m1), "mid")
 			end
+			k += 1
+		elseif k > 1 and k < last and c and not curving(k + 2) and a.tx * c.tx + a.tz * c.tz > 0.998 and math.abs(a.y + c.y - 2 * b.y) < 0.02 and Island.emberHalf(k + 2) == half then
+			-- (Near enough straight: two at a time.)
+			quad(rim(k, 0, -1, 0), rim(k, 0, 1, 0), rim(k + 1, 1, 1, 0), rim(k + 1, 1, -1, 0), "both")
+			k += 2
 		else
-			local over = half * 2 * bent + 0.15
-			local low = if over > 0.7 then 0.02 * (k % 2) else 0
-			table.insert(out, { n = "Asphalt", s = "Block", u = cx, y = cy - Island.SLAB / 2 - drop - low, v = cz, w = half * 2, h = Island.SLAB, d = len + math.max(0.7, over), ry = ry, rx = rx, c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+			quad(rim(k, 0, -1, 0), rim(k, 0, 1, 0), rim(k, 1, 1, 0), rim(k, 1, -1, 0), "both")
+			k += 1
 		end
-		if k > 2 then
+	end
+	local function line(name: string, p: { number }, q: { number }, w: number, c: string)
+		local dx, dy, dz = q[1] - p[1], q[2] - p[2], q[3] - p[3]
+		local flat = math.sqrt(dx * dx + dz * dz)
+		table.insert(out, { n = name, s = "Block", u = (p[1] + q[1]) / 2, y = (p[2] + q[2]) / 2 + 0.035, v = (p[3] + q[3]) / 2, w = w, h = 0.06, d = math.sqrt(flat * flat + dy * dy) + 0.05, ry = math.atan2(dx, dz), rx = -math.atan2(dy, flat), c = c, m = "SmoothPlastic", lod = "both" })
+	end
+	-- (How far in from the edge its line runs: out nearer it where the road's wide.)
+	local function lineIn(k: number, t: number): number
+		local wider = Island.emberHalf(k) * (1 - t) + Island.emberHalf(k + 1) * t - half
+		return 1.2 - 0.8 * wider / Island.EMBER_WIDER
+	end
+	for k = math.max(3, k0), last do
+		local bend = onBend(k) or onBend(k + 1)
+		local parts = if bend or curving(k) or curving(k + 1) then BENDS else 1
+		for i = 0, parts - 1 do
 			for _, side in { -1, 1 } do
-				-- (Each line from point to point at its own offset: shorter round a bend's inside.)
-				local o = side * (half - 1.2)
-				local ax, az = a.x + alx * o, a.z + alz * o
-				local bx, bz = b.x + blx * o, b.z + blz * o
-				local lflat = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-				local llen = math.sqrt(lflat * lflat + ey * ey)
-				table.insert(out, { n = "EdgeLine", s = "Block", u = (ax + bx) / 2, y = cy + 0.04, v = (az + bz) / 2, w = 0.45, h = 0.06, d = llen + 0.25, ry = math.atan2(bx - ax, bz - az), rx = -math.atan2(ey, lflat), c = "#f2f2ee", m = "SmoothPlastic", lod = "both" })
+				line("EdgeLine", rim(k, i / parts, side, lineIn(k, i / parts)), rim(k, (i + 1) / parts, side, lineIn(k, (i + 1) / parts)), 0.45, "#f2f2ee")
 			end
-			-- The middle line: solid yellow round the bends (no overtaking), dashed on the legs.
-			if onBend(k) or k % 2 == 0 then
-				table.insert(out, { n = "MiddleLine", s = "Block", u = cx, y = cy + 0.03, v = cz, w = 0.4, h = 0.06, d = if onBend(k) then len + 0.7 else len * 0.6, ry = ry, rx = rx, c = "#f2c230", m = "SmoothPlastic", lod = "both" })
+			-- The middle line: solid yellow round the bends (no overtaking), dashed on the legs, none through
+			-- the run's start boxes.
+			if bend then
+				line("MiddleLine", edge(k, i / parts, 0), edge(k, (i + 1) / parts, 0), 0.4, "#f2c230")
+			elseif i == 0 and k % 2 == 0 and not Eruption.onGrid(pts[#pts].s - pts[k].s - Eruption.LINE) then
+				line("MiddleLine", edge(k, 0.2, 0), edge(k, 0.8, 0), 0.4, "#f2c230")
 			end
 		end
 	end
 	-- Crash barriers where the ground falls away: a post every other point, two-rail steel beam.
-	local o = half + 1.4
 	for k = math.max(3, k0), math.min(k1, n - 2) do
 		local lo, hi = dropSides(k)
 		local p, q = pts[k], pts[k + 1]
@@ -152,8 +242,9 @@ local function roadChunk(k0: number, k1: number): Out
 			end
 			if wants then
 				local pnx, pnz, qnx, qnz = plx, plz, qlx, qlz
+				local o, o2 = Island.emberHalf(k) + 1.4, Island.emberHalf(k + 1) + 1.4
 				local ax, az = p.x + pnx * side * o, p.z + pnz * side * o
-				local bx, bz = q.x + qnx * side * o, q.z + qnz * side * o
+				local bx, bz = q.x + qnx * side * o2, q.z + qnz * side * o2
 				-- (None across an old lava flow: a way down past the bend, shared/Eruption.)
 				if Eruption.inWay((ax + bx) / 2, (az + bz) / 2, 1.5) then
 					continue
@@ -162,13 +253,17 @@ local function roadChunk(k0: number, k1: number): Out
 					Kit.post(out, "BarrierPost", ax, p.y - 1.5, az, 4.3, 0.45, "#8d949a", "Metal", { lod = "near", solid = true })
 					Kit.box(out, "BarrierBlock", "Block", ax - pnx * side * 0.35, p.y + 2.2, az - pnz * side * 0.35, 0.3, 0.6, 0.5, "#8d949a", "Metal", { lod = "fine", ry = math.atan2(p.tx, p.tz) })
 				end
-				local ry = math.atan2(bx - ax, bz - az)
-				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) + 0.4
-				local dy = q.y - p.y
-				local rx = -math.atan2(dy, len)
-				local mx, mz = (ax + bx) / 2 - pnx * side * 0.55, (az + bz) / 2 - pnz * side * 0.55
-				table.insert(out, { n = "BarrierRail", s = "Block", u = mx, y = (p.y + q.y) / 2 + 2.2, v = mz, w = 0.18, h = 0.55, d = len, ry = ry, rx = rx, c = STEEL, m = "DiamondPlate", lod = "near", solid = true })
-				table.insert(out, { n = "BarrierRail", s = "Block", u = mx, y = (p.y + q.y) / 2 + 1.55, v = mz, w = 0.18, h = 0.55, d = len, ry = ry, rx = rx, c = STEEL, m = "DiamondPlate", lod = "fine" })
+				-- (Round a bend it follows the curve, as the road does.)
+				local parts = if bend then BENDS else 1
+				for i = 0, parts - 1 do
+					local a, b = rim(k, i / parts, side, -0.85), rim(k, (i + 1) / parts, side, -0.85)
+					local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+					local flat = math.sqrt(dx * dx + dz * dz)
+					local ry, rx, len = math.atan2(dx, dz), -math.atan2(dy, flat), math.sqrt(flat * flat + dy * dy) + 0.1
+					local mx, my, mz = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, (a[3] + b[3]) / 2
+					table.insert(out, { n = "BarrierRail", s = "Block", u = mx, y = my + 2.2, v = mz, w = 0.18, h = 0.55, d = len, ry = ry, rx = rx, c = STEEL, m = "DiamondPlate", lod = "near", solid = true })
+					table.insert(out, { n = "BarrierRail", s = "Block", u = mx, y = my + 1.55, v = mz, w = 0.18, h = 0.55, d = len, ry = ry, rx = rx, c = STEEL, m = "DiamondPlate", lod = "fine" })
+				end
 				-- A reflector on every fourth post.
 				if k % 8 == 0 then
 					Kit.box(out, "BarrierReflector", "Block", ax - pnx * side * 0.67, p.y + 2.3, az - pnz * side * 0.67, 0.08, 0.3, 0.5, "#ff8f00", "Neon", { lod = "fine", ry = math.atan2(p.tx, p.tz), lamp = "#ffb74d" })
