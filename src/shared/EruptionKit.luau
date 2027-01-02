@@ -125,11 +125,26 @@ local function start(): Out
 			end
 		end
 	end
+	-- (Each box square to the car that waits in it, not to the road a little further round.)
+	local function mark(d: number, u: number, a: number, b: number, w: number, long: number)
+		local x, _, z = Eruption.beside(d, u)
+		local _, _, _, dx, dz = Eruption.at(d)
+		x, z = x - dz * a + dx * b, z + dx * a + dz * b
+		local at = Eruption.where(x, f.y, z)
+		local _, y = Eruption.at(at)
+		local _, ya = Eruption.at(at - 2)
+		local _, yb = Eruption.at(at + 2)
+		local s, co = math.sin(f.yaw), math.cos(f.yaw)
+		Kit.box(out, "GridPaint", "Block", co * (x - f.x) - s * (z - f.z), y + 0.05, s * (x - f.x) + co * (z - f.z), w, 0.08, long, "#ffb347", "SmoothPlastic", { lod = "near", ry = math.atan2(dx, dz) - f.yaw, rx = -math.atan2(yb - ya, 4) })
+	end
+	local B = Eruption.BOX
 	for i = 1, Eruption.SLOTS do
 		local d, u = Eruption.slot(i)
-		paint(d + 6, u, 5.4, 0.4, "#ffb347")
-		for _, e in { -2.5, 2.5 } do
-			paint(d + 4.6, u + e, 0.4, 2.8, "#ffb347")
+		mark(d, u, 0, B.nose + 0.4, B.wide, 0.4)
+		for _, e in { -1, 1 } do
+			for n = 0, 1 do
+				mark(d, u, e * (B.wide / 2 - 0.2), B.nose - 1.2 - n * 2.8, 0.4, 2.84)
+			end
 		end
 	end
 	return out

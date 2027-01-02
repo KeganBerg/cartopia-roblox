@@ -257,11 +257,19 @@ do
 end
 Eruption.RADIUS = 17 -- how near a gate's middle counts
 
--- Where the cars wait: three abreast behind the line. Its frame's d and u.
-Eruption.SLOTS = 9
+-- Where the cars wait: two abreast behind the line, a box each (shared/EruptionKit paints them). Measured
+-- against every car in the game (shared/CarShape, tests/eruption): most are 9 studs wide and 15 long, the
+-- widest 11.2, the longest 21.7, on a road 22 across. d and u of a usual car's middle; one that's longer or
+-- shorter still has its nose at the front of its box (client/Eruption).
+Eruption.SLOTS = 6
+Eruption.BOX = { wide = 9, nose = 7.7, apart = 18.5, side = 5 }
 function Eruption.slot(i: number): (number, number)
 	local n = (i - 1) % Eruption.SLOTS
-	return -9 - 13 * (n // 3), ({ 0, -6.4, 6.4 })[n % 3 + 1]
+	return -9 - Eruption.BOX.apart * (n // 2), if n % 2 == 0 then -Eruption.BOX.side else Eruption.BOX.side
+end
+-- Whether d is where they wait, or the line.
+function Eruption.onGrid(d: number): boolean
+	return d > -9 - Eruption.BOX.apart * (Eruption.SLOTS / 2 - 1) - 10 and d < 6
 end
 
 -- ---- The lava --------------------------------------------------------------------------------------------------

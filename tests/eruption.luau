@@ -137,6 +137,26 @@ return function(test)
 		end
 	end)
 
+	test("eruption: every car fits on the start line, its nose in its box, clear of the next", function()
+		local Shapes = require("../src/shared/CarShape") :: any
+		local wide, long, all = 0, 0, 0
+		local B = E.BOX
+		for id, c in Shapes do
+			all += 1
+			-- On the road, the widest of them too.
+			assert(B.side + c[1] / 2 <= E.HALF, `{id} hangs over the road's edge on the grid`)
+			wide += if c[1] <= B.side * 2 then 1 else 0
+			long += if c[3] <= B.apart then 1 else 0
+		end
+		assert(wide / all > 0.9, `only {wide} of {all} cars fit side by side`)
+		assert(long / all > 0.9, `only {long} of {all} cars fit nose to tail`)
+		for i = 1, E.SLOTS do
+			local d, u = E.slot(i)
+			assert(E.onGrid(d) and d + B.nose < 0 and d - B.nose > E.LIP, `box {i} is at {d}`)
+			assert(math.abs(u) + B.wide / 2 < E.HALF - 1.2, `box {i} is painted over the road's edge line`)
+		end
+	end)
+
 	test("eruption: a clean drive beats the lava; Gold takes boost and nerve; a tongue saves seconds", function()
 		local slow, close = drive(false, false)
 		assert(close > 0, "a clean drive's caught")
