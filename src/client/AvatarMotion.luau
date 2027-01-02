@@ -1,0 +1,165 @@
+--!strict
+-- Players on foot move with weight: yours and everyone's near the camera (shared/AvatarFeel has what goes on).
+-- It's laid over Roblox's own animations each frame, whichever a player wears, so their walk stays their own.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+
+local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+local InView = require(script.Parent:WaitForChild("InView")) :: any
+local Feel = require(Shared:WaitForChild("AvatarFeel"))
+
+local AvatarMotion = {}
+
+AvatarMotion.ON = true -- the off switch
+
+local NEAR, NEAR_LOW = 110, 55 -- studs from the camera
+local JOINTS = { "Root", "Waist", "Neck", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow" }
+
+type Joint = { name: string, it: any, base: CFrame, put: CFrame? }
+type Set = { character: Model, humanoid: Humanoid, root: BasePart, joints: { Joint }, body: Feel.Body, state: Feel.State, at: Vector3 }
+
+local sets: { [Player]: Set } = {}
+
+local function reach(b: Instance?, top: string, foot: string): number?
+	local a = b and b:FindFirstChild(top)
+	local c = b and b:FindFirstChild(foot)
+	if a and c and a:IsA("Attachment") and c:IsA("Attachment") then
+		return math.max(0.2, math.abs(a.Position.Y - c.Position.Y))
+	end
+	return nil
+end
+
+-- Their joints and legs (nil: not an R15 body, or not all here yet).
+local function meet(character: Model): Set?
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		return nil
+	end
+	local thigh = reach(character:FindFirstChild("LeftUpperLeg"), "LeftHipRigAttachment", "LeftKneeRigAttachment")
+	local shin = reach(character:FindFirstChild("LeftLowerLeg"), "LeftKneeRigAttachment", "LeftAnkleRigAttachment")
+	local joints: { Joint }, seen: { [string]: boolean } = {}, {}
+	-- (A Motor6D, or an AnimationConstraint on Roblox's newer avatars: both have a Transform.)
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") then
+			for _, j in part:GetChildren() do
+				if (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) and table.find(JOINTS, j.Name) and not seen[j.Name] then
+					seen[j.Name] = true
+					table.insert(joints, { name = j.Name, it = j, base = CFrame.identity, put = nil })
+				end
+			end
+		end
+	end
+	if not thigh or not shin or #joints < #JOINTS then
+		return nil
+	end
+	return {
+		character = character, humanoid = humanoid, root = root, joints = joints,
+		body = { hip = (thigh + shin) * 1.28, thigh = thigh, shin = shin },
+		state = Feel.new(), at = root.Position,
+	}
+end
+
+local function same(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 1e-4 and (a.LookVector - b.LookVector).Magnitude < 1e-4 and (a.UpVector - b.UpVector).Magnitude < 1e-4
+end
+
+-- Back to their own animation alone. (A joint nobody's animating keeps what it was last given.)
+local function off(joints: { Joint })
+	for _, j in joints do
+		if j.put and j.it.Parent and same(j.it.Transform, j.put) then
+			j.it.Transform = j.base
+		end
+		j.put = nil
+	end
+end
+
+-- Lays `adds` over whatever their animations hold.
+local function lay(joints: { Joint }, adds: { [string]: CFrame })
+	for _, j in joints do
+		local now: CFrame = j.it.Transform
+		-- (Roblox sets a joint again only when an animation moves it: what's ours isn't put on twice.)
+		if not (j.put and same(now, j.put)) then
+			j.base = now
+		end
+		local add = adds[j.name]
+		local put = if add then add * j.base else j.base
+		j.it.Transform = put
+		j.put = put
+	end
+end
+AvatarMotion._lay, AvatarMotion._off = lay, off
+
+local STANDING = {
+	[Enum.HumanoidStateType.Running] = true,
+	[Enum.HumanoidStateType.RunningNoPhysics] = true,
+	[Enum.HumanoidStateType.Jumping] = true,
+	[Enum.HumanoidStateType.Freefall] = true,
+	[Enum.HumanoidStateType.Landed] = true,
+}
+
+local function onFoot(p: Player, s: Set): boolean
+	return p:GetAttribute("Ski") == nil and not s.root.Anchored and not s.humanoid.Sit and not s.humanoid.PlatformStand and s.humanoid.Health > 0 and STANDING[s.humanoid:GetState()] == true
+end
+
+local function stepOne(p: Player, s: Set, dt: number, seen: boolean)
+	local at = s.root.Position
+	-- (Put somewhere else: nothing they did with their legs.)
+	if (at - s.at).Magnitude > 12 then
+		s.state = Feel.new()
+	end
+	s.at = at
+	local on = onFoot(p, s)
+	Feel.step(s.state, s.root.AssemblyLinearVelocity, dt, on)
+	if not on or not seen or Feel.still(s.state) then
+		off(s.joints)
+		return
+	end
+	lay(s.joints, Feel.adds(s.state, s.body))
+end
+
+local function step(dt: number)
+	if not AvatarMotion.ON then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	local eye = if cam then cam.CFrame.Position else Vector3.zero
+	local near = if Detail.low() then NEAR_LOW else NEAR
+	local see = InView.now()
+	for _, p in Players:GetPlayers() do
+		local character = p.Character
+		local s: Set? = sets[p]
+		if s and (s.character ~= character or not s.root.Parent or not s.joints[1].it.Parent) then
+			sets[p] = nil
+			s = nil
+		end
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not character or not root or not root:IsA("BasePart") or (root.Position - eye).Magnitude > near then
+			if s then
+				off(s.joints)
+				sets[p] = nil
+			end
+			continue
+		end
+		if not s then
+			s = meet(character)
+			sets[p] = s :: any
+		end
+		if s then
+			stepOne(p, s, dt, see(root.Position, 5 + InView.SHADOW))
+		end
+	end
+end
+AvatarMotion._step = step
+
+function AvatarMotion.start()
+	Players.PlayerRemoving:Connect(function(p: Player)
+		sets[p] = nil
+	end)
+	-- Before physics: after Roblox's own animations have set the joints, before they're drawn.
+	RunService.PreSimulation:Connect(step)
+end
+
+return AvatarMotion

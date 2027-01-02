@@ -338,6 +338,9 @@ require(script.CentreLife).start()
 step("CentreLife")
 require(script.SkinMotion).start()
 step("SkinMotion")
+-- Players on foot lean into turns, sprint and land with weight (AvatarMotion).
+require(script.AvatarMotion).start()
+step("AvatarMotion")
 -- Tap-to-explain bubbles and Settings' FPS counter, over every screen.
 require(script.TapTip).start()
 step("TapTip")
