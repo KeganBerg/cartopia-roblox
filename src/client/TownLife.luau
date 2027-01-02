@@ -450,6 +450,8 @@ type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, nea
 -- style's own.
 export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean?, sway: number?, roll: number?, tilt: number?, elbows: { number }?, feet: { number }?, yaw: { number }?, exact: boolean? }
 type Person = {
+	leg: { any }?, -- the step it's on its way to, and where it set off for it from
+	aside: number?, -- how far to the right of that line it's walking, to get by someone (studs)
 	id: string,
 	type: string,
 	name: string,
@@ -633,10 +635,10 @@ local function leaveCrossing(p: Person)
 	p.crossing = nil
 end
 
-local function carNear(at: Pt, r: number): boolean
+local function carNear(at: Pt, r: number, moving: boolean?): boolean
 	local near = false
 	traffic.agents:forEach(function(_, a: any)
-		if not near and math.sqrt((a.x - at[1]) ^ 2 + (a.z - at[2]) ^ 2) < r then
+		if not near and (not moving or a.v > 0.1) and math.sqrt((a.x - at[1]) ^ 2 + (a.z - at[2]) ^ 2) < r then
 			near = true
 		end
 	end)
@@ -1010,6 +1012,51 @@ local function arrive(g: any, p: Person, night: boolean)
 	end
 end
 
+-- Everyone in town, for getting by each other.
+-- (Kept on TownLife: this script is at Luau's limit of 200 locals.)
+TownLife._crowd = {} :: { Person }
+-- Getting by each other (as client/CityLife's people do): how far to the right of their line someone
+-- walking along (ux, uz) should be (studs), and how fast they can go at the most.
+function TownLife._makeWay(p: Person, ux: number, uz: number, top: number, dt: number): (number, number)
+	local SHOULDER, ASIDE = 1.7, 1.1 -- studs between two people's middles as they pass; the most to the side
+	local now = p.aside or 0
+	local want, slow = 0, math.huge
+	for _, o in TownLife._crowd do
+		if o == p or o.state == "inside" then
+			continue
+		end
+		local dx, dz = (o.pos[1] - p.pos[1]) * S, (o.pos[2] - p.pos[2]) * S
+		local ahead = dx * ux + dz * uz
+		local side = -dx * uz + dz * ux
+		if ahead < -1.2 or ahead > 4 + top * 0.9 or math.abs(side) > SHOULDER + 0.4 then
+			continue
+		end
+		local ov = if o.state == "walk" and o.waited == 0 then o.v or 0 else 0
+		local facing = math.sin(o.heading) * ux + math.cos(o.heading) * uz
+		-- (Off to whichever side of them they're on already; to their right, head on.)
+		local away = if side > 0.15 or (math.abs(side) <= 0.15 and ov > 0.3 and facing > 0 and p.id > o.id) then now + side - SHOULDER else now + side + SHOULDER
+		if ov > 0.3 and facing > 0.4 then
+			-- Going the same way: round them if they're slower, a little apart if they're side by side.
+			if math.abs(ahead) < 1.2 or ov < top - 0.15 then
+				if ahead > -0.6 then
+					want = away
+				end
+				if ahead > 0.3 and ahead < 2.4 and math.abs(side) < 1.2 then
+					slow = math.min(slow, math.max(ov * 0.8, 1.1))
+				end
+			end
+		elseif ov <= 0.3 or facing < -0.4 then
+			want = away
+		elseif ahead > 0.3 and ahead < 3 and math.abs(side) < 1.6 then
+			-- Crossing in front: slowing to let them by.
+			slow = math.min(slow, 1.1)
+		end
+	end
+	want = math.clamp(want, -ASIDE, ASIDE)
+	p.aside = now + math.clamp(want - now, -2.4 * dt, 2.4 * dt)
+	return p.aside :: number, slow
+end
+
 local function updatePerson(g: any, places: Places, p: Person, dt: number, night: boolean)
 	if p.state == "queue" then
 		inLine(p, dt)
@@ -1037,7 +1084,7 @@ local function updatePerson(g: any, places: Places, p: Person, dt: number, night
 	if cross and p.crossing ~= cross.id then
 		-- At lights, wait for the walk signal; elsewhere look both ways and wait while a car is close.
 		local signal = crossingSignal(cross.tile, cross.dir)
-		local hold = if signal == "wait" then p.waited < 30 else carNear(cross.mid, if signal == "walk" then 1.1 else 1.7) and p.waited < 8
+		local hold = if signal == "wait" then p.waited < 30 else (p.waited < 8 and carNear(cross.mid, if signal == "walk" then 1.1 else 1.7)) or (p.waited < 30 and carNear(cross.mid, 1.1, true))
 		if hold then
 			p.waited += dt
 			p.v = 0
@@ -1063,19 +1110,41 @@ local function updatePerson(g: any, places: Places, p: Person, dt: number, night
 	elseif after.cross and crossingSignal(after.cross.tile, after.cross.dir) == "wait" then
 		room = len * S
 	end
-	local v = PeopleMotion.pace(p.v or 0, top * math.clamp(math.cos(math.atan2(dx, dz) - p.heading), 0.4, 1), room, dt)
+	-- The stretch to there, walked along its line (or a little to the side of it, to get by someone).
+	local leg = p.leg
+	if not leg or leg[1] ~= step then
+		leg = { step, p.pos[1], p.pos[2] }
+		p.leg = leg
+	end
+	local lx, lz = step.p[1] - (leg :: any)[2], step.p[2] - (leg :: any)[3]
+	local long = math.sqrt(lx * lx + lz * lz)
+	local straight = long > 0.06
+	local ux, uz = if straight then lx / long else math.sin(p.heading), if straight then lz / long else math.cos(p.heading)
+	local left = if straight then dx * ux + dz * uz else len
+	local aside, slow = TownLife._makeWay(p, ux, uz, top, dt)
+	aside *= if after then 1 else math.clamp((left * S - 1) / 4, 0, 1)
+	-- Right of (ux, uz) is (-uz, ux). Steering for a point a few steps on.
+	local on = math.min(left, 2.6 / S)
+	local want = math.atan2(step.p[1] - ux * (left - on) - uz * aside / S - p.pos[1], step.p[2] - uz * (left - on) + ux * aside / S - p.pos[2])
+	local v = PeopleMotion.pace(p.v or 0, math.min(top * math.clamp(math.cos(want - p.heading), 0.25, 1), slow), room, dt)
 	p.v = v
 	local move = v / S * dt
-	if len <= move then
-		p.pos[1], p.pos[2] = step.p[1], step.p[2]
+	-- (Cutting a corner a little, as people do; right up to where they're going.)
+	if left <= (if after and room == math.huge then math.max(move, 0.8 / S) else move) or len <= move then
+		if not after then
+			p.pos[1], p.pos[2] = step.p[1], step.p[2]
+		end
 		if cross then
 			leaveCrossing(p)
 		end
 		p.si += 1
 	else
-		p.pos[1] += dx / len * move
-		p.pos[2] += dz / len * move
-		turnTo(p, math.atan2(dx, dz), dt)
+		-- They go the way they face, turning as they walk: never off sideways.
+		turnTo(p, want, dt)
+		local off = (want - p.heading + math.pi) % (2 * math.pi) - math.pi
+		local way = p.heading + math.clamp(off, -0.45, 0.45)
+		p.pos[1] += math.sin(way) * move
+		p.pos[2] += math.cos(way) * move
 	end
 	-- Legs keep pace with the ground (about one stride a step's length), so feet don't skate.
 	p.stride += move * S / K * (if p.type == "jogger" then 10 else 14) / PeopleMotion.effort(v, top)
@@ -2001,6 +2070,7 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			end
 		end
 		people = next
+		TownLife._crowd = next
 	end
 
 	local function update(save: any)
@@ -2198,6 +2268,9 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			Thought.hide()
 		end
 	end)
+	TownLife._people = function(): { Person }
+		return people
+	end
 	return update, step
 end
 
@@ -2315,6 +2388,10 @@ TownLife._crossingSignal = crossingSignal
 TownLife._person = person
 TownLife._figure = figure
 TownLife._draw = draw
+-- Where someone's drawn, in studs from the town's middle.
+TownLife._shownAt = function(p: Person): (number, number)
+	return p.pos[1] * S, p.pos[2] * S
+end
 TownLife._walkDog = walkDog
 TownLife._updatePerson = updatePerson
 TownLife._thoughtOf = thoughtOf
