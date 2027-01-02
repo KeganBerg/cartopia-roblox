@@ -191,7 +191,7 @@ end
 export type Point = { x: number, y: number, z: number, dx: number, dz: number, d: number, leg: number }
 Eruption.HALF = Island.EMBER.half
 Eruption.LINE = Island.EMBER_LINE -- studs from the road's top (the car park) to the line
-Eruption.LIP = -58 -- where the lava comes over the crater's rim onto the road
+Eruption.LIP = 22 - Eruption.LINE -- where the lava comes over the crater's rim onto the road
 local PATH: { Point } = {}
 do
 	local pts = Island.EMBER_ROAD
@@ -257,21 +257,24 @@ do
 end
 Eruption.RADIUS = 17 -- how near a gate's middle counts
 
--- Where the cars wait: two abreast behind the line, a box each (shared/EruptionKit paints them). Measured
--- against every car in the game (shared/CarShape, tests/eruption): most are 9 studs wide and 15 long, the
--- widest 11.2, the longest 21.7. The road's wider here (Island.emberHalf), so the widest sits inside the
--- paint; the longest wait at the back (server/Eruption.called). d and u of a usual car's middle; one that's
--- longer or shorter still has its nose at the front of its box (client/Eruption).
-Eruption.SLOTS = 6
-Eruption.BOX = { wide = 12.3, paint = 0.3, nose = 7.7, apart = 18.5, side = 6.4 }
-Eruption.GRID_HALF = Island.EMBER.half + 2.4
+-- Where the cars wait: two abreast and two deep behind the line, on the road's straight (shared/Island
+-- .EMBER_START), so they all point the same way; a box each (shared/EruptionKit paints them), closed off
+-- behind by nothing but the next one's gap. Measured against every car in the game (shared/CarShape,
+-- tests/eruption): most are 9 studs wide and 15 long, the widest 11.2, the longest 21.7, and every one's
+-- whole inside its box. d and u: the middle of a box's front. A car's nose is NOSE behind it, however long
+-- it is (client/Eruption).
+Eruption.SLOTS = 4
+Eruption.BOX = { wide = 12.6, paint = 0.35, long = 23, front = -2.5, apart = 26, side = 7.3, nose = 0.8 }
+Eruption.GRID_HALF = Island.EMBER.half + Island.EMBER_WIDER
 function Eruption.slot(i: number): (number, number)
+	local B = Eruption.BOX
 	local n = (i - 1) % Eruption.SLOTS
-	return -9 - Eruption.BOX.apart * (n // 2), if n % 2 == 0 then -Eruption.BOX.side else Eruption.BOX.side
+	return B.front - B.apart * (n // 2), if n % 2 == 0 then -B.side else B.side
 end
 -- Whether d is where they wait, or the line.
 function Eruption.onGrid(d: number): boolean
-	return d > -9 - Eruption.BOX.apart * (Eruption.SLOTS / 2 - 1) - 10 and d < 6
+	local B = Eruption.BOX
+	return d > B.front - B.apart * (Eruption.SLOTS / 2 - 1) - B.long - 1 and d < 6
 end
 
 -- ---- The lava --------------------------------------------------------------------------------------------------

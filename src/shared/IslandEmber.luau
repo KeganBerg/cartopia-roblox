@@ -52,6 +52,20 @@ local function onBend(k: number): boolean
 	return leg % 1 ~= 0
 end
 
+-- Does it turn enough at point k to be laid and painted like a bend? (Where the top leg eases in and out of
+-- the run's straight, too.)
+local function curving(k: number): boolean
+	local pts = Island.EMBER_ROAD
+	if onBend(k) then
+		return true
+	end
+	if k < 2 or Island.emberHalf(k) == Island.EMBER.half and pts[k].leg < Island.EMBER.legs then
+		return false
+	end
+	local a, b = pts[k - 1], pts[math.min(k + 1, #pts)]
+	return a.tx * b.tx + a.tz * b.tz < 0.992
+end
+
 -- Point k's left: square to the road, the same side all the way along (its nx, nz point downhill,
 -- which swaps sides round a hairpin).
 local function leftOf(k: number): (number, number)
@@ -159,20 +173,23 @@ local function roadChunk(k0: number, k1: number): Out
 	while k <= last do
 		local a, b = pts[k], pts[k + 1]
 		local c = pts[k + 2]
-		if onBend(k) or onBend(k + 1) then
+		if curving(k) or curving(k + 1) then
 			-- (A climbing bend is steeper the nearer its inside: in strips, narrow there and wider outside, no two
 			-- pieces side by side lie more than three degrees apart. From far off one strip does.)
-			local inside = -outsideOf(if onBend(k) then k else k + 1)
+			local inside = -outsideOf(if curving(k) then k else k + 1)
+			-- (As wide as it is there.)
+			local w0, w1 = Island.emberHalf(k) / half, Island.emberHalf(k + 1) / half
 			for i = 0, 1 do
 				local t0, t1 = i / 2, (i + 1) / 2
+				local m0, m1 = w0 + (w1 - w0) * t0, w0 + (w1 - w0) * t1
 				for n = 2, #ACROSS do
 					local o0, o1 = ACROSS[n - 1] * inside, ACROSS[n] * inside
-					quad(edge(k, t0, o0), edge(k, t0, o1), edge(k, t1, o1), edge(k, t1, o0), "near")
+					quad(edge(k, t0, o0 * m0), edge(k, t0, o1 * m0), edge(k, t1, o1 * m1), edge(k, t1, o0 * m1), "near")
 				end
-				quad(edge(k, t0, -half), edge(k, t0, half), edge(k, t1, half), edge(k, t1, -half), "mid")
+				quad(edge(k, t0, -half * m0), edge(k, t0, half * m0), edge(k, t1, half * m1), edge(k, t1, -half * m1), "mid")
 			end
 			k += 1
-		elseif k > 1 and k < last and c and not onBend(k + 2) and a.tx * c.tx + a.tz * c.tz > 0.998 and math.abs(a.y + c.y - 2 * b.y) < 0.02 and Island.emberHalf(k + 2) == half then
+		elseif k > 1 and k < last and c and not curving(k + 2) and a.tx * c.tx + a.tz * c.tz > 0.998 and math.abs(a.y + c.y - 2 * b.y) < 0.02 and Island.emberHalf(k + 2) == half then
 			-- (Near enough straight: two at a time.)
 			quad(rim(k, 0, -1, 0), rim(k, 0, 1, 0), rim(k + 1, 1, 1, 0), rim(k + 1, 1, -1, 0), "both")
 			k += 2
@@ -186,18 +203,23 @@ local function roadChunk(k0: number, k1: number): Out
 		local flat = math.sqrt(dx * dx + dz * dz)
 		table.insert(out, { n = name, s = "Block", u = (p[1] + q[1]) / 2, y = (p[2] + q[2]) / 2 + 0.035, v = (p[3] + q[3]) / 2, w = w, h = 0.06, d = math.sqrt(flat * flat + dy * dy) + 0.05, ry = math.atan2(dx, dz), rx = -math.atan2(dy, flat), c = c, m = "SmoothPlastic", lod = "both" })
 	end
+	-- (How far in from the edge its line runs: out nearer it where the road's wide.)
+	local function lineIn(k: number, t: number): number
+		local wider = Island.emberHalf(k) * (1 - t) + Island.emberHalf(k + 1) * t - half
+		return 1.2 - 0.8 * wider / Island.EMBER_WIDER
+	end
 	for k = math.max(3, k0), last do
 		local bend = onBend(k) or onBend(k + 1)
-		local parts = if bend then BENDS else 1
+		local parts = if bend or curving(k) or curving(k + 1) then BENDS else 1
 		for i = 0, parts - 1 do
 			for _, side in { -1, 1 } do
-				line("EdgeLine", rim(k, i / parts, side, if Island.emberHalf(k) > half then 0.4 else 1.2), rim(k, (i + 1) / parts, side, if Island.emberHalf(k + 1) > half then 0.4 else 1.2), 0.45, "#f2f2ee")
+				line("EdgeLine", rim(k, i / parts, side, lineIn(k, i / parts)), rim(k, (i + 1) / parts, side, lineIn(k, (i + 1) / parts)), 0.45, "#f2f2ee")
 			end
 			-- The middle line: solid yellow round the bends (no overtaking), dashed on the legs, none through
 			-- the run's start boxes.
 			if bend then
 				line("MiddleLine", edge(k, i / parts, 0), edge(k, (i + 1) / parts, 0), 0.4, "#f2c230")
-			elseif k % 2 == 0 and not Eruption.onGrid(pts[#pts].s - pts[k].s - Eruption.LINE) then
+			elseif i == 0 and k % 2 == 0 and not Eruption.onGrid(pts[#pts].s - pts[k].s - Eruption.LINE) then
 				line("MiddleLine", edge(k, 0.2, 0), edge(k, 0.8, 0), 0.4, "#f2c230")
 			end
 		end

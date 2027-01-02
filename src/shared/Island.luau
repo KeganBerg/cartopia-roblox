@@ -565,6 +565,10 @@ Island.EMBER = { a0 = Island.PORT + 0.55, legs = 7, R = 18, r0 = 380, r1 = 104, 
 export type EmberPoint = { x: number, z: number, y: number, s: number, tx: number, tz: number, nx: number, nz: number, leg: number, out: number }
 
 local EMBER_STEP = 6
+-- Its straight for the Lava Run's start (shared/Eruption.slot), studs down from its top; eased into over
+-- `ease` studs below it, and set `within` studs nearer the crater so it's no further off the old bend at
+-- its ends than in its middle. Its last `keep` are as they were, so the car park hasn't moved.
+Island.EMBER_START = { top = 36, foot = 109, ease = 50, within = 4, keep = 7 }
 local function buildEmber(): ({ EmberPoint }, number)
 	local E, V = Island.EMBER, Island.VOLCANO
 	local function polar(r: number, a: number): (number, number)
@@ -635,12 +639,68 @@ local function buildEmber(): ({ EmberPoint }, number)
 			aFrom = aTo -- (the next leg starts where the hairpin comes round)
 		end
 	end
-	-- Even it out along its length, EMBER_STEP apart.
-	local cum = { 0 }
-	for i = 2, #rough do
-		local a, b = rough[i - 1], rough[i]
-		cum[i] = cum[i - 1] + math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+	local cum: { number } = {}
+	local function measure()
+		cum = { 0 }
+		for i = 2, #rough do
+			local a, b = rough[i - 1], rough[i]
+			cum[i] = cum[i - 1] + math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		end
 	end
+	measure()
+	-- The Lava Run's start: dead straight where its cars wait (round a bend they'd all point their own
+	-- way), the top leg easing in and out of it. by: studs down from the road's top.
+	do
+		local top = cum[#rough]
+		local function at(by: number): (number, number, number, number)
+			for i = #rough - 1, 1, -1 do
+				if top - cum[i] >= by then
+					local a, b = rough[i], rough[i + 1]
+					local m = cum[i + 1] - cum[i]
+					local t = (top - by - cum[i]) / m
+					return lerp(a[1], b[1], t), lerp(a[2], b[2], t), (b[1] - a[1]) / m, (b[2] - a[2]) / m
+				end
+			end
+			return rough[1][1], rough[1][2], 1, 0
+		end
+		local S = Island.EMBER_START
+		local mid, reach = (S.top + S.foot) / 2, (S.foot - S.top) / 2
+		local mx, mz, tx, tz = at(mid)
+		local ix, iz = V.x - mx, V.z - mz
+		local im = math.sqrt(ix * ix + iz * iz)
+		mx, mz = mx + ix / im * S.within, mz + iz / im * S.within
+		local lowX, lowZ = mx - tx * reach, mz - tz * reach
+		local highX, highZ = mx + tx * reach, mz + tz * reach
+		local from = top - S.foot - S.ease
+		local S0, S1 = { at(S.foot + S.ease) }, { at(S.keep) }
+		local kept = {}
+		for i, p in rough do
+			if top - cum[i] < S.keep then
+				table.insert(kept, p)
+			end
+		end
+		while cum[#rough] > from do
+			table.remove(rough)
+			table.remove(cum)
+		end
+		local function ease(x0: number, z0: number, ax: number, az: number, x1: number, z1: number, bx: number, bz: number)
+			local m = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+			for k = 0, 15 do
+				local t = k / 16
+				local h1, h2, h3, h4 = 2 * t ^ 3 - 3 * t ^ 2 + 1, t ^ 3 - 2 * t ^ 2 + t, -2 * t ^ 3 + 3 * t ^ 2, t ^ 3 - t ^ 2
+				add(x0 * h1 + ax * m * h2 + x1 * h3 + bx * m * h4, z0 * h1 + az * m * h2 + z1 * h3 + bz * m * h4, E.legs)
+			end
+		end
+		ease(S0[1], S0[2], S0[3], S0[4], lowX, lowZ, tx, tz)
+		ease(lowX, lowZ, tx, tz, highX, highZ, tx, tz)
+		ease(highX, highZ, tx, tz, S1[1], S1[2], S1[3], S1[4])
+		add(S1[1], S1[2], E.legs)
+		for _, p in kept do
+			table.insert(rough, p)
+		end
+		measure()
+	end
+	-- Even it out along its length, EMBER_STEP apart.
 	local total = cum[#rough]
 	local n = math.floor(total / EMBER_STEP + 0.5)
 	local step = total / n
@@ -698,12 +758,13 @@ end
 
 -- How wide Mount Ember's road is at its point k, from its middle to its edge: wider at the top, where
 -- the Lava Run's cars wait two abreast (shared/Eruption.BOX), easing in again past the start gate.
-Island.EMBER_LINE = 80 -- studs from the road's top to that line
+Island.EMBER_LINE = 98 -- studs from the road's top to that line
+Island.EMBER_WIDER = 3.6 -- studs more on each side there
 function Island.emberHalf(k: number): number
 	local pts = Island.EMBER_ROAD
 	local d = pts[#pts].s - pts[k].s - Island.EMBER_LINE
 	local t = math.clamp((30 - d) / 18, 0, 1)
-	return Island.EMBER.half + 2.4 * t * t * (3 - 2 * t)
+	return Island.EMBER.half + Island.EMBER_WIDER * t * t * (3 - 2 * t)
 end
 
 -- A ground column's top h at (x, z) kept under Mount Ember's road: flat under it, then a bank no
@@ -711,7 +772,7 @@ end
 -- 8 studs apart, which would otherwise lift columns through the road where the slope beside it
 -- climbs fast (its hairpins); tests/island checks the surface Roblox draws from them stays under.
 function Island.underEmber(x: number, z: number, h: number): number
-	local em = Island.ember(x, z, Island.EMBER.half + 6.4)
+	local em = Island.ember(x, z, Island.EMBER.half + 7.8)
 	local half = if #em > 0 then Island.emberHalf(em[1].k) else 0
 	if #em > 0 and em[1].d < half + 4 then
 		return math.min(h, em[1].y - Island.SLAB + 0.3 + math.max(0, em[1].d - half - 1))

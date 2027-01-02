@@ -167,7 +167,7 @@ local function carNose(): (number, number?)
 	if nose > 2 and nose < 14 then
 		return nose, nose + tail
 	end
-	return Eruption.BOX.nose, nil
+	return 7.7, nil
 end
 Client._nose = carNose
 
@@ -225,6 +225,7 @@ local WHY_NO = {
 	calm = "🌋 Mount Ember is still asleep",
 	late = "🌋 You left the start gate",
 	car = "🌋 Can't start the run here",
+	full = "🌋 This eruption's full! Join the next one",
 }
 local WHY_OVER = { car = "🌋 Run over: you left your car", off = "🌋 Run over: stay on the mountain road", warp = "🌋 Run over" }
 
@@ -247,8 +248,8 @@ local function onEvent(e: any)
 		down = nil
 		Cards.close()
 		local d, u = Eruption.slot(e.slot)
-		-- (Its nose at the front of the box, however long it is.)
-		d += Eruption.BOX.nose - carNose()
+		-- (Its nose at the front of its box, however long it is.)
+		d -= Eruption.BOX.nose + carNose()
 		local x, y, z = Eruption.beside(d, u)
 		local _, _, _, dx, dz = Eruption.at(d)
 		CarDrive.held = true

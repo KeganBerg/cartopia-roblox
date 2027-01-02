@@ -65,11 +65,24 @@ function Server.near(x: number, y: number, z: number): boolean
 	return far(x, z) < Server.NEAR and math.abs(y - ly) < 45
 end
 
--- Down for the next wave: when it goes.
-function Server.join(self: any, userId: number, now: number): number
-	local go = Eruption.nextWave(now)
-	self.down[userId] = go
-	return go
+-- Down for the next wave with a box free: when it goes. Nil if every one left this eruption's full.
+function Server.join(self: any, userId: number, now: number): number?
+	local first = Eruption.nextWave(now)
+	local go = first
+	while go - first < 300 do
+		local n = 0
+		for uid, at in self.down do
+			if at == go and uid ~= userId then
+				n += 1
+			end
+		end
+		if n < Eruption.SLOTS then
+			self.down[userId] = go
+			return go
+		end
+		go = Eruption.nextWave(go)
+	end
+	return nil
 end
 -- Caught: down for the next wave, if there's another this eruption.
 function Server.again(self: any, userId: number, now: number): number?
@@ -263,6 +276,7 @@ function Server.start(remotes: Instance, opts: any): any
 	end
 	local function slot(i: number): CFrame
 		local d, u = Eruption.slot(i)
+		d -= 9 -- (a car's middle: its own screen sets its nose to the line)
 		local x, y, z = Eruption.beside(d, u)
 		local _, _, _, dx, dz = Eruption.at(d)
 		return CFrame.lookAt(Vector3.new(x, y + 1, z), Vector3.new(x + dx, y + 1, z + dz))
@@ -298,7 +312,8 @@ function Server.start(remotes: Instance, opts: any): any
 			else
 				-- (a: how long their car is, as their screen measured it: only for who waits where.)
 				self.long[uid] = if type(a) == "number" and a > 4 and a < 30 then a else nil
-				event:FireClient(player, { op = "down", go = self:join(uid, now) })
+				local go = self:join(uid, now)
+				event:FireClient(player, if go then { op = "down", go = go } else { op = "no", why = "full" })
 			end
 		elseif op == "quit" then
 			self:leave(uid)

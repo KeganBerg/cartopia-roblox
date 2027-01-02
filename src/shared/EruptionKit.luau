@@ -103,6 +103,7 @@ local function gate(f: Frame, words: string): Out
 	return out
 end
 
+local GRID = "#ffb347"
 -- The start: the gate, a chequered line and a painted box for each car behind it.
 local function start(): Out
 	local f = EK.road(EK.GATE_D)
@@ -119,31 +120,20 @@ local function start(): Out
 	for row = 0, 1 do
 		for i = 0, 12 do
 			if (i + row) % 2 == 0 then
-				paint(0.75 + row * 1.5, (i - 6) * 1.96, 1.96, 1.5, "#f4f4f0")
+				paint(1 + row * 2, (i - 6) * 2.15, 2.15, 2, "#f4f4f0")
 			else
-				paint(0.75 + row * 1.5, (i - 6) * 1.96, 1.96, 1.5, "#1a1a1a")
+				paint(1 + row * 2, (i - 6) * 2.15, 2.15, 2, "#1a1a1a")
 			end
 		end
-	end
-	-- (Each box square to the car that waits in it, not to the road a little further round.)
-	local function mark(d: number, u: number, a: number, b: number, w: number, long: number)
-		local x, _, z = Eruption.beside(d, u)
-		local _, _, _, dx, dz = Eruption.at(d)
-		x, z = x - dz * a + dx * b, z + dx * a + dz * b
-		local at = Eruption.where(x, f.y, z)
-		local _, y = Eruption.at(at)
-		local _, ya = Eruption.at(at - 2)
-		local _, yb = Eruption.at(at + 2)
-		local s, co = math.sin(f.yaw), math.cos(f.yaw)
-		Kit.box(out, "GridPaint", "Block", co * (x - f.x) - s * (z - f.z), y + 0.05, s * (x - f.x) + co * (z - f.z), w, 0.08, long, "#ffb347", "SmoothPlastic", { lod = "near", ry = math.atan2(dx, dz) - f.yaw, rx = -math.atan2(yb - ya, 4) })
 	end
 	local B = Eruption.BOX
 	for i = 1, Eruption.SLOTS do
 		local d, u = Eruption.slot(i)
-		mark(d, u, 0, B.nose + 0.4, B.wide, B.paint)
+		paint(d - B.paint / 2, u, B.wide, B.paint, GRID)
 		for _, e in { -1, 1 } do
+			-- (In lengths, so it lies on the road where its pitch changes.)
 			for n = 0, 3 do
-				mark(d, u, e * (B.wide - B.paint) / 2, B.nose - 1.2 - n * 2.8, B.paint, 2.84)
+				paint(d - B.paint - (n + 0.5) * (B.long - B.paint) / 4, u + e * (B.wide - B.paint) / 2, B.paint, (B.long - B.paint) / 4 + 0.04, GRID)
 			end
 		end
 	end

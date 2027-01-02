@@ -137,28 +137,41 @@ return function(test)
 		end
 	end)
 
-	test("eruption: every car fits on the start line, its nose in its box, clear of the next", function()
+	test("eruption: every car's whole inside its start box, all pointing one way, clear of the rest", function()
 		local Shapes = require("../src/shared/CarShape") :: any
-		local wide, long, all = 0, 0, 0
+		local wide, long = 0, 0
 		local B = E.BOX
 		for id, c in Shapes do
-			all += 1
-			-- Inside the paint with room to spare, the widest of them too.
 			assert(c[1] + 0.4 <= B.wide - 2 * B.paint, `{id} is {c[1]} wide: it covers its box's paint`)
-			wide += if c[1] + 2 <= B.wide - 2 * B.paint then 1 else 0
-			long += if c[3] <= B.apart then 1 else 0
+			assert(c[3] + B.nose + 0.4 <= B.long, `{id} is {c[3]} long: it sticks out of its box`)
+			wide, long = math.max(wide, c[1]), math.max(long, c[3])
 		end
-		assert(wide / all > 0.8, `only {wide} of {all} cars have a stud either side`)
-		assert(long / all > 0.9, `only {long} of {all} cars fit nose to tail`)
-		-- The longest wait at the back, where nobody's behind them.
-		local run = setmetatable({ down = { [1] = 100, [2] = 100, [3] = 100 }, long = { [1] = 21.7, [3] = 12 } }, { __index = Server })
-		local order = run:called(100)
-		assert(order[1][1] == 3 and order[2][1] == 2 and order[3][1] == 1, "the longest car isn't at the back")
+		-- The widest abreast, the longest nose to tail: room between them still.
+		assert(2 * B.side - wide > 3 and B.apart - long > 4, "no room between two cars")
+		assert(2 * B.side - B.wide > 1 and B.apart - B.long > 2, "the boxes touch")
+		local _, _, _, hx, hz = E.at(B.front)
 		for i = 1, E.SLOTS do
 			local d, u = E.slot(i)
-			assert(E.onGrid(d) and d + B.nose < 0 and d - B.nose > E.LIP, `box {i} is at {d}`)
+			assert(E.onGrid(d) and d < 0 and d - B.long > E.LIP + 10, `box {i} is at {d}`)
 			assert(math.abs(u) + B.wide / 2 < E.GRID_HALF - 0.6, `box {i} is painted over the road's edge line`)
+			for back = 0, B.long, 2 do
+				local _, _, _, dx, dz = E.at(d - back)
+				assert(dx * hx + dz * hz > 0.99995, `the road bends in box {i}, {back} back`)
+			end
 		end
+	end)
+
+	test("eruption: a full wave sends the next one down to the wave after, never into a taken box", function()
+		local run = setmetatable({ down = {}, long = { [1] = 21.7, [3] = 12 } }, { __index = Server })
+		local waves = #E.WAVES
+		for uid = 1, E.SLOTS * waves do
+			local go = run:join(uid, NOON - 30)
+			assert(go == NOON + E.WAVES[(uid - 1) // E.SLOTS + 1], `{uid} is down for {go}`)
+		end
+		assert(run:join(99, NOON - 30) == nil and run.down[99] == nil, "one too many")
+		assert(run:join(2, NOON - 30) == NOON, "asking twice loses the place")
+		local order = run:called(NOON - 5)
+		assert(#order == E.SLOTS and order[1][1] == 3 and order[E.SLOTS][1] == 1, "the longest car isn't at the back")
 	end)
 
 	test("eruption: a clean drive beats the lava; Gold takes boost and nerve; a tongue saves seconds", function()
