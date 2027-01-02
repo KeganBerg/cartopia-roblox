@@ -56,10 +56,11 @@ end)
 
 -- def, how far off, camera's height, round from its front (degrees), height looked at, name, lens
 local VIEWS = {
-	{ "glasstower", 75, 22, 30, 22, "tower" }, { "glasstower", 24, 5, 12, 5, "tower-door" }, { "glasstower", 34, 24, 20, 24, "tower-wall", 45 },
-	{ "glasstower", 60, 62, 40, 42, "tower-top", 45 }, { "offices", 80, 40, 30, 32 }, { "condos", 60, 36, 30, 30, "condos", 45 },
-	{ "hospital", 85, 45, 30, 34 }, { "hq", 90, 40, -30, 34 }, { "police", 40, 9, -30, 9 }, { "townhouse", 34, 12, 60, 14 },
-	{ "duplex", 34, 9, 15, 7 }, { "lube", 30, 9, 15, 9 }, { "coffee", 26, 5, 15, 6 }, { "market", 30, 8, 15, 8 }, { "market", 46, 12, 160, 12, "market-back" }, { "tires", 26, 7, 15, 7 }, { "pizza", 300, 300, 30, 0, "above", 30 },
+	{ "pizza", 300, 300, 30, 0, "above", 30 },
+	{ "house", 30, 9, 20, 5, "house-yard" }, { "cottage", 32, 10, 20, 5, "cottage-yard" }, { "townhouse", 30, 9, 30, 6, "townhouse-yard" },
+	{ "coffee", 24, 6, 20, 5, "coffee-front" }, { "pizza", 24, 7, 25, 6, "pizza-front" }, { "market", 34, 9, 20, 6, "market-front" },
+	{ "house", 28, 9, 150, 5, "house-back" }, { "coffee", 26, 8, 200, 5, "coffee-back" }, { "pizza", 26, 8, 200, 5, "pizza-back" },
+	{ "tires", 26, 8, 160, 5, "tires-back" }, { "lube", 26, 8, 200, 5, "lube-back" }, { "library", 34, 9, 110, 6, "library-side" }, { "police", 34, 9, 110, 6, "police-side" },
 }
 -- (Its floors' panels lie over the glass picture's own: shown with and without.)
 local function look(v)
@@ -99,44 +100,26 @@ task.spawn(function()
 			end
 		end
 	end
-	-- (Shop windows from the pavement, the backs of rooftop signs, the windows on bays and towers. And
-	-- where the glass tower's uprights stand, from the street's left to right.)
+	-- (Snow and icicles close up, smoke from a chimney, people in the windows: each held longer.)
+	show(true)
 	for _, v in {
-		{ "coffee", 15, 4, 0, 4, "coffee-window", 50 }, { "tires", 17, 5, -10, 5, "tires-window", 50 }, { "pizza", 17, 5, 0, 5, "pizza-window", 50 }, { "market", 18, 5, -15, 4, "market-window", 50 },
-		{ "coffee", 34, 22, 160, 14, "coffee-sign" }, { "market", 50, 32, 160, 20, "market-sign" }, { "tires", 34, 22, 200, 14, "tires-sign" },
-		{ "townhouse", 30, 14, 20, 14, "townhouse-bay" }, { "firehouse", 45, 24, 25, 20, "firehouse-tower" }, { "glasstower", 40, 30, 0, 30, "tower-street", 40 },
+		{ "pizza", 15, 11, 15, 9, "awning-snow", 45 }, { "coffee", 14, 12, 10, 11, "icicles", 40 }, { "townhouse", 40, 24, 30, 24, "smoke", 45 },
+		{ "house", 20, 8, 5, 7, "people-house", 50 }, { "townhouse", 26, 14, 20, 13, "people-townhouse", 50 }, { "pizza", 22, 9, 5, 9, "people-pizza", 50 },
 	} do
 		if look(v) then
-			task.wait(6)
-			show(true)
+			task.wait(8)
 			shot(v[6])
+			task.wait(5)
+			shot(v[6] .. "-2")
 		end
 	end
-	-- (What stands on the pavement round the coffee shop, sign height.)
-	local cafe = find("coffee")
-	for _, p in workspace:GetPartBoundsInRadius(cafe.Hit.Position, 30) do
-		local y = p.Position.Y - cafe.Hit.Position.Y + cafe.Hit.Size.Y / 2
-		if y > 3.5 and y < 11 and p.Transparency < 0.9 and not p:IsDescendantOf(cafe) and not p:IsDescendantOf(home) and math.max(p.Size.X, p.Size.Y, p.Size.Z) < 4 then
-			print("DETAIL street", p.Parent.Name .. "/" .. p.Name, p.ClassName, p.Size, p.Color:ToHex(), p.Position - cafe.Hit.Position)
-		end
-	end
-	for _, t in workspace.Towns:GetDescendants() do
-		if t:IsA("Model") and t:GetAttribute("Def") == "glasstower" and t:GetAttribute("Owner") == player.UserId then
-			local at = {}
-			for _, p in require(player.PlayerScripts.Client.TownDetail).plan(t) do
-				if p.h > 15 and p.w < 0.3 and p.d < 0.4 and p.z > 0 then
-					table.insert(at, string.format("%.1f/%.1f", p.x, p.z))
-				end
-			end
-			table.sort(at)
-			print("DETAIL uprights", t:GetAttribute("Level"), t:GetAttribute("Turn"), table.concat(at, " "))
-		end
-	end
+	local folk = workspace:FindFirstChild("WindowPeople")
+	print("DETAIL people", folk and #folk:GetChildren())
 	workspace:SetAttribute("SeaPhase", 0.5)
-	-- (Lanterns: by the coffee shop's door, the library's posts and wall, the townhouse's, over the lube bay.)
+	-- (Lanterns: by the coffee shop's door, the library's posts and wall, over the lube bay. Windows amber, not white.)
 	local NIGHTS = {
-		VIEWS[1], VIEWS[3], VIEWS[6], { "condos", 110, 70, 30, 24, "condos-above", 50 }, { "coffee", 18, 4, 15, 6, "coffee-lamps" }, { "library", 38, 7, 20, 8, "library-lamps" },
-		{ "townhouse", 26, 6, 30, 8, "townhouse-lamps" }, { "lube", 24, 7, 15, 10, "lube-lamps" }, { "cabin", 30, 7, 20, 7, "cabin-lamps" }, VIEWS[17],
+		VIEWS[1], { "coffee", 18, 4, 15, 6, "coffee-lamps" }, { "library", 38, 7, 20, 8, "library-lamps" }, { "lube", 24, 7, 15, 10, "lube-lamps" },
+		{ "pizza", 20, 5, 10, 6, "pizza-lamps" }, { "firehouse", 45, 14, 40, 12, "firehouse" }, { "house", 20, 8, 5, 7, "people-house", 50 }, { "police", 50, 30, 160, 10, "police-back" },
 	}
 	for _, v in NIGHTS do
 		if look(v) then
@@ -145,14 +128,7 @@ task.spawn(function()
 		end
 	end
 	workspace:SetAttribute("SeaPhase", 0.12)
-	for i = 5, 9 do
-		if look(NIGHTS[i]) then
-			task.wait(6)
-			shot((NIGHTS[i] :: any)[6] .. "-day")
-		end
-	end
-	workspace:SetAttribute("SeaPhase", 0.12)
-	for _, i in { 1, 17 } do
+	for _, i in { 1, 3 } do
 		look(VIEWS[i])
 		task.wait(6)
 		for _, on in { false, true, false, true, false, true } do
