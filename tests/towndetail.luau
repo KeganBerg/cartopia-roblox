@@ -157,6 +157,27 @@ return function(test)
 		assert(knobs(false) == 1 and knobs(true) == 0, "the bay beside a shutter")
 	end)
 
+	test("town detail: winter lays snow and hangs icicles, and changes nothing else", function()
+		local boxes = shop()
+		table.insert(boxes, box(-10.6, 10.6, 13.4, 14.6, -8.6, 8.6, "2e7d32", "SmoothPlastic"))
+		local plain, cold = TownDetail.pieces(boxes, 1), TownDetail.pieces(boxes, 1, nil, nil, nil, "winter")
+		for i, p in plain do
+			assert(cold[i].x == p.x and cold[i].y == p.y and cold[i].m == p.m)
+		end
+		assert(#cold > #plain)
+		local snow, ice = 0, 0
+		for i = #plain + 1, #cold do
+			assert(cold[i].m == "Snow" or cold[i].m == "Ice")
+			if cold[i].m == "Snow" then
+				snow += 1
+			else
+				ice += 1
+				assert(cold[i].y + cold[i].h / 2 < 14.6, "an icicle out of the top")
+			end
+		end
+		assert(snow > 4 and ice >= 3, `{snow} {ice}`)
+	end)
+
 	test("town detail: a bare lot gets nothing, and the Neon theme gets dark trim", function()
 		assert(#TownDetail.pieces({ box(-10, 10, 0, 1, -8, 8, "b0bec5", "Concrete") }, 1) == 0)
 		for _, p in TownDetail.pieces(shop(), 1, true) do

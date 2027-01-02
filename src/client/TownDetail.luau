@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("TownDetail")) :: any
 local Detail = require(script.Parent.Detail)
+local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
 local TownDetail = {}
 
@@ -109,6 +110,10 @@ template.CastShadow = false
 template.TopSurface = Enum.SurfaceType.Smooth
 template.BottomSurface = Enum.SurfaceType.Smooth
 
+-- (Snow and icicles: a ball drawn out to the piece's size.)
+local mound = Instance.new("SpecialMesh")
+mound.MeshType = Enum.MeshType.Sphere
+
 -- Which way a slope's downhill faces, as a turn about the vertical from +z.
 local function yaw(s: any): number
 	if s.axis == "z" then
@@ -123,6 +128,12 @@ function TownDetail.build(p: any, pivot: CFrame): Part
 	if p.slope then
 		cf = cf * CFrame.Angles(0, yaw(p.slope), 0) * CFrame.Angles(p.slope.tilt, 0, 0)
 		part.Size = Vector3.new(p.w, p.h, p.d)
+		if p.s == "Drop" then
+			mound:Clone().Parent = part
+		end
+	elseif p.s == "Drop" then
+		part.Size = Vector3.new(p.w, p.h, p.d)
+		mound:Clone().Parent = part
 	elseif p.s == "Cyl" then
 		part.Shape = Enum.PartType.Cylinder
 		part.Size = Vector3.new(p.h, p.w, p.d)
@@ -139,7 +150,7 @@ end
 -- A building's detail as worked out (also for previews, tools/emulate).
 function TownDetail.plan(model: Model, rest: (() -> ())?): { any }
 	local at = model:GetPivot().Position
-	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest)
+	return Shape.pieces(TownDetail.read(model), math.floor(math.abs(at.X * 3 + at.Z * 7)) + 1, model:GetAttribute("Neon") ~= nil, model:GetAttribute("Grown") :: number?, rest, Catalog.SEASON)
 end
 
 -- ---- Watching ---------------------------------------------------------------------------------

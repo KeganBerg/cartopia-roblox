@@ -26,7 +26,7 @@ export type Box = {
 -- ("x" or "z", and its sign) and how steep (radians).
 export type Slope = { x: number, y: number, z: number, wide: number, run: number, thick: number, axis: string, sign: number, tilt: number }
 -- A piece to build: middle, size, colour and material. s: "Cyl" standing up, "CylX" / "CylZ" lying
--- along that axis. tilt: turned about the wall (awning stripes), as its slope. far: big enough to draw
+-- along that axis, "Drop" a rounded mound or icicle. tilt: turned about the wall (awning stripes), as its slope. far: big enough to draw
 -- from the town view too.
 export type Piece = {
 	x: number, y: number, z: number, w: number, h: number, d: number,
@@ -105,7 +105,7 @@ TownDetail.gaps = gaps
 -- grown: how many times its usual size it stands (a merged block drawn as one big building): its detail
 -- is worked out at the usual size and grown with it. rest: called now and then along the way, so a
 -- caller can spread the work over frames.
-function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown: number?, rest: (() -> ())?): { Piece }
+function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown: number?, rest: (() -> ())?, season: string?): { Piece }
 	local k = grown or 1
 	if k ~= 1 then
 		local small = {}
@@ -125,7 +125,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			end
 			table.insert(small, c)
 		end
-		local list = TownDetail.pieces(small, seed, neon, nil, rest)
+		local list = TownDetail.pieces(small, seed, neon, nil, rest, season)
 		for _, p in list :: { any } do
 			for _, key in { "x", "y", "z", "w", "h", "d" } do
 				p[key] *= k
@@ -148,6 +148,12 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			table.insert(out, p)
 		end
 	end
+
+	-- In winter: the ledges snow lies on, and the edges icicles hang from.
+	local winter = season == "winter"
+	local ledges: { Piece } = {}
+	local eaves: { { p: Piece, f: Face } } = {}
+	local drifts: { { s: Slope, up: number } } = {}
 
 	-- Whether anything of the building's but `skip` is in this space.
 	local function free(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, skip: Box?, panes: boolean?, among: { Box }): boolean
@@ -653,6 +659,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			local e = math.min(ear, if masonry then 0.75 else 0.6)
 			if clear(f, r.u0 - e, r.u1 + e, r.v0 - T - 0.5, r.v0 - T, 0.02, 0.9) then
 				on(f, r.u0 - e, r.u1 + e, r.v0 - T - 0.45, r.v0 - T + 0.05, 0, math.max(0.75, out1 + 0.3), if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic")
+				table.insert(ledges, out[#out])
 			end
 		end
 		if top and not plain then
@@ -776,7 +783,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				table.insert(mine, r)
 			end
 		end
-		local function strip(v0: number, v1: number, n: number, c: string, m: string, over: number, least: number, far: boolean?, room: number?): number
+		local function strip(v0: number, v1: number, n: number, c: string, m: string, over: number, least: number, far: boolean?, room: number?, eave: boolean?): number
 			local taken: { { number } } = {}
 			local k = room or 0.06
 			if room then
@@ -796,6 +803,9 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				local a = if g[1] <= f.u0 + 0.01 then g[1] - over else g[1]
 				local b = if g[2] >= f.u1 - 0.01 then g[2] + over else g[2]
 				on(f, a, b, v0, v1, -0.05, n, c, m, far)
+				if eave then
+					table.insert(eaves, { p = out[#out], f = f })
+				end
 				total += b - a
 			end
 			return total
@@ -825,7 +835,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			strip(f.v0, f.v0 + foot, 0.5, if masonry then mix(stone, "6f777d", 0.3) else mix("9aa1a6", w.c, 0.15), "Concrete", if side then 0 else 0.5, 0.5)
 		end
 		-- Under the roof's edge: a moulding, with brackets below it on masonry.
-		if strip(f.v1 - 0.75, f.v1 - 0.05, 0.42, if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic", if side then 0 else 0.42, 1, true) > L * 0.5 and masonry and not f.back and H >= 9 then
+		if strip(f.v1 - 0.75, f.v1 - 0.05, 0.42, if masonry then stone else trim, if masonry then "Limestone" else "SmoothPlastic", if side then 0 else 0.42, 1, true, nil, true) > L * 0.5 and masonry and not f.back and H >= 9 then
 			local n = math.max(3, math.floor(L / 2.6))
 			for _, q in mine do
 				if q.v1 > f.v1 - 1.65 then
@@ -1073,6 +1083,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 				deep = math.clamp(lowY - 0.45 - b.y0, 0.35, deep)
 			end
 		end
+		table.insert(drifts, { s = s, up = s.thick / 2 + 0.08 })
 		for i = 0, n - 1 do
 			local u = -s.wide / 2 + step * (i + 0.5)
 			local odd = i % 2 == 1
@@ -1204,6 +1215,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			local over = room(b.y1 + 0.02, b.y1 + 0.1, 0.45)
 			if over then
 				piece(b.x0 - 0.12, b.x1 + 0.12, b.y1 - 0.02, b.y1 + 0.1, b.z0 - 0.02, b.z1 + 0.16)
+				table.insert(ledges, out[#out])
 			end
 			local top = if over then b.y1 - 0.02 else b.y1 + 0.02
 			if under(b.y0 - 0.12, b.y0 - 0.02, 0.45) then
@@ -1233,6 +1245,7 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 		end
 		if room(b.y1 + 0.02, b.y1 + 0.12, 0.45) then
 			piece(b.x0 - 0.15, b.x1 + 0.15, b.y1 - 0.04, b.y1 + 0.1, b.z0 - 0.15, b.z1 + 0.15)
+			table.insert(ledges, out[#out])
 			if room(b.y1 + 0.12, b.y1 + 0.5, 0.3) then
 				piece(x - w * 0.34, x + w * 0.34, b.y1 + 0.1, b.y1 + 0.28, z - d * 0.34, z + d * 0.34)
 				piece(x - 0.07, x + 0.07, b.y1 + 0.28, b.y1 + 0.44, z - 0.07, z + 0.07)
@@ -1393,6 +1406,115 @@ function TownDetail.pieces(boxes: { Box }, seed: number?, neon: boolean?, grown:
 			end
 			-- (A bucket.)
 			on(f, a + 0.7, a + 1.25, v + 0.18, v + 0.78, 1, 1.55, "2f7fc1", "SmoothPlastic", nil, "Cyl")
+		end
+	end
+	-- ---- Winter: snow lying on the sills, awnings and lanterns, and icicles under the roof's edge
+	if winter then
+		local SNOW, ICE = "f1f5f7", "d3e6f2"
+		-- (Its own dice: the rest of the building is the same all year.)
+		local dice = (seed or 1) * 7 % 2147483647 + 1
+		local function chance(): number
+			dice = (dice * 48271 + 11) % 2147483647
+			return dice / 2147483647
+		end
+		for _, q in ledges do
+			-- (A low mound, a little short of the ledge's ends, never the same twice.)
+			local along = q.w > q.d
+			local k = 0.84 + chance() * 0.12
+			local long = math.max(q.w, q.d)
+			local slip = (chance() - 0.5) * long * (1 - k) * 0.8
+			local high = math.min(0.42, 0.2 + math.min(q.w, q.d) * 0.16) * (0.85 + chance() * 0.3)
+			add({
+				x = q.x + (if along then slip else 0), y = q.y + q.h / 2, z = q.z + (if along then 0 else slip),
+				w = q.w * (if along then k else 0.96), h = high, d = q.d * (if along then 0.96 else k), c = SNOW, m = "Snow", s = "Drop",
+			})
+		end
+		for _, a in drifts do
+			-- (A blanket along the wall, its lower edge uneven.)
+			local t = a.s
+			local ca, sa = math.cos(t.tilt), math.sin(t.tilt)
+			local function lay(u: number, from: number, long: number, wide: number, high: number, up: number, shape: string?)
+				local run = -t.run / 2 + from + long / 2
+				local o = run * ca + (a.up + up) * sa
+				local y = t.y - run * sa + (a.up + up) * ca
+				local x, z = if t.axis == "x" then t.x + t.sign * o else t.x + u, if t.axis == "x" then t.z + u else t.z + t.sign * o
+				add({ x = x, y = y, z = z, w = wide, h = high, d = long, c = SNOW, m = "Snow", far = true, slope = t, s = shape })
+			end
+			local band = math.min(t.run * 0.3, 1.5)
+			lay(0, 0.02, band, t.wide - 0.1, 0.14, 0.04)
+			local n = math.max(4, math.floor(t.wide / 1.3 + 0.5))
+			local step = (t.wide - 0.1) / n
+			local was = 0.5
+			for i = 1, n do
+				-- (Each tongue not far from the last one's length.)
+				was = math.clamp(was + (chance() - 0.5) * 0.9, 0, 1)
+				local long = 0.7 + was * math.min(1.5, t.run * 0.35)
+				local wide = step * (if i == 1 or i == n then 1 else 1.5)
+				lay(-t.wide / 2 + 0.05 + step * (i - 0.5), band - long / 2, long, wide, 0.24, 0, "Drop")
+			end
+		end
+		-- Icicles, in little clusters here and there.
+		local function icicles(x: number, y: number, z: number, axis: string, long: number, thick: number)
+			local n = math.clamp(math.floor(long / 6 + chance()), 1, 4)
+			for k = 1, n do
+				-- (Each in its own stretch, so no two run together.)
+				local at = ((k - 0.5 + (chance() - 0.5) * 0.5) / n - 0.5) * math.max(0, long - 1.6)
+				for i = -1, 1 do
+					local u = at + i * (0.3 + chance() * 0.08)
+					-- (y: the edge's underside. A quarter of each is up inside it, never out of its top.)
+					local h = math.min((if i == 0 then 1.3 else 0.75) + chance() * 0.55, thick * 3)
+					add({ x = if axis == "x" then x + u else x, y = y - h * 0.25, z = if axis == "x" then z else z + u, w = 0.17, h = h, d = 0.17, c = ICE, m = "Ice", s = "Drop" })
+				end
+			end
+		end
+		-- (Along the lower edges of tiled roofs.)
+		for _, b in boxes do
+			local t = b.slope
+			if t and b.m == "RoofShingles" and not b.vehicle and t.wide > 4 and t.run > 2.5 then
+				local lip = t.run / 2 - 0.12
+				local o = lip * math.cos(t.tilt)
+				local x, z = if t.axis == "x" then t.x + t.sign * o else t.x, if t.axis == "x" then t.z else t.z + t.sign * o
+				local y = t.y - lip * math.sin(t.tilt) - t.thick / 2 / math.cos(t.tilt)
+				-- (Not where it comes down onto a wall or another roof.)
+				if free(x - 0.3, x + 0.3, y - 1.2, y - 0.15, z - 0.3, z + 0.3, b, nil, boxes) then
+					icicles(x, y, z, if t.axis == "x" then "z" else "x", t.wide, t.thick / math.cos(t.tilt))
+				end
+			end
+		end
+		-- (The models' own ledges round the top of a wall too, where ours isn't.)
+		for _, f in faces do
+			local L = f.u1 - f.u0
+			local ours = false
+			for _, e in eaves do
+				ours = ours or e.f == f
+			end
+			local low: Rect? = nil
+			for _, b in near(f) do
+				local q = rectOn(f, b)
+				if not ours and L >= 6 and b.block and not b.pane and not b.slope and q.n1 > 0.25 and q.n1 < 3 and q.n0 < 0.1 and q.v1 - q.v0 < 2.5 and q.v0 > f.v1 - 2.6 and q.v0 < f.v1 + 0.6 and q.u0 < f.u0 + 1 and q.u1 > f.u1 - 1 then
+					if not low or q.v0 < low.v0 then
+						low = q
+					end
+				end
+			end
+			if low then
+				local out2 = f.plane + f.sign * (low.n1 - 0.14)
+				local mid, long = (f.u0 + f.u1) / 2, L
+				if f.axis == "z" then
+					icicles(mid, low.v0, out2, "x", long, low.v1 - low.v0)
+				else
+					icicles(out2, low.v0, mid, "z", long, low.v1 - low.v0)
+				end
+			end
+		end
+		for _, e in eaves do
+			-- (Under the moulding's outer edge.)
+			local q, out2 = e.p, e.f.plane + e.f.sign * 0.3
+			if e.f.axis == "z" then
+				icicles(q.x, q.y - q.h / 2, out2, "x", q.w, q.h)
+			else
+				icicles(out2, q.y - q.h / 2, q.z, "z", q.d, q.h)
+			end
 		end
 	end
 	return out
