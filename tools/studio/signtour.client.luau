@@ -78,6 +78,20 @@ local function look(v)
 		player.Character:PivotTo(CFrame.new(at - Vector3.new(0, 0, 0) + seeing.LookVector * -12))
 	end
 end
+-- (A new save opens the Daily Spin over the town as it joins: its room's air keeps the streets' own lights
+-- off, client/StreetGlow, and its shop is drawn for nothing. 2027-01-02's first run had it up throughout.)
+local function closeMenus()
+	local C = player.PlayerScripts.Client
+	pcall(function()
+		require(C.Hud).close()
+	end)
+	local DayNight = require(C.DayNight)
+	if DayNight.raceFog or DayNight.indoor then
+		print("SURFAIR a scene's air was up: cleared", DayNight.raceFog ~= nil, DayNight.indoor ~= nil)
+		DayNight.setIndoor(nil)
+		DayNight.setRaceFog(nil)
+	end
+end
 local function hideGuis()
 	for _, g in gui:GetChildren() do
 		if g:IsA("ScreenGui") and g ~= tag then
@@ -100,6 +114,7 @@ task.spawn(function()
 			if not string.find(v.when, hour[3]) then
 				continue
 			end
+			closeMenus()
 			look(v)
 			task.wait(7) -- (the letters, lamps and shop insides ease in)
 			hideGuis()
