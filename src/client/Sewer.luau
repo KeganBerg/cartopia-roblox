@@ -676,8 +676,8 @@ local function valve(parent: Instance, k: number, v: any)
 	-- (face's +z points out of the wall into the room.)
 	-- (The end wall's face is 1.1 behind this frame's origin.) A thick main along the wall, an
 	-- iron valve body in it between bolted flanges, the stem out toward the room.
-	local rust = "#7a4a2a"
-	part(parent, "Main", Vector3.new(14.4, 1.8, 1.8), face * CFrame.new(0, 3.6, -0.15), rust, "CorrodedMetal", Enum.PartType.Cylinder)
+	local iron = "#565452" -- (not Roblox's rusty metal: it glows orange)
+	part(parent, "Main", Vector3.new(14.4, 1.8, 1.8), face * CFrame.new(0, 3.6, -0.15), iron, "Metal", Enum.PartType.Cylinder)
 	part(parent, "Body", Vector3.new(2.5, 2.7, 2.7), face * CFrame.new(0, 3.6, -0.15), "#8a3a2a", "Metal", Enum.PartType.Cylinder)
 	part(parent, "Bonnet", Vector3.new(1.3, 1.7, 1.7), face * CFrame.new(0, 3.6, 1.2) * CFrame.Angles(0, HALF_PI, 0), "#6e2e22", "Metal", Enum.PartType.Cylinder)
 	sculpted(parent, "Flange", "flange", Vector3.new(0.5, 2.2, 2.2), face * CFrame.new(0, 3.6, 1.55) * CFrame.Angles(0, HALF_PI, 0), "#5a3328", "Metal")
@@ -745,12 +745,12 @@ local function valve(parent: Instance, k: number, v: any)
 	local needle = part(parent, "GaugeNeedle", Vector3.new(0.08, 0.86, 0.04), dial, "#8e1a12", "SmoothPlastic")
 	part(parent, "GaugePin", Vector3.new(0.1, 0.2, 0.2), dial * CFrame.new(0, 0, 0.02) * CFrame.Angles(0, HALF_PI, 0), "#2a2418", "Metal", Enum.PartType.Cylinder)
 	-- An outlet low on the wall where the held-back water rushes away as the wheel turns.
-	part(parent, "Outlet", Vector3.new(1.0, 1.2, 1.2), face * CFrame.new(3.4, 1.5, -0.7) * CFrame.Angles(0, HALF_PI, 0), rust, "CorrodedMetal", Enum.PartType.Cylinder)
+	part(parent, "Outlet", Vector3.new(1.0, 1.2, 1.2), face * CFrame.new(3.4, 1.5, -0.7) * CFrame.Angles(0, HALF_PI, 0), iron, "Metal", Enum.PartType.Cylinder)
 	local mouth = part(parent, "OutletMouth", Vector3.new(0.9, 0.9, 0.1), face * CFrame.new(3.4, 1.5, -0.2), "#080a09", "SmoothPlastic")
 	mouth.Shape = Enum.PartType.Ball
 	mouth.Size = Vector3.new(0.9, 0.9, 0.9)
 	mouth.CFrame = face * CFrame.new(3.4, 1.5, -0.55)
-	part(parent, "OutletPipe", Vector3.new(1.4, 0.8, 0.8), face * CFrame.new(3.4, 2.5, -0.7) * CFrame.Angles(0, 0, HALF_PI), rust, "CorrodedMetal", Enum.PartType.Cylinder)
+	part(parent, "OutletPipe", Vector3.new(1.4, 0.8, 0.8), face * CFrame.new(3.4, 2.5, -0.7) * CFrame.Angles(0, 0, HALF_PI), iron, "Metal", Enum.PartType.Cylinder)
 	local vm: ValveModel = {
 		wheel = wheel,
 		offsets = offsets,

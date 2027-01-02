@@ -447,13 +447,24 @@ end
 
 -- ---- Looks --------------------------------------------------------------------------------------
 
-export type Look = { wall: string, wallM: string, rib: string, walk: string, walkM: string, kerb: string, water: string, pipe: string, pipeM: string, small: string, lamp: string }
+export type Look = {
+	name: string, -- on the signs where one area meets the next
+	plate: string, ink: string, -- those signs' enamel and letters
+	wall: string, wallM: string, rib: string, walk: string, walkM: string, kerb: string, water: string,
+	pipe: string, pipeM: string, small: string, side: string, -- the big pipe, the thin one, the one across the tunnel
+	lamp: string, fill: number, -- fill: how bright a stretch with no lamp is
+	band: { c: string, y: number, h: number }, -- the band along the foot of the walls
+}
+-- Three areas you can tell apart at a glance (Kegan, 2027-01-02: calmer than the orange, each its
+-- own look). Roblox's CorrodedMetal is bright orange whatever its tint, and amber lamps on
+-- red-brown brick drowned the rest: so painted or plain iron pipes, and near-white lamps.
 Sewer.LOOKS = {
-	-- (Old, grimy and dark: soot-brown brick, murky olive water. Kegan, 2026-12-14: spooky, not the
-	-- bright orange tunnels with a pale yellow water slab it opened with.)
-	brick = { wall = "#4f3529", wallM = "Brick", rib = "#3b271e", walk = "#3e413d", walkM = "Cobblestone", kerb = "#5f615b", water = "#28392d", pipe = "#6b4227", pipeM = "CorrodedMetal", small = "#33503f", lamp = "#ffb062" },
-	pipes = { wall = "#4c3e31", wallM = "Brick", rib = "#382d22", walk = "#3c3a35", walkM = "Cobblestone", kerb = "#5d574c", water = "#2f3822", pipe = "#7a4622", pipeM = "CorrodedMetal", small = "#7d6530", lamp = "#ffb86a" },
-	cistern = { wall = "#3a4548", wallM = "Slate", rib = "#2c3538", walk = "#353d3f", walkM = "Slate", kerb = "#566164", water = "#1f3335", pipe = "#3e5559", pipeM = "Metal", small = "#4e5f63", lamp = "#8cf2c0" },
+	-- The oldest tunnels, by the way in: soot-grey brick, black iron pipes, soft lamplight.
+	brick = { name = "OLD BRICK", plate = "#8a4a36", ink = "#f0e2c4", wall = "#5b514a", wallM = "Brick", rib = "#3d3733", walk = "#474946", walkM = "Cobblestone", kerb = "#6a6a63", water = "#2b3b31", pipe = "#4b4d4c", pipeM = "Metal", small = "#4a5f52", side = "#43413d", lamp = "#ffdfb4", fill = 0.35, band = { c = "#322d29", y = 0.55, h = 1.1 } },
+	-- Poured concrete, a painted foot to the walls, painted pipes, yellow kerbs, white work lamps.
+	pipes = { name = "PIPE WORKS", plate = "#c9a23a", ink = "#1b1b1b", wall = "#6b6d69", wallM = "Concrete", rib = "#4a4e4d", walk = "#545856", walkM = "Concrete", kerb = "#a08a3c", water = "#2c3a33", pipe = "#3f6f63", pipeM = "Metal", small = "#b0913f", side = "#7f4136", lamp = "#f1f4ff", fill = 0.45, band = { c = "#3d5a57", y = 1.3, h = 2.6 } },
+	-- Pale stone and round columns, teal water, mineral drips, a chalky tide line.
+	cistern = { name = "THE CISTERNS", plate = "#1f5f66", ink = "#e6f5ef", wall = "#62777b", wallM = "Slate", rib = "#4a5f64", walk = "#566567", walkM = "Slate", kerb = "#87968f", water = "#2a9199", pipe = "#4f6b70", pipeM = "Metal", small = "#5f7478", side = "#4f6b70", lamp = "#c9f5ea", fill = 1.1, band = { c = "#93a69d", y = 1.5, h = 0.4 } },
 } :: { [string]: Look }
 
 local function hash(a: number, b: number): number
@@ -623,8 +634,9 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 	end
 	for _, side in { -1, 1 } do
 		put({ n = "Wall", s = "Block", w = 1, h = S + 2.4, d = len, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + 0.5), (S - 2.4) / 2, 0)
-		-- A dark damp band low on the wall.
-		put({ n = "Damp", s = "Block", w = 0.1, h = 1.1, d = len, c = shade(look.wall, 0.55), m = look.wallM }, side * (H - 0.02), 0.55, 0)
+		-- The area's band low on the wall: damp, paint or a tide line.
+		-- (Just proud of the wall, under the drips' streaks and the spray paint.)
+		put({ n = "Damp", s = "Block", w = 0.1, h = look.band.h, d = len, c = look.band.c, m = look.wallM }, side * (H + 0.015), look.band.y, 0)
 		put({ n = "Walkway", s = "Block", w = H - C - 0.2, h = 2.2, d = len, c = look.walk, m = look.walkM, solid = true }, side * (C + 0.2 + (H - C - 0.2) / 2), -1.1, 0)
 		-- (The kerb's nose just over the walkway's edge: flush faces would flicker.)
 		put({ n = "Kerb", s = "Block", w = 0.5, h = 0.5, d = len, c = look.kerb, m = "Concrete", solid = true }, side * (C + 0.4), 0.05, 0)
@@ -654,7 +666,7 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 	local cut = if inner then 1.0 else 0
 	for _, r in runs do
 		local a, y, d, kind = r[1], r[2], r[3], r[4]
-		local colour = if kind == 1 then look.pipe elseif kind == 2 then look.small elseif kind == 3 then shade(look.pipe, 0.85) else "#222628"
+		local colour = if kind == 1 then look.pipe elseif kind == 2 then look.small elseif kind == 3 then look.side else "#222628"
 		local m = if kind == 1 or kind == 3 then look.pipeM elseif kind == 2 then "Metal" else "Plastic"
 		local name = if kind == 4 then "Cable" else "Pipe"
 		local mid = if inner then -inner * cut / 2 else 0
@@ -700,6 +712,14 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 		local r = 0.35 + hash(seed, 190 + k) * 0.5
 		local l = (hash(seed, 200 + k) - 0.5) * len
 		put({ n = "Scum", s = "Cylinder", w = 0.03, h = r * 1.5, d = r, rz = HALF_PI, ry = hash(seed, 210 + k) * 3, c = if k % 2 == 0 then "#4d5634" else "#5f5d44", m = "Fabric", drift = { len = len, l = l } }, (hash(seed, 220 + k) - 0.5) * (C * 1.4), -1.0, l)
+	end
+	if look.wallM == "Slate" then
+		-- Mineral drips grown down from the roof (off the lamp's side and the middle, where you look).
+		for k = 1, 5 do
+			local a = (hash(seed, 240 + k) - 0.62) * 7
+			local h = 0.9 + hash(seed, 250 + k) * 1.5
+			sculpt(put, "Stalactite", if k % 2 == 0 then "icicleA" else "icicleB", a, S + math.sqrt(H * H - a * a) + 0.15 - h / 2, (k - 3) * len / 5.6 + (hash(seed, 260 + k) - 0.5) * 3, 0.3 + h * 0.2, h, 0.3 + h * 0.2, if k % 2 == 0 then "#9fb0a6" else "#869a94", "Limestone", hash(seed, 270 + k) * 6.28)
+		end
 	end
 	-- Drips from the roof, and low mist over the water (client/Sewer: fx).
 	put({ n = "Drips", s = "Block", w = 5, h = 0.2, d = len * 0.8, c = "#000000", t = 1, fx = "drip" }, 0, S + 5.6, 0)
@@ -922,7 +942,7 @@ local function ventWall(wput: any, look: Look, inn: number)
 	local side = (W * 2 - VW) / 2
 	for _, e in { -1, 1 } do
 		wput({ n = "EndWall", s = "Block", w = side, h = H, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, e * (VW / 2 + side / 2), y0 + H / 2, 0)
-		wput({ n = "Damp", s = "Block", w = side - 1.6 - 0.5, h = 1.1, d = 0.1, c = shade(look.wall, 0.55), m = look.wallM }, e * (VW / 2 + 0.5 + (side - 1.6 - 0.5) / 2 + 0.1), 0.55, inn * 0.55)
+		wput({ n = "Damp", s = "Block", w = side - 1.6 - 0.5, h = look.band.h, d = 0.1, c = look.band.c, m = look.wallM }, e * (VW / 2 + 0.5 + (side - 1.6 - 0.5) / 2 + 0.1), look.band.y, inn * 0.55)
 	end
 	wput({ n = "EndWall", s = "Block", w = VW, h = y0 + H - VH, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (VH + y0 + H) / 2, 0)
 	wput({ n = "EndWall", s = "Block", w = VW, h = 0 - y0, d = 1, c = look.wall, m = look.wallM, solid = true }, 0, y0 / 2, 0)
@@ -947,6 +967,21 @@ local function ventWall(wput: any, look: Look, inn: number)
 	wput({ n = "Chalk", s = "Block", w = 1.4, h = 1.4, d = 0.05, c = "#000000", t = 1, text = "(G)", textFace = if inn > 0 then "Back" else "Front", tc = "#b9b5a6", font = "hand" }, -(VW / 2 + 1.6), 4.6, inn * 0.53)
 end
 
+-- The sign where one area meets the next: an enamel board on two rods under the crown, its name
+-- for the area you're walking into on either side. `ahead` is toward -l, `behind` toward +l.
+local function areaSign(put: any, ahead: Look, behind: Look)
+	local y = 8.45
+	put({ n = "AreaBoard", s = "Block", w = 5.3, h = 1.4, d = 0.2, c = "#262b2d", m = "Metal" }, 0, y, 0)
+	for _, q in { { ahead, 1, "Back" }, { behind, -1, "Front" } } do
+		local look = q[1] :: Look
+		put({ n = "AreaSign", s = "Block", w = 5.0, h = 1.1, d = 0.08, c = look.plate, m = "SmoothPlastic", text = look.name, textFace = q[3], tc = look.ink }, 0, y, (q[2] :: number) * 0.12)
+	end
+	for _, e in { -2.1, 2.1 } do
+		local roof = Sewer.SPRING + math.sqrt(Sewer.HALF ^ 2 - e * e)
+		put({ n = "AreaRod", s = "Block", w = 0.14, h = roof - y - 0.6, d = 0.14, c = "#262b2d", m = "Metal" }, e, (roof + 0.1 + y + 0.7) / 2, 0)
+	end
+end
+
 -- A cell's pieces (the heart's cells have none: client/Sewer builds the heart as one room).
 function Sewer.cell(i: number, j: number): { Piece }
 	local out: { Piece } = {}
@@ -962,6 +997,13 @@ function Sewer.cell(i: number, j: number): { Piece }
 	end
 	-- (grid +i is city -u: a tunnel toward (di, dj) runs along city (-di, -dj).)
 	local pipes = if Sewer.zone(i, j) == "pipes" then "more" elseif Sewer.zone(i, j) == "cistern" and hash(seed, 9) < 0.5 then "none" else "some"
+	for _, d in { { 1, 0 }, { 0, 1 } } do
+		local ni, nj = i + d[1], j + d[2]
+		if opens[`{d[1]},{d[2]}`] and not inHeart(ni, nj) and Sewer.zone(ni, nj) ~= Sewer.zone(i, j) then
+			local u, v = Sewer.cellCity(i + d[1] / 2, j + d[2] / 2)
+			areaSign(frame(out, u, v, if d[1] == 1 then HALF_PI else 0), Sewer.LOOKS[Sewer.zone(ni, nj)], look)
+		end
+	end
 	local straightU = opens["1,0"] and opens["-1,0"] and not opens["0,1"] and not opens["0,-1"]
 	local straightV = opens["0,1"] and opens["0,-1"] and not opens["1,0"] and not opens["-1,0"]
 	if straightU or straightV then
@@ -973,7 +1015,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 			lamp(put, look, Sewer.HALF - 2.2, 7.2, 0, hash(seed, 2) < 0.4)
 		else
 			-- No lamp: a faint cold glow from nowhere in particular, so it's dark but never black.
-			put({ n = "Fill", s = "Block", w = 0.2, h = 0.2, d = 0.2, c = "#000000", t = 1, lamp = { colour = "#7d9c92", range = 30, brightness = 0.35 } }, 0, Sewer.CROWN - 1, 0)
+			put({ n = "Fill", s = "Block", w = 0.2, h = 0.2, d = 0.2, c = "#000000", t = 1, lamp = { colour = if look.fill > 1 then "#8fd6d0" else "#8a9c96", range = 30, brightness = look.fill } }, 0, Sewer.CROWN - 1, 0)
 		end
 		-- Spray paint on about a third of the straights, on the wall away from the drain grate.
 		if hash(seed, 30) < 0.36 then
@@ -1010,7 +1052,9 @@ function Sewer.cell(i: number, j: number): { Piece }
 	put({ n = "Grate", s = "Block", w = 4.2, h = 0.16, d = 0.3, c = "#3b4246", m = "Metal" }, 0, 0.14, 0)
 	-- Brick piers in the corners.
 	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		put({ n = "Pier", s = "Block", w = 1.4, h = Sewer.CROWN + 2.4, d = 1.4, c = look.rib, m = look.wallM, solid = true, wall = true }, c[1] * (W - 0.4), (Sewer.CROWN - 2.4) / 2, c[2] * (W - 0.4))
+		local round = look.wallM == "Slate" -- (the Cisterns' stand on round columns)
+		local tall = Sewer.CROWN + 2.4
+		put({ n = "Pier", s = if round then "Cylinder" else "Block", w = if round then tall else 1.4, h = if round then 1.9 else tall, d = if round then 1.9 else 1.4, rz = if round then HALF_PI else nil, c = look.rib, m = look.wallM, solid = true, wall = true }, c[1] * (W - 0.4), (Sewer.CROWN - 2.4) / 2, c[2] * (W - 0.4))
 	end
 	-- Two brick ribs crossing under the ceiling from pier to pier, a stone boss where they meet.
 	local span = (W - 1.0) * math.sqrt(2)
@@ -1040,8 +1084,8 @@ function Sewer.cell(i: number, j: number): { Piece }
 			stand(cp, "Tyre", "tyre", -0.5, 0, 0.9, 0.95, "#1d1d1e", "Rubber")
 		elseif kind == 2 then
 			-- Two dented oil drums, one on its side.
-			stand(cp, "Barrel", "drum", -0.2, 0, -0.3, 1.1, "#3a6b46", "CorrodedMetal")
-			sculpt(cp, "Barrel", "drum", 0.3, 1.1, 2.0, 2.2, 3.2, 2.2, "#9a4431", "CorrodedMetal", 0.3, HALF_PI)
+			stand(cp, "Barrel", "drum", -0.2, 0, -0.3, 1.1, "#3f6152", "Metal")
+			sculpt(cp, "Barrel", "drum", 0.3, 1.1, 2.0, 2.2, 3.2, 2.2, "#7d4638", "Metal", 0.3, HALF_PI)
 		elseif kind == 3 then
 			-- Nailed crates off some long-gone boat, and a tyre.
 			for k, q in { { 0, 0.95, 0, 2.2, 1.9, 0.3 }, { 0.15, 2.5, 0.1, 1.5, 1.2, -0.25 } } do
@@ -1079,7 +1123,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 		else
 			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
 			wput({ n = "EndWall", s = "Block", w = W * 2, h = Sewer.CROWN + 3.4, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + 1 - 2.4) / 2, 0)
-			wput({ n = "Damp", s = "Block", w = W * 2 - 2.8, h = 1.1, d = 0.1, c = shade(look.wall, 0.55), m = look.wallM }, 0, 0.55, -sign * 0.55)
+			wput({ n = "Damp", s = "Block", w = W * 2 - 2.8, h = look.band.h, d = 0.1, c = look.band.c, m = look.wallM }, 0, look.band.y, -sign * 0.535)
 			if Sewer.zone(i, j) == "brick" and hash(seed + d[1] * 3 + d[2] * 5, 40) < 0.18 then
 				-- A brass plate from when the tunnels were built.
 				wput({ n = "Plate", s = "Block", w = 4.2, h = 1.5, d = 0.12, c = "#a27b3a", m = "Metal", text = "VELORA WATER WORKS 1911", textFace = if sign > 0 then "Front" else "Back", tc = "#3a2a10" }, 0, 5.2, -sign * 0.56)
@@ -1139,8 +1183,8 @@ function Sewer.cell(i: number, j: number): { Piece }
 		bonePiece(back, "femur", "Bone", 0.6, 0.3, 2.6, 2.6 / 2.5, 1.5, 1.5, "#d8d0b8", 1, 0.7)
 		back({ n = "Cheese", s = "Wedge", w = 1.2, h = 0.7, d = 1.5, ry = -0.6, c = "#f2c94c", m = "SmoothPlastic" }, -2.3, 0.35, 2.4)
 		-- Two dented oil drums, one on its side; nailed crates; a tyre leant on them.
-		stand(back, "Barrel", "drum", -4.2, 0, -0.6, 1.2, "#3a6b46", "CorrodedMetal")
-		sculpt(back, "Barrel", "drum", -2.9, 1.18, 1.3, 2.4, 3.5, 2.36, "#9a4431", "CorrodedMetal", 0.5, HALF_PI)
+		stand(back, "Barrel", "drum", -4.2, 0, -0.6, 1.2, "#3f6152", "Metal")
+		sculpt(back, "Barrel", "drum", -2.9, 1.18, 1.3, 2.4, 3.5, 2.36, "#7d4638", "Metal", 0.5, HALF_PI)
 		for k, q in { { 3.0, 1.1, -0.4, 2.5, 2.2, 0.3 }, { 3.3, 2.95, -0.2, 1.8, 1.5, -0.2 } } do
 			back({ n = "Crate", s = "Block", w = q[4], h = q[5], d = q[4], ry = q[6], c = if k == 1 then "#7a5a3a" else "#6d4f33", m = "WoodPlanks" }, q[1], q[2], q[3])
 			for _, e in { -1, 1 } do

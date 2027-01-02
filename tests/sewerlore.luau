@@ -37,10 +37,13 @@ return function(test)
 						plates += if p.n == "Plate" then 1 else 0
 						local nx, ny, nz = axis(p, NORMALS[p.textFace or "Front"])
 						local out = { p.x + nx * 2.5, p.y + ny * 2.5, p.z + nz * 2.5 }
-						local back = { p.x - nx * 0.6, p.y - ny * 0.6, p.z - nz * 0.6 }
+						-- (An area's sign hangs from the roof: its own board is right behind it.)
+						local hung = p.n == "AreaSign"
+						local deep = if hung then 0.12 else 0.6
+						local back = { p.x - nx * deep, p.y - ny * deep, p.z - nz * deep }
 						local walled, blocked = false, nil
 						for _, q in list do
-							if q ~= p and (q.solid or q.wall) then
+							if q ~= p and (q.solid or q.wall or (hung and q.n == "AreaBoard")) then
 								if inside(q, back[1], back[2], back[3]) then
 									walled = true
 								end
@@ -58,6 +61,46 @@ return function(test)
 		assert(graffiti >= 8, `only {graffiti} spray paints`)
 		assert(plates >= 2, `only {plates} plates`)
 		assert(texts >= graffiti + plates + 4, "Gus's pages and the poster")
+	end)
+
+	test("sewer lore: a sign names the area ahead wherever two areas meet", function()
+		local borders = 0
+		for i = 0, Sewer.N - 1 do
+			for j = 0, Sewer.N - 1 do
+				local signs, rods = {}, 0
+				for _, p in Sewer.cell(i, j) do
+					if p.n == "AreaSign" then
+						table.insert(signs, p)
+					elseif p.n == "AreaRod" then
+						rods += 1
+						-- (Its top is in the roof's bricks, its foot on the board.)
+						assert(p.y + p.h / 2 > Sewer.FLOOR + 9.6 and p.y - p.h / 2 < Sewer.FLOOR + 9.2, `a sign's rod in {i},{j} hangs loose`)
+					end
+				end
+				local want = 0
+				for _, d in { { 1, 0 }, { 0, 1 } } do
+					local a, b = i + d[1], j + d[2]
+					if not Sewer.inHeart(i, j) and a < Sewer.N and b < Sewer.N and not Sewer.inHeart(a, b) and Sewer.isOpen(i, j, d[1], d[2]) and Sewer.zone(a, b) ~= Sewer.zone(i, j) then
+						want += 2
+						-- Walking from either side, the face toward you names the other side's area.
+						for _, way in { { i, j, a, b }, { a, b, i, j } } do
+							local fx, fz = Sewer.cellWorld(way[1], way[2])
+							local found = false
+							for _, p in signs do
+								local nx, _, nz = axis(p, NORMALS[p.textFace])
+								if nx * (fx - p.x) + nz * (fz - p.z) > 10 and p.text == Sewer.LOOKS[Sewer.zone(way[3], way[4])].name then
+									found = true
+								end
+							end
+							assert(found, `no sign from {way[1]},{way[2]} into {way[3]},{way[4]}`)
+						end
+					end
+				end
+				assert(#signs == want and rods == want, `{#signs} signs and {rods} rods in {i},{j}, not {want}`)
+				borders += want / 2
+			end
+		end
+		assert(borders >= 6, `only {borders} borders`)
 	end)
 
 	test("sewer lore: Gus's log reads in the order the valves are found", function()
