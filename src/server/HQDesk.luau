@@ -6,6 +6,7 @@
 --   got    { ["1"] = true }: the level prizes they've had, once ever in any crew; c4 the car of
 --          level 4's, which waits until the car can be handed over
 --   hang   the day (UTC, "2027-01-02") they last had the hanging-out prize
+--   duel   the day they last had coins for a crew showdown, and how many times: "2027-01-02|2"
 --   owed   { id, n, crew, item? }: a chip-in on its way from their town to the fund (item: the gem
 --          piece n gems of theirs are buying the crew instead). It's saved with the
 --          town the coins left, so if the server dies in between, the next one they join either
@@ -14,13 +15,14 @@
 local roblox: any = (getfenv(1) :: any).game
 local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
 local Rules = (if Shared then require(Shared:WaitForChild("CrewHQ")) else (require :: any)("../shared/CrewHQ")) :: any
+local Duel = (if Shared then require(Shared:WaitForChild("Showdown")) else (require :: any)("../shared/Showdown")) :: any
 local Decor = (if Shared then require(Shared:WaitForChild("CrewDecor")) else (require :: any)("../shared/CrewDecor")) :: any
 
 local Desk = {}
 Desk.__index = Desk
 
 -- The parts of "hq" this version knows (Saves.carry).
-Desk.KNOWS = { got = true, owed = true, hang = true }
+Desk.KNOWS = { got = true, owed = true, hang = true, duel = true }
 
 export type Deps = {
 	hq: any, -- server/CrewHQ
@@ -54,7 +56,7 @@ function Desk.load(self: any, userId: number, saved: any)
 	self.raw[userId] = saved
 	local got = {}
 	local owed = nil
-	local hang = nil
+	local hang, duel = nil, nil
 	if type(saved) == "table" then
 		for k, v in (if type(saved.got) == "table" then saved.got else {}) :: any do
 			if v == true then
@@ -62,12 +64,13 @@ function Desk.load(self: any, userId: number, saved: any)
 			end
 		end
 		hang = if type(saved.hang) == "string" then saved.hang else nil
+		duel = if type(saved.duel) == "string" then saved.duel else nil
 		local o = saved.owed
 		if type(o) == "table" and type(o.id) == "string" and type(o.crew) == "string" and type(o.n) == "number" then
 			owed = { id = o.id, crew = o.crew, n = o.n, item = if type(o.item) == "string" then o.item else nil }
 		end
 	end
-	self.states[userId] = { got = got, owed = owed, hang = hang }
+	self.states[userId] = { got = got, owed = owed, hang = hang, duel = duel }
 end
 
 function Desk.toSave(self: any, userId: number): any
@@ -75,10 +78,10 @@ function Desk.toSave(self: any, userId: number): any
 	if not s then
 		return self.raw[userId]
 	end
-	if next(s.got) == nil and not s.owed and not s.hang then
+	if next(s.got) == nil and not s.owed and not s.hang and not s.duel then
 		return nil
 	end
-	return { got = table.clone(s.got), owed = if s.owed then table.clone(s.owed) else nil, hang = s.hang }
+	return { got = table.clone(s.got), owed = if s.owed then table.clone(s.owed) else nil, hang = s.hang, duel = s.duel }
 end
 
 function Desk.forget(self: any, userId: number)
@@ -198,6 +201,26 @@ function Desk.hung(self: any, userId: number, day: string): boolean
 	end)
 	self.deps.save(userId)
 	return true
+end
+
+-- Coins for finishing a crew showdown (shared/Showdown.PAY), the first few a day. Returns what was paid.
+function Desk.dueled(self: any, userId: number, day: string, won: boolean): number
+	local s = self.states[userId]
+	if not s or not self.deps.towns:isOpen(userId) then
+		return 0
+	end
+	local last, n = string.match(s.duel or "", "^(.-)|(%d+)$")
+	local had = if last == day then tonumber(n) :: number else 0
+	if had >= Duel.PAY.daily then
+		return 0
+	end
+	local coins = if won then Duel.PAY.won else Duel.PAY.lost
+	self.deps.towns:_with(userId, function(st: any)
+		s.duel = `{day}|{had + 1}`
+		self.deps.store.useGame.setState({ coins = (st.coins or 0) + coins })
+	end)
+	self.deps.save(userId)
+	return coins
 end
 
 -- ---- What players ask for -----------------------------------------------------------------------

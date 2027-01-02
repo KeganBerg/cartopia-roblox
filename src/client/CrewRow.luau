@@ -806,7 +806,7 @@ function CrewRow.guestPill()
 		if liked == "1" then
 			Ui.text({ Name = "Liked", Text = word, TextSize = 20, TextColor3 = Color3.fromHex("#8ff07a"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, bw, 1, 0), Stroke = 2, Parent = body })
 		else
-			Ui.button({ Name = "Like", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, -1), Size = UDim2.fromOffset(bw, 42), Parent = body }, word, "green", function()
+			Ui.buy({ Name = "Like", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, -1), Size = UDim2.fromOffset(bw, 42), Parent = body }, word, "green", function()
 				local ok = Remote.social("hqLike")
 				if ok then
 					Sfx.reward()

@@ -880,9 +880,21 @@ do
 	end, function(userId: number): boolean
 		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId)) or inLapRace(userId)
 	end)
-	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
-		return trials:running(userId) ~= nil or inLapRace(userId)
+	-- (Crew showdowns and squad races are on the raceway too, server/TeamUp: whoever's in one is in
+	-- a race as if it were the Grand Prix, and never in both.)
+	local function teamRace(userId: number): boolean
+		local t = (QuestHooks :: any).teamUp
+		return t ~= nil and t.running(userId)
+	end
+	local gp = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
+		return trials:running(userId) ~= nil or inLapRace(userId) or teamRace(userId)
 	end, raceway, circuit)
+	grandPrix = {
+		running = function(userId: number): boolean
+			return gp.running(userId) or teamRace(userId)
+		end,
+	} :: any
+	;(QuestHooks :: any).raceGrid = raceway.grid
 end
 -- The racing licence tests (Kegan's pick, 2026-12-15): each opens a campaign chapter.
 licences = (require(script.Licences) :: any).start(remotes, {
@@ -1908,6 +1920,43 @@ end)
 				push(other)
 			end
 		end
+	end,
+})
+
+-- Squads, and crew showdowns at the raceway (server/TeamUp).
+;(QuestHooks :: any).teamUp = (require(script.TeamUp) :: any).start(remotes, {
+	pitch = World.PITCH,
+	crewOf = function(userId: number): any?
+		local id = crews:mineId(userId)
+		return if id then (crews:crew(id)) else nil
+	end,
+	crew = function(id: string): any?
+		return (crews:crew(id))
+	end,
+	name = nameOfPlayer,
+	racing = GetIn.racing,
+	grid = function(player: Player): boolean
+		return slotOf(player) ~= nil and (QuestHooks :: any).raceGrid(player)
+	end,
+	found = function(player: Player, id: string): boolean
+		return Prefs.hasFound(player, id) == true
+	end,
+	toast = function(player: Player, text: string)
+		if towns:isOpen(player.UserId) then
+			towns:_with(player.UserId, function(st: any)
+				st.toast(text)
+			end)
+			push(player)
+		end
+	end,
+	pay = function(userId: number, won: boolean): number
+		return (QuestHooks :: any).hq:dueled(userId, os.date("!%Y-%m-%d"), won)
+	end,
+	finished = function(userId: number, won: boolean)
+		QuestHooks.crewAct(userId, "gp", won)
+	end,
+	over = function(won: any, lost: any, score: any)
+		(QuestHooks :: any).crewHear(won.id, "🏁", `🏁 Showdown won! {math.max(score.a, score.b)} to {math.min(score.a, score.b)} against {lost.name}`, `won a showdown against {lost.name}`)
 	end,
 })
 
@@ -7198,7 +7247,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not slotOf(player) or not character then
 				return nil, "claim first"
 			end
-			if not areFriends(player, arg) then
+			-- (Or in their squad, server/Squads.)
+			if not areFriends(player, arg) and not (QuestHooks :: any).teamUp.squads:together(player.UserId, arg) then
 				return nil, "not friends"
 			end
 			local hostChar = host.Character
@@ -7716,6 +7766,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				mine.here = here
 				-- Their headquarters in short, for its card (the page asks for the rest: op "hq").
 				pcall((QuestHooks :: any).missions.flush, (QuestHooks :: any).missions, player.UserId)
+				mine.rivals = (QuestHooks :: any).teamUp.rivals(player.UserId)
 				mine.missions = (QuestHooks :: any).missions:view(mine.crew.id, Crews.active(mine.crew, os.time(), leaders.week()))
 				pcall((QuestHooks :: any).hq.share, (QuestHooks :: any).hq, player.UserId, mine.crew.id)
 				pcall((QuestHooks :: any).topHQs.settle, (QuestHooks :: any).topHQs, mine.crew.id)
@@ -7740,6 +7791,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			local done, why = (QuestHooks :: any).crewTags:dress(player.UserId, mine and mine.crew, arg.uid, arg.on == true)
 			return if done then true else nil, why
+		elseif string.sub(op, 1, 5) == "squad" or string.sub(op, 1, 8) == "showdown" then
+			return (QuestHooks :: any).teamUp.ask(player, op, arg)
 		elseif op == "hqTop" then
 			return (QuestHooks :: any).topHQs:view()
 		elseif op == "hqVisit" and type(arg) == "string" and #arg <= 64 then

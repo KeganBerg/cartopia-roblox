@@ -432,7 +432,7 @@ function HQ.top(list: Instance, o: any)
 			x += w + 8
 		end
 		if view.champ == r.id then
-			L.chip(row, "👑", "LAST WEEK'S BEST", 16, { Name = "Champ", Position = UDim2.fromOffset(x, 44), BackgroundColor3 = Color3.fromHex("#ffe9a8"), Edge = Color3.fromHex("#e0a100") })
+			L.chip(row, "👑", "LAST WEEK'S BEST", 16, { Name = "Champ", Position = UDim2.fromOffset(x, 44), BackgroundColor3 = Ui.GILT, Edge = Color3.fromHex("#e0a100") })
 		end
 		local shut = r.shut and not mine
 		L.button(row, "Visit", if shut then "🔒 CREW" elseif mine then "GO IN" else "VISIT", if shut then "grey" else "garage", UDim2.fromOffset(150, 56), UDim2.new(1, -18, 0.5, 2), Vector2.new(1, 0.5), function()

@@ -300,5 +300,26 @@ if not only or table.find(only:split(","), "popup") then
 		end
 	end
 end
+-- The card a guest sees in another crew's headquarters (client/CrewRow.guestPill).
+if only and table.find(only:split(","), "guest") then
+	local Row = emu.require(client.CrewRow)
+	for name, wh in SIZES do
+		for shot, text in { guest = "1240|0|Sunset Drifters", guestlong = "3|1|Maximum Overdrive Racing" } do
+			local W, H = wh[1], wh[2]
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "Cartopia"
+			gui.Parent = player.PlayerGui
+			local sc = math.clamp(math.min(W / 1280, H / 800), 0.55, 1)
+			Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#5b6b52"), BorderSizePixel = 0, Parent = gui })
+			local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
+			Ui.new("UIScale", { Scale = sc, Parent = root })
+			player:SetAttribute("HQGuest", text)
+			Row.guestPill()
+			Emu.resumeWaits()
+			fs.writeFile(`build/crew-{shot}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+			gui:Destroy()
+		end
+	end
+end
 fs.writeFile("build/crew.json", serde.encode("json", { parts = {} }))
 print("ok")
