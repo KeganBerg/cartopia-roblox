@@ -22,6 +22,8 @@ return function(test)
 			end
 		end
 		assert(SpeedCheck.spot("speed:nowhere", Metro) == nil)
+		-- (The streets are seen from the town view's own stop, before the tour leaves for the Hub.)
+		assert(SpeedCheck.STOPS[1].id == "town" and SpeedCheck.STOPS[2].how == "street")
 		do
 			local at = SpeedCheck.spot("speed:highway", Metro)
 			local _, v = Metro.toCity(at.x, at.z)

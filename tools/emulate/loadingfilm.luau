@@ -1,7 +1,7 @@
 --!nocheck
 -- Films the loading screen (ReplicatedFirst.Loading.LoadingScreen) frame by frame: writes
 -- build/film/0001.json ... for render.mjs, every picture loaded. W, H (1280x720), FPS (20),
--- START (seconds skipped first), FRAMES (40), GO (seconds in when the car speeds off, as finish()).
+-- START (seconds skipped first), FRAMES (40), GO (seconds in when the last move in starts, as finish()).
 --
 --   node tools/splash/build.mjs <web repo> && rojo build -o build/place.rbxl
 --   FRAMES=120 GO=5 lune run tools/emulate/loadingfilm.luau build/place.rbxl [car] [#paint]

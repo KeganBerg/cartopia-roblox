@@ -446,6 +446,7 @@ local LATE = {
 	"Raceway", -- the Cartopia Raceway in its arena downtown, drawn by distance
 	"Interiors", -- the insides of the city's shops
 	"InsidePeople", -- the people in them and on the towers' floors
+	"WindowPeople", -- someone home behind the town buildings' windows
 	"CityLife", -- the people on the cities' sidewalks, their traffic lights
 	"Farmland", -- the farmsteads past the mountains, drawn by distance
 	"PlantSway", -- the grass and shrubs leaning off whoever comes through, and in the breeze
